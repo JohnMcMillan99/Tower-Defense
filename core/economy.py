@@ -76,20 +76,59 @@ class EconomyManager:
         if self.game.gold < self.game.reroll_cost:
             return False
         self.game.gold -= self.game.reroll_cost
+        locked = list(getattr(self.game, "shop_locked", None) or [False] * 5)
+        held = []
+        for i in range(5):
+            if i < len(locked) and locked[i] and self.game.shop[i] is not None:
+                held.append((i, dict(self.game.shop[i])))
         self.generate_shop(clear_existing=True)
+        for i, card in held:
+            self.game.shop[i] = card
+        self.game.shop_locked = [False] * 5
         return True
 
-    def _pick_random_tile(self):
-        """Pick a path tile for egrem drops, weighted by SPL when available."""
+    def toggle_shop_lock(self, shop_idx):
+        """Hold Card: lock one shop tower through the next reroll."""
+        if not getattr(self.game, "hold_card", False):
+            return False
+        if shop_idx < 0 or shop_idx >= 5 or self.game.shop[shop_idx] is None:
+            return False
+        locked = list(getattr(self.game, "shop_locked", None) or [False] * 5)
+        while len(locked) < 5:
+            locked.append(False)
+        turning_on = not locked[shop_idx]
+        locked = [False] * 5
+        locked[shop_idx] = turning_on
+        self.game.shop_locked = locked
+        return True
+
+    def _tile_pool(self):
         minimal_mode = getattr(self.game, "minimal_mode", False)
-        available = get_tile_types(minimal_mode)
+        available = list(get_tile_types(minimal_mode))
+        from core.collective import extra_tiles_for
+        available.extend(extra_tiles_for(getattr(self.game, "collective_ids", None) or []))
+        return available
+
+    def _pick_random_tile(self, milestone=False):
+        """Pick a path tile for egrem drops, weighted by SPL when available."""
+        available = self._tile_pool()
         if not available:
             return None
+        minimal_mode = getattr(self.game, "minimal_mode", False)
         if not minimal_mode and hasattr(self.game, "shop_power_level"):
             unlocked = [t for t in available if t.get("unlock_level", 1) <= self.game.shop_power_level]
             pool = unlocked or [t for t in available if t.get("unlock_level", 1) == 1] or available
             weights = [1.0 + (t.get("unlock_level", 1) - 1) * 0.5 for t in pool]
+            if milestone and getattr(self.game, "curve_bias", False):
+                weights = [
+                    w * (3.0 if t.get("name") in ("Long Straight", "S-Curve") else 1.0)
+                    for t, w in zip(pool, weights)
+                ]
             return random.choices(pool, weights=weights, k=1)[0].copy()
+        if milestone and getattr(self.game, "curve_bias", False):
+            preferred = [t for t in available if t.get("name") in ("Long Straight", "S-Curve")]
+            if preferred:
+                return random.choice(preferred).copy()
         return random.choice(available).copy()
 
     def try_add_loot(self, item):
@@ -194,7 +233,7 @@ class EconomyManager:
         cap = max(1, int(REWARD_CONFIG.get("draft_offer_count", 3) or 3))
         offers = []
         if tile_count > 0:
-            tile = self._pick_random_tile()
+            tile = self._pick_random_tile(milestone=True)
             if tile is not None:
                 offers.append(tile)
         upgrade_slots = 0
@@ -303,7 +342,10 @@ class EconomyManager:
         if _is_tile_slot(item) or _is_upgrade_slot(item):
             self.game.selected_loot = idx
             if _is_tile_slot(item):
-                self.game.selected_tile_rotation = 0
+                if getattr(self.game, "tile_facing", False):
+                    self.game.selected_tile_rotation = int(getattr(self.game, "last_tile_rotation", 0) or 0) % 4
+                else:
+                    self.game.selected_tile_rotation = 0
             return True
         self.clear_loot_selection()
         return False
@@ -499,10 +541,16 @@ class EconomyManager:
             self.game.selected_tower = None
             return None
         idx1, idx2 = min(self.game.merge_tower_1, self.game.merge_tower_2), max(self.game.merge_tower_1, self.game.merge_tower_2)
+        label = "Incompatible"
+        if getattr(self.game, "merge_caption", False):
+            from core.collective import incompatible_reason
+            t1 = self.game.bench[idx1] if idx1 < len(self.game.bench) else None
+            t2 = self.game.bench[idx2] if idx2 < len(self.game.bench) else None
+            label = incompatible_reason(t1, t2)
         return {
             "idx1": idx1,
             "idx2": idx2,
-            "label": "Incompatible",
+            "label": label,
             "line_color_outer": (80, 0, 0),
             "line_color_inner": (200, 50, 50),
             "line_width_outer": 8,

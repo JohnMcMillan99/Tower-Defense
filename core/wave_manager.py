@@ -49,6 +49,9 @@ class WaveManager:
         for tier in tiers:
             if intel >= tier.get("min", 0):
                 chosen = tier
+        if getattr(self.game, "deep_contact", False) and int(chosen.get("min", 0) or 0) == 0:
+            chosen = dict(chosen)
+            chosen["horizon"] = 2
         return chosen, int(intel)
 
     def _loot_kind_for_wave(self, wave_num):
@@ -194,13 +197,14 @@ class WaveManager:
             hidden = bool(setup and setup.directive_hidden)
             result["directive_hidden"] = hidden
             # Player Compile is never hidden. Random/force-hidden waits for Matrix (75).
-            if intel_val >= 75 or not hidden:
+            reveal_at = 25 if getattr(self.game, "hidden_scan", False) else 75
+            if intel_val >= reveal_at or not hidden:
                 from core.run_setup import DIRECTIVE_BLURBS
                 result["directive_hint"] = orch.directive_display
                 result["directive_blurb"] = DIRECTIVE_BLURBS.get(orch.directive_name, "")
             else:
                 result["directive_hint"] = "???"
-                result["directive_blurb"] = "Encrypted until Matrix."
+                result["directive_blurb"] = "Encrypted until Scan." if reveal_at == 25 else "Encrypted until Matrix."
             if setup and setup.modifier_ids:
                 from core.run_setup import MODIFIER_DEFS
                 result["modifier_labels"] = [
@@ -565,7 +569,13 @@ class WaveManager:
                 if getattr(e, "is_egrem_spawned", False):
                     self.game.economy.try_grant_egrem_tile_drop()
                     if hasattr(self.game, "add_intel"):
-                        self.game.add_intel(INTEL_CONFIG.get("egrem_intel_gain", 8))
+                        gain = getattr(self.game, "egrem_intel_gain", None)
+                        if gain is None:
+                            gain = INTEL_CONFIG.get("egrem_intel_gain", 8)
+                        if getattr(self.game, "egrem_spark", False) and not getattr(self.game, "egrem_spark_used", False):
+                            gain = int(gain) + 4
+                            self.game.egrem_spark_used = True
+                        self.game.add_intel(gain)
                     self.try_inject_egrem_noise()
                 self.game.enemies.remove(e)
         if self.game.lives <= 0:
@@ -593,6 +603,8 @@ class WaveManager:
             self.game.wave_bonus_text = f"Wave {cleared_wave} cleared  ·  +{bonus} gold"
             self.game.wave_bonus_show_until = frame + 300
             # Mini-boss / boss milestone upgrade loot (tunable in config.REWARD_CONFIG)
+            if getattr(self.game, "clear_stamp", False) and hasattr(self.game, "add_intel"):
+                self.game.add_intel(2)
             self.game.economy.grant_wave_upgrade_rewards(cleared_wave)
             self._snapshot_wave_combat_stats(frame)
             self.game.round_num += 1

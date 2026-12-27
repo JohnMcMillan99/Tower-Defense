@@ -128,12 +128,19 @@ class EventHandler:
 
     def _handle_mousebuttondown(self, event, frame):
         mx, my = event.pos
+        L = self.layout
         if event.button == 3:
             if draft_is_open(self.game):
                 return
             if self.game.selected_map_tile is not None and self._rules().place_tiles:
                 self.game.selected_tile_rotation = (self.game.selected_tile_rotation + 1) % 4
                 return
+            if getattr(self.game, "hold_card", False) and my < L.SHOP_H and mx < L.GRID_W:
+                if not L.map_column_region().collidepoint(mx, my):
+                    for i in range(5):
+                        if L.shop_card_rect(i).collidepoint(mx, my):
+                            self.game.economy.toggle_shop_lock(i)
+                            return
             self._cancel_action()
             return
         if event.button == 1:
@@ -332,7 +339,12 @@ class EventHandler:
                     self.renderer.update_dimensions()
                 self.game.loot_bag[self.game.selected_map_tile] = None
                 self.game.economy.clear_loot_selection()
-                self.game.selected_tile_rotation = 0
+                used = int(self.game.selected_tile_rotation) % 4
+                self.game.last_tile_rotation = used
+                if getattr(self.game, "tile_facing", False):
+                    self.game.selected_tile_rotation = used
+                else:
+                    self.game.selected_tile_rotation = 0
             return
 
         if (self.game.selected_tower is not None and

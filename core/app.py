@@ -11,7 +11,14 @@ from config import play_rules, wave_is_live
 from core.bindings import ACTION_META, BindingsStore, default_bindings_path
 from core.display import SIZE_CHOICES, DisplayStore, default_display_path, desktop_size, resolve_mode
 from core.checkpoint import restore_run, snapshot_run
-from core.collective import apply_to_run, stubs as collective_stubs, try_buy as collective_buy, CURRENCY
+from core.collective import (
+    apply_to_run,
+    shop_offerings,
+    try_buy as collective_buy,
+    CURRENCY,
+    compile_offer_count,
+    ensure_shop,
+)
 from core.save import MemorySaveStore, RunCheckpoint, default_profiles_path
 from ui.chrome import BORDER, RADIUS, draw_box
 from ui.devtools import DevToolsPanel
@@ -47,6 +54,7 @@ class App:
         self.collective_status = ""
         self.sort_offer_open = False
         self.sort_offer = None
+        self.compile_rerolls_left = 0
         self.settings_open = False
         self.settings_listening = None
         self.settings_status = ""
@@ -192,7 +200,13 @@ class App:
             self.new_run()
             return
         seed = SORT_CONFIG.get("seed")
-        self.sort_offer = SortOffer.roll(seed)
+        ids = list(self.save_store.profile(self.slot).unlock_ids or [])
+        self.sort_offer = SortOffer.roll(
+            seed,
+            offer_count=compile_offer_count(ids),
+            include_power_sort="safe_seat" in ids,
+        )
+        self.compile_rerolls_left = 1 if "compile_reroll" in ids else 0
         self.sort_offer_open = True
         self.collective_open = False
         self.devtools.close()
@@ -208,7 +222,14 @@ class App:
         if self.sort_offer is None:
             self.open_sort_offer()
             return
-        self.sort_offer = SortOffer.roll()
+        if int(getattr(self, "compile_rerolls_left", 0) or 0) <= 0:
+            return
+        ids = list(self.save_store.profile(self.slot).unlock_ids or [])
+        self.compile_rerolls_left -= 1
+        self.sort_offer = SortOffer.roll(
+            offer_count=compile_offer_count(ids),
+            include_power_sort="safe_seat" in ids,
+        )
 
     def continue_run(self):
         ckpt = self.save_store.checkpoints.get(self.slot)
@@ -496,7 +517,10 @@ class App:
         panel = self.sort_offer_panel_rect()
         _header, body = header_and_body(panel, header_h=88, pad=20, gap=12)
         body.h = max(80, body.h - 44 - GAP)
-        return row(body, 3, gap=16)
+        n = 3
+        if self.sort_offer is not None:
+            n = max(1, len(self.sort_offer.directives))
+        return row(body, n, gap=16)
 
     def sort_offer_action_rects(self):
         panel = self.sort_offer_panel_rect()
@@ -654,6 +678,8 @@ class App:
             self.sort_offer_open = False
             self.collective_open = True
             self.collective_status = ""
+            ensure_shop(self.save_store.profile(self.slot))
+            self.save_store.persist()
 
     def _click_pause_menu(self, pos):
         size = None
@@ -734,7 +760,8 @@ class App:
                 blit_in(surf, font_s, "SELECTED", pygame.Rect(inner.x, inner.bottom - 24, inner.w, 22), ACCENT, align="center", pad=4)
         actions = self.sort_offer_action_rects()
         self._button(surf, actions["compile"], "Compile", font_s, True)
-        self._button(surf, actions["reroll"], "Reroll", font_s, True)
+        can_reroll = int(getattr(self, "compile_rerolls_left", 0) or 0) > 0
+        self._button(surf, actions["reroll"], "Reroll", font_s, can_reroll)
         self._button(surf, actions["back"], "Back", font_s, True)
 
     @staticmethod
@@ -758,9 +785,10 @@ class App:
             self.collective_open = False
             return
         profile = self.save_store.profile(self.slot)
-        for card, rect in zip(collective_stubs(), self.collective_card_rects()):
-            if rect.collidepoint(pos):
-                self.collective_status = collective_buy(profile, card["id"])
+        ensure_shop(profile)
+        for i, (card, rect) in enumerate(zip(shop_offerings(profile), self.collective_card_rects())):
+            if card and rect.collidepoint(pos):
+                self.collective_status = collective_buy(profile, card["id"], slot=i)
                 self.save_store.persist()
                 return
 
@@ -788,19 +816,24 @@ class App:
             pad=8,
         )
         self._button(surf, self.collective_close_rect(), "Close", font_s, True)
-        owned = set(profile.unlock_ids)
-        for card, rect in zip(collective_stubs(), self.collective_card_rects()):
-            have = card["id"] in owned
-            can = (not have) and profile.dilithium >= card["cost"]
+        ensure_shop(profile)
+        closed = list(getattr(profile, "shop_closed", None) or [False, False, False])
+        for i, (card, rect) in enumerate(zip(shop_offerings(profile), self.collective_card_rects())):
+            sold = bool(i < len(closed) and closed[i])
+            have = sold
+            can = bool(card) and (not sold) and profile.dilithium >= card["cost"]
             draw_box(
                 surf,
                 rect,
-                (36, 42, 32) if have else PANEL,
-                border=(80, 180, 110) if have else (ACCENT if can else DISABLED),
+                (36, 42, 32) if sold else PANEL,
+                border=(80, 180, 110) if sold else (ACCENT if can else DISABLED),
                 width=BORDER,
                 radius=RADIUS,
             )
             inner = inset(rect, 12)
+            if not card:
+                blit_in(surf, font_s, "Empty", inner, DISABLED, align="center", pad=4)
+                continue
             blit_in(
                 surf,
                 font_s,
@@ -812,9 +845,9 @@ class App:
             blit_in(
                 surf,
                 font_s,
-                "INSTALLED" if have else f"{card['cost']} {CURRENCY}",
+                "SOLD" if sold else f"{card['cost']} {CURRENCY}",
                 pygame.Rect(inner.centerx, inner.y, inner.w // 2, 22),
-                (140, 220, 160) if have else ACCENT,
+                (140, 220, 160) if sold else ACCENT,
                 align="right",
                 pad=4,
             )
@@ -829,7 +862,7 @@ class App:
             blit_in(
                 surf,
                 font_s,
-                card["effect"],
+                "Refreshes after this run" if sold else card["effect"],
                 pygame.Rect(inner.x, inner.y + 50, inner.w, 20),
                 DISABLED,
                 pad=4,

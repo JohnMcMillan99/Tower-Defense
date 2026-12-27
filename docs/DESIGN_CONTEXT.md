@@ -18,7 +18,7 @@ The next phase, as stated on December 27, 2026, is to "begin to agentify this th
 - **Pause:** Pause is an Escape-style menu that freezes everything. The player should not be able to keep shopping, placing, or merging while paused. This is why the game uses a live run (`live_always`) rather than a separate, relaxed building phase.
 - **Pacing:** The designer wants runs of roughly 50–100 waves. A successful run should take about 20 minutes, and an average run about 12 minutes. Auto-wave timing is the main way to control this. The current implementation is 80 waves. The earlier Circuit Stronghold design targeted 20–45 minutes and is superseded.
 - **Structure:** The designer specified three nested levels: save selection / main menu, then run selection, then play. Play is the main state.
-- **Persistence:** The long-term idea is persistent upgrades for the player or for a specific Sort Directive. The persistent currency is called **Dilithium** "for now." The current Collective shop is only a small first version.
+- **Persistence:** The long-term idea is persistent upgrades for the player or for a specific Sort Directive. The persistent currency is called **Dilithium** "for now." The Collective shop now sells thirty live patches.
 
 ## Terminology
 
@@ -52,6 +52,7 @@ The next phase, as stated on December 27, 2026, is to "begin to agentify this th
 - On December 27, 2026 the designer approved a milestone 1-of-3 draft. Mini-boss and boss WaveClear now offer one path tile and two unique upgrades; the player keeps exactly one. There is no skip and no reroll. Auto waits for the pick. A full bag skips the draft and records one miss. Egrem tile drops still go straight into the bag. Gold and HP stay frozen.
 - Later on December 27, 2026 the designer approved heat cleanup and chose to make stun real. Towers heat only on actual shots, heat cools, overheat cooldown is not wiped, and upgrade `heat_delta` applies. Cooling Heatsink cools nearby towers. Fire-rate upgrades divide cooldown so +fire rate shoots faster. EMP Discharge stuns enemies in Plasma burst range. EMI Filter stuns fast enemies on hit. Inductive Trap, Laser Diode Focus, Rectifier Shield, and Nanite Antivirus no longer advertise pull, pierce, debuff block, or +1 gold. Pull, extra pierce, and kill gold stay unimplemented. Bag apply stays free; loot tooltips hide apply cost. Gold and HP stay frozen. Sort disruption stays parked as a later run modifier.
 - Later the same day the designer said Descending Spike was too hard because the reverse sort dumped a full wave of Assimilators onto a board with too few towers to occupy them. They approved an opening cap: after reverse-sort and chunk, Descending Spike waves 1–8 may contain at most 2 Assimilators. Extra Assimilators swap with the nearest later non-Assimilator. Wave size and the run pool stay the same. Waves 9+ stay uncapped. Other directives, gold, HP, and latch stay unchanged. `spike_assim_cap` and `spike_assim_cap_waves` are the tunables.
+- Later on December 27, 2026 the designer approved a 30-item Dilithium shop. The shop shows 3 offerings. Buying one closes that slot until a fresh run, then that slot refreshes with a new available upgrade. Owned upgrades stay out of the pool. Continue does not refresh a closed slot. Intel patches take the highest starting intel and do not stack. Bought patches apply on the next New Run. Extra bench slots are the S-tier upgrade: Aux Rack costs 330 and Second Rack costs 350, above the other high items. Later expensive items moved up so costs still scale. Gold and HP stay unchanged except the existing Seed Capacitor and Cache Flush patches. The spike cap stays unmerged; this shop sits on that branch.
 - The designer has twice reported that the game gives far too much gold, in July and October 2026. In between, they said gold and Dilithium balancing could wait while features were being built. Treat current economy values as provisional.
 
 ### Sort Directives and intel
@@ -144,7 +145,7 @@ Parked ideas can be revisited if the designer chooses to reopen them. Their pres
 - Loot replacement UI when the bag is full. A full bag currently loses the drop and records the miss, which reinforces the inventory limit.
 - A timed preparation phase (`tft_timer`).
 - Audio, custom PNG art, and further visual or browser polish.
-- Expanding the Collective beyond its current three upgrades.
+- Sort disruption as a later run modifier.
 - Interest on gold, drag-to-merge, dedicated boss entities, and separate player-facing difficulty modes.
 - A single shared bench for towers and path tiles, and collectible map pickups.
 - Porting to Unity or rewriting the game around an entity-component system.
@@ -161,7 +162,7 @@ Use the project virtual environment on Windows PowerShell:
 
 For headless runs, set `SDL_VIDEODRIVER=dummy` and `SDL_AUDIODRIVER=dummy`. `App(headless=True, minimal_mode=True)` avoids writing user saves. `tools/sort_harness.py` is available for inspecting Sort Directives. `tools/playtest_harness.py` runs seeded `idle` / `greedy` / `merge` bots and reports wave, seconds, gold, leaks, merges, and latch events. Debug logging is controlled by `DEBUG` in `config.py`; the designer asked to keep logging available behind a toggle.
 
-On December 27, 2026, after the display-settings merge, the test suite had **295 passed and 3 skipped**. The latch conversion branch then had **312 passed and 3 skipped**. The milestone 1-of-3 draft on `main` has **323 passed and 3 skipped**. Heat cleanup on `main` has **337 passed and 3 skipped**. The Descending Spike Assimilator-cap branch has **345 passed and 3 skipped**:
+On December 27, 2026, after the display-settings merge, the test suite had **295 passed and 3 skipped**. The latch conversion branch then had **312 passed and 3 skipped**. The milestone 1-of-3 draft on `main` has **323 passed and 3 skipped**. Heat cleanup on `main` has **337 passed and 3 skipped**. The Descending Spike Assimilator-cap branch has **345 passed and 3 skipped**. The Dilithium shop branch sits on that spike-cap tip and has **366 passed and 3 skipped**:
 
 - `tests/test_latch.py`: `test_stack_scaling`, `test_latch_progress`, and `test_integrity_drain` are skipped because they cover parked wall behavior.
 - Live tower latch is adjacent-only. Killing an Assimilator with current HP unlatches the tower.

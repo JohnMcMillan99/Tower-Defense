@@ -82,6 +82,11 @@ def snapshot_run(game) -> Dict[str, Any]:
         "loot_misses": int(getattr(game, "loot_misses", 0) or 0),
         "last_loot_miss": getattr(game, "last_loot_miss", None),
         "milestone_draft": serialize_draft(getattr(game, "milestone_draft", None)),
+        "collective_ids": sorted(getattr(game, "collective_ids", None) or []),
+        "shop_locked": [bool(x) for x in (getattr(game, "shop_locked", None) or [False] * 5)],
+        "last_tile_rotation": int(getattr(game, "last_tile_rotation", 0) or 0),
+        "egrem_spark_used": bool(getattr(game, "egrem_spark_used", False)),
+        "conversion_frames": getattr(game, "conversion_frames", None),
     }
 
 
@@ -176,3 +181,11 @@ def restore_run(game, snap: Dict[str, Any]) -> None:
         else:
             for _ in range(int(snap.get("waves_emitted", 0) or 0)):
                 game.sort_orchestrator.next_wave()
+    from core.collective import apply_run_flags
+    apply_run_flags(game, snap.get("collective_ids") or [])
+    if snap.get("shop_locked") is not None:
+        game.shop_locked = [bool(x) for x in snap.get("shop_locked")]
+    game.last_tile_rotation = int(snap.get("last_tile_rotation", 0) or 0)
+    game.egrem_spark_used = bool(snap.get("egrem_spark_used", False))
+    if snap.get("conversion_frames"):
+        game.conversion_frames = int(snap.get("conversion_frames"))

@@ -20,6 +20,8 @@ class ProfileSave:
     unlock_ids: List[str] = field(default_factory=list)
     runs_played: int = 0
     runs_won: int = 0
+    shop_slots: List[Optional[str]] = field(default_factory=lambda: [None, None, None])
+    shop_closed: List[bool] = field(default_factory=lambda: [False, False, False])
 
 
 @dataclass
@@ -70,6 +72,8 @@ class MemorySaveStore:
         key = "dilithium_on_victory" if victory else "dilithium_on_defeat"
         grant = COLLECTIVE_CONFIG.get(key, 0)
         p.dilithium = int(getattr(p, "dilithium", 0) or 0) + int(grant)
+        from core.collective import refresh_closed_slots
+        refresh_closed_slots(p)
         self.clear_checkpoint(slot)
         self.persist()
 
@@ -94,12 +98,26 @@ class MemorySaveStore:
             unlocks = blob.get("unlock_ids") or []
             if not isinstance(unlocks, list):
                 unlocks = []
+            slots_raw = blob.get("shop_slots") or [None, None, None]
+            closed_raw = blob.get("shop_closed") or [False, False, False]
+            if not isinstance(slots_raw, list):
+                slots_raw = [None, None, None]
+            if not isinstance(closed_raw, list):
+                closed_raw = [False, False, False]
+            shop_slots = [str(u) if u else None for u in slots_raw[:3]]
+            while len(shop_slots) < 3:
+                shop_slots.append(None)
+            shop_closed = [bool(x) for x in closed_raw[:3]]
+            while len(shop_closed) < 3:
+                shop_closed.append(False)
             self.profiles[idx] = ProfileSave(
                 slot=idx,
                 dilithium=int(blob.get("dilithium", 0) or 0),
                 unlock_ids=[str(u) for u in unlocks],
                 runs_played=int(blob.get("runs_played", 0) or 0),
                 runs_won=int(blob.get("runs_won", 0) or 0),
+                shop_slots=shop_slots,
+                shop_closed=shop_closed,
             )
             ck = blob.get("checkpoint")
             if isinstance(ck, dict):
@@ -117,6 +135,8 @@ class MemorySaveStore:
                     "unlock_ids": list(p.unlock_ids),
                     "runs_played": int(p.runs_played),
                     "runs_won": int(p.runs_won),
+                    "shop_slots": list(getattr(p, "shop_slots", None) or [None, None, None]),
+                    "shop_closed": [bool(x) for x in (getattr(p, "shop_closed", None) or [False, False, False])],
                     "checkpoint": _checkpoint_to_dict(self.checkpoints.get(i)),
                 }
                 for i, p in self.profiles.items()

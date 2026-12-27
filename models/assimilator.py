@@ -134,6 +134,10 @@ class Assimilator(Enemy):
         from config import LATCH_CONFIG
         from core.sort_directives import combat_hooks_from_game
         frames = max(1, int(LATCH_CONFIG.get("conversion_frames", 360) or 360))
+        game = getattr(self, "game", None)
+        override = getattr(game, "conversion_frames", None) if game is not None else None
+        if override:
+            frames = max(1, int(override))
         solo = 1.0 / float(frames)
         game = getattr(self, "game", None)
         if game is not None:

@@ -12,7 +12,7 @@ A Borg-themed tower defense roguelike. Buy hardware, merge it, grow the path, an
 
 1. **Main menu** — pick a save slot (profile Dilithium + unlocks persist).
 2. **Run select** — New Run, Continue (last WaveClear checkpoint), or Collective shop.
-3. **Compile** — pick one of three Sort Directives plus 0–2 modifiers.
+3. **Compile** — pick one of three Sort Directives plus 0–2 modifiers. Fourth Seat and Fifth Seat widen the offer; Safe Seat always includes Power Sort; Compile Reroll allows one reroll.
 4. **In-run** — shop towers, merge on the 5-slot bench, place on the grid, spend the 4-slot loot bag (path tiles + upgrades share it). Shop, place, and merge stay legal while enemies are on the map.
 5. **WaveClear** — checkpoint. Mini-boss and boss clears open a modal 1-of-3 loot draft. Quit mid-wave forfeits the run. Wave 80 drafts, then victory.
 
@@ -73,9 +73,9 @@ Defaults live in `BINDINGS_CONFIG`. **Settings** (main menu or pause) remaps key
 ### Shop, bench, loot
 
 - **5-slot tower shop** only. No T/M/U mode toggle.
-- **5-slot tower bench**. Collective "Aux Rack" adds a sixth on the next New Run.
-- **4-slot shared loot bag** — path tiles and upgrades compete. A full bag refuses the drop and records a miss (`loot_misses`). There is no displace UI. Bag upgrades apply for free; loot tooltips show the card text, not a gold apply cost.
-- New Run seeds one Straight tile. Mini-boss (every 5) and boss (every 20) open a modal 1-of-3 draft: one path tile and two unique upgrades. Pick exactly one. No skip, no reroll. Auto waits for the pick. A full bag skips the draft and records one miss. Boss upgrade rolls keep the 0.55 wildcard lean. Egrem kills still drop a tile straight into the bag.
+- **5-slot tower bench**. Collective Aux Rack and Second Rack each add a bench slot on the next New Run.
+- **4-slot shared loot bag** — path tiles and upgrades compete. Wide Bag grows the bag to 5. A full bag refuses the drop and records a miss (`loot_misses`). There is no displace UI. Bag upgrades apply for free; loot tooltips show the card text, not a gold apply cost.
+- New Run seeds one Straight tile. Spare Straight seeds two. Mini-boss (every 5) and boss (every 20) open a modal 1-of-3 draft: one path tile and two unique upgrades. Pick exactly one. No skip, no reroll. Auto waits for the pick. A full bag skips the draft and records one miss. Boss upgrade rolls keep the 0.55 wildcard lean. Egrem kills still drop a tile straight into the bag. Dogleg Tile and Loop Permit add those path tiles to the reward pool.
 - Starting gold 25, lives 20. Kill and wave gold use `kill_gold_mult` / `wave_bonus_mult` (currently 0.18). Sell bench 50%; sell from grid 45%.
 
 ### Towers
@@ -137,7 +137,7 @@ Round Guide shows intel (Contact → Scan → Tap → Matrix). Egrem kills raise
 - App stack: Main menu → Run select → In-run. Esc pause is an overlay.
 - Profile save (`saves/profiles.json`): Dilithium, Collective unlocks, WaveClear checkpoint.
 - Checkpoint is a **build** snapshot only (gold, path, expanded grid size, towers, bench, shop, loot, pending milestone draft, remaining Sort waves including egrem noise). Combat is never saved. Mid-wave quit = forfeit.
-- Collective (3 live patches, Dilithium): Aux Rack (+1 bench), Cache Flush (reroll costs 1), Seed Capacitor (+5 start gold). Applies on the next New Run.
+- Collective (30 live Dilithium patches). The shop shows 3 offerings, cheapest still-available first. Buying one closes that slot until a finished run; Continue does not refresh a closed slot. Owned upgrades stay out of the pool. Bought patches apply on the next New Run. Intel start patches take the highest value and do not stack. Aux Rack costs 330 and Second Rack costs 350. Seed Capacitor (+5 start gold) and Cache Flush (reroll costs 1) stay the only gold-loop patches.
 
 ### HUD
 
@@ -162,7 +162,7 @@ Tower Defense/
 │   ├── strategy_analyzer.py
 │   ├── save.py / checkpoint.py
 │   ├── display.py          # Saved fullscreen / window size
-│   ├── collective.py       # Three Dilithium patches
+│   ├── collective.py       # Thirty Dilithium patches and 3-slot shop
 │   ├── latch_view.py       # Soak / stack / suppress readouts
 │   ├── latch_convert.py    # Replace a soaked tower with a Nanite Swarm
 │   ├── milestone_draft.py  # WaveClear 1-of-3 loot offers
@@ -204,7 +204,7 @@ Intentionally out of the current play build:
 - `tft_timer` prep clock
 - Audio, Relic PNGs, pygbag juice
 - Settings key rebind and display mode are live; audio is not
-- `meta_unlocks.yaml` / `meta_sort.yaml` — not wired; Collective is the three stubs
+- `meta_unlocks.yaml` / `meta_sort.yaml` — not wired; Collective is the thirty live patches
 - `assimilators.yaml` — unused; live latch is `LATCH_CONFIG`
 
 Known leftovers (not parked features): display scripts in `tests/` are ignored by pytest (`pytest.ini`).
