@@ -535,7 +535,7 @@ class App:
 
     def settings_panel_rect(self, size=None):
         w, h = size or self._settings_size()
-        panel_w = min(560, max(480, w - 48))
+        panel_w = min(640, max(520, w - 48))
         return pygame.Rect(w // 2 - panel_w // 2, 24, panel_w, max(240, h - 48))
 
     def settings_display_rects(self, size=None):
@@ -988,11 +988,12 @@ class App:
                 radius=6,
             )
             bound = self.bindings.key_for(action) or "unbound"
+            key_w = 120
             blit_in(
                 surf,
                 font_s,
                 f"{labels.get(action, action)}",
-                pygame.Rect(rect.x, rect.y, rect.w // 2, rect.h),
+                pygame.Rect(rect.x, rect.y, max(40, rect.w - key_w), rect.h),
                 TEXT,
                 pad=8,
             )
@@ -1000,7 +1001,7 @@ class App:
                 surf,
                 font_s,
                 bound.upper() if bound else "UNBOUND",
-                pygame.Rect(rect.centerx, rect.y, rect.w // 2, rect.h),
+                pygame.Rect(rect.right - key_w, rect.y, key_w, rect.h),
                 ACCENT if listening else TEXT,
                 align="right",
                 pad=8,

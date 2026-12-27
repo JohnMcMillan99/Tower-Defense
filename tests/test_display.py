@@ -59,6 +59,8 @@ def test_settings_display_controls_fit_and_apply():
     assert len(tight["sizes"]) == 4
     assert len(tight_rows) == 13
     assert display["fullscreen"].w >= 200
+    confirm = next(rect for action, rect in rows if action == "confirm")
+    assert confirm.w - 120 >= 280
     assert len(display["sizes"]) == 4
     assert len(rows) == 13
     for _size_id, rect in display["sizes"]:
