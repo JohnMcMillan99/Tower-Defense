@@ -60,8 +60,6 @@ def loot_tooltip_lines(item) -> list[str]:
     name = upgrade.get("name") or str(item)
     desc = upgrade.get("desc") or "Tower upgrade."
     lines = [str(name), str(desc)]
-    if upgrade.get("cost") is not None:
-        lines.append(f"Apply cost ${int(upgrade['cost'])}")
     traits = upgrade.get("traits") or []
     if traits:
         lines.append("Traits: " + ", ".join(traits))

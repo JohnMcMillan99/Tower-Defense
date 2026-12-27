@@ -51,8 +51,9 @@ class Tower:
         self.last_shot_style = None  # None | "flame_beam" | "beam"
         self.gold_invested = 0
         self.upgrades = []          # list of upgrade ids
-        self.heat = 0.0             # NEW: heat buildup mechanic
-        self.max_heat = 10.0
+        from config import HEAT_CONFIG
+        self.heat = 0.0
+        self.max_heat = float(HEAT_CONFIG.get("max_heat", 10.0) or 10.0)
         self.status_effects = {}    # e.g. {'stun': 120 frames}
         self.buffs = {}             # buff_type: {'amount': val, 'frames_left': int}
 
@@ -224,7 +225,9 @@ class Tower:
             u = UPGRADE_DEFS.get(uid, {})
             self.dmg = max(1, int(self.dmg * (1 + u.get("dmg_mult", 0))))
             self.range = max(1, self.range + u.get("range_bonus", 0))
-            self.fire_rate = max(1, int(self.fire_rate * (1 + u.get("fire_rate_mult", 0))))
+            fr_mult = float(u.get("fire_rate_mult", 0) or 0)
+            if fr_mult:
+                self.fire_rate = max(1, int(self.fire_rate / (1.0 + fr_mult)))
 
         for uid in self.upgrades:
             u = UPGRADE_DEFS.get(uid, {})
@@ -331,27 +334,72 @@ class Tower:
             self.kills_this_wave += 1
         return killed
 
+    def _heat_cfg(self):
+        from config import HEAT_CONFIG
+        return HEAT_CONFIG
+
+    def _cool_heat(self):
+        cool = float(self._heat_cfg().get("cool_per_frame", 0.04) or 0)
+        if cool > 0 and self.heat > 0:
+            self.heat = max(0.0, float(self.heat) - cool)
+
+    def _shot_heat_gain(self):
+        gain = float(self._heat_cfg().get("heat_per_shot", 0.8) or 0)
+        for uid in self.upgrades:
+            gain += float(UPGRADE_DEFS.get(uid, {}).get("heat_delta", 0) or 0)
+        return gain
+
+    def _commit_shot(self):
+        """Apply heat from a real shot. Overheat adds cooldown after fire_rate."""
+        cfg = self._heat_cfg()
+        self.max_heat = float(cfg.get("max_heat", self.max_heat) or self.max_heat)
+        self.heat = min(self.max_heat, max(0.0, float(self.heat) + self._shot_heat_gain()))
+        extra = 0
+        if self.heat >= self.max_heat:
+            self.heat = self.max_heat
+            extra = int(cfg.get("overheat_cooldown", 12) or 0)
+        self.cooldown = int(self.fire_rate) + extra
+
+    def _stun_enemy(self, enemy):
+        from config import STUN_CONFIG
+        frames = int(STUN_CONFIG.get("stun_frames", 36) or 0)
+        if frames > 0 and enemy is not None and getattr(enemy, "alive", False):
+            enemy.apply_debuff("stun", 1, frames)
+
+    def _apply_stun_upgrades(self, hit_enemies, game):
+        hits = [e for e in (hit_enemies or []) if e is not None and getattr(e, "alive", False)]
+        if "charge_2" in self.upgrades:
+            stunned = set()
+            aoe = self._enemies_in_range(game, self.range) if self.fire_type == "Ball" else hits
+            for enemy in aoe:
+                self._stun_enemy(enemy)
+                stunned.add(id(enemy))
+            for enemy in hits:
+                if id(enemy) not in stunned:
+                    self._stun_enemy(enemy)
+        if "filter_2" in self.upgrades:
+            from config import STUN_CONFIG
+            fast_max = int(STUN_CONFIG.get("emi_fast_speed_max", 8) or 8)
+            for enemy in hits:
+                if int(getattr(enemy, "move_speed", 99) or 99) <= fast_max:
+                    self._stun_enemy(enemy)
+
     def update(self, enemies, current_frame, game):
         from core.latch_convert import tower_is_soaking
         if tower_is_soaking(game, self):
             if self.cooldown > 0:
                 self.cooldown -= 1
+            self._cool_heat()
             return None
 
         if 'stun' in self.status_effects and self.status_effects['stun'] > 0:
             self.status_effects['stun'] -= 1
             return None
 
+        self._cool_heat()
         if self.cooldown > 0:
             self.cooldown -= 1
             return None
-
-        # Heat buildup (from shooting)
-        self.heat += 0.8  # base per shot; tune later
-        if self.heat >= self.max_heat:
-            self.cooldown += 12  # overheat penalty
-            self.heat = self.max_heat
-            # could add visual red glow here
 
         attacker_tags = self.get_effective_traits() if hasattr(self, "get_effective_traits") else self.get_traits()
 
@@ -369,6 +417,7 @@ class Tower:
         elif self.fire_type == "Radius":
             # Damage all enemies in range each frame
             killed_any = False
+            hit = []
             for dy in range(-int(self.range), int(self.range) + 1):
                 for dx in range(-int(self.range), int(self.range) + 1):
                     if abs(dx) + abs(dy) > self.range:
@@ -377,15 +426,20 @@ class Tower:
                     if 0 <= nx < len(game.enemy_grid[0]) and 0 <= ny < len(game.enemy_grid):
                         for e in game.enemy_grid[ny][nx][:]:  # copy to avoid modification issues
                             if e.alive and not e.leaked:
+                                hit.append(e)
                                 killed = self._damage_enemy(e, self.dmg, attacker_tags)
                                 if killed:
                                     killed_any = True
+            if hit:
+                self._commit_shot()
+                self._apply_stun_upgrades(hit, game)
             return (None, killed_any) if killed_any else None
 
         elif self.fire_type == "Track":
             # Path control: damage and slow enemies on the aimed adjacent tile.
             from config import TOWER_CONFIG
             killed_any = False
+            hit = []
             directions = [(-1, 0), (1, 0), (0, -1), (0, 1)]  # W, E, N, S
             dx, dy = directions[self.track_direction]
             adjacent_x = self.x + dx
@@ -395,12 +449,17 @@ class Tower:
             if 0 <= adjacent_x < len(game.enemy_grid[0]) and 0 <= adjacent_y < len(game.enemy_grid):
                 for e in game.enemy_grid[adjacent_y][adjacent_x][:]:
                     if e.alive and not e.leaked:
+                        hit.append(e)
                         killed = self._damage_enemy(e, self.dmg, attacker_tags)
                         if slow_pct > 0 and slow_frames > 0 and hasattr(e, "apply_debuff"):
                             e.apply_debuff("slow", slow_pct, slow_frames)
                         if killed:
                             killed_any = True
-            self.cooldown = self.fire_rate
+            if hit:
+                self._commit_shot()
+                self._apply_stun_upgrades(hit, game)
+            else:
+                self.cooldown = self.fire_rate
             return (None, killed_any) if killed_any else None
 
         elif self.fire_type == "DirectionalBeam":
@@ -408,6 +467,7 @@ class Tower:
             # out to max range (no early exit after first contact).
             killed_any = False
             hit_any = False
+            hit = []
             # Indices match inspector labels: 0=W, 1=E, 2=N, 3=S
             directions = [(-1, 0), (1, 0), (0, -1), (0, 1)]
             dx, dy = directions[self.track_direction % 4]
@@ -420,10 +480,15 @@ class Tower:
                 for e in game.enemy_grid[ny][nx][:]:
                     if e.alive and not e.leaked:
                         hit_any = True
+                        hit.append(e)
                         killed = self._damage_enemy(e, self.dmg, attacker_tags)
                         if killed:
                             killed_any = True
-            self.cooldown = self.fire_rate
+            if hit_any:
+                self._commit_shot()
+                self._apply_stun_upgrades(hit, game)
+            else:
+                self.cooldown = self.fire_rate
             # Visual: flame beam always reaches max range in aim direction
             end_x = self.x + dx * beam_range
             end_y = self.y + dy * beam_range
@@ -446,7 +511,8 @@ class Tower:
                 actual_dmg = int(self.dmg * dmg_mult)
                 killed = self._damage_enemy(target, actual_dmg, attacker_tags)
                 self.beam_targets = {enemy_id: (dmg_mult, frames)}
-                self.cooldown = self.fire_rate
+                self._commit_shot()
+                self._apply_stun_upgrades([target], game)
                 self.last_shot_target = target.get_position()
                 self.last_shot_frame = current_frame
                 self.last_shot_style = "beam"
@@ -458,15 +524,21 @@ class Tower:
             # Global chip: hit every living enemy on the map.
             killed_any = False
             hit_any = False
+            hit = []
             last = None
             for e in list(getattr(game, "enemies", []) or []):
                 if e.alive and not e.leaked:
                     hit_any = True
                     last = e
+                    hit.append(e)
                     killed = self._damage_enemy(e, self.dmg, attacker_tags)
                     if killed:
                         killed_any = True
-            self.cooldown = self.fire_rate
+            if hit_any:
+                self._commit_shot()
+                self._apply_stun_upgrades(hit, game)
+            else:
+                self.cooldown = self.fire_rate
             if last is not None:
                 self.last_shot_target = last.get_position()
                 self.last_shot_frame = current_frame
@@ -485,7 +557,8 @@ class Tower:
                 killed = self._damage_enemy(target, self.dmg, attacker_tags)
                 if killed:
                     killed_any = True
-            self.cooldown = self.fire_rate
+            self._commit_shot()
+            self._apply_stun_upgrades(targets, game)
             self.last_shot_target = targets[0].get_position()
             self.last_shot_frame = current_frame
             self.last_shot_style = "beam"

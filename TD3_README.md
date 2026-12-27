@@ -74,7 +74,7 @@ Defaults live in `BINDINGS_CONFIG`. **Settings** (main menu or pause) remaps key
 
 - **5-slot tower shop** only. No T/M/U mode toggle.
 - **5-slot tower bench**. Collective "Aux Rack" adds a sixth on the next New Run.
-- **4-slot shared loot bag** — path tiles and upgrades compete. A full bag refuses the drop and records a miss (`loot_misses`). There is no displace UI.
+- **4-slot shared loot bag** — path tiles and upgrades compete. A full bag refuses the drop and records a miss (`loot_misses`). There is no displace UI. Bag upgrades apply for free; loot tooltips show the card text, not a gold apply cost.
 - New Run seeds one Straight tile. Mini-boss (every 5) and boss (every 20) open a modal 1-of-3 draft: one path tile and two unique upgrades. Pick exactly one. No skip, no reroll. Auto waits for the pick. A full bag skips the draft and records one miss. Boss upgrade rolls keep the 0.55 wildcard lean. Egrem kills still drop a tile straight into the bag.
 - Starting gold 25, lives 20. Kill and wave gold use `kill_gold_mult` / `wave_bonus_mult` (currently 0.18). Sell bench 50%; sell from grid 45%.
 
@@ -90,6 +90,8 @@ Defaults live in `BINDINGS_CONFIG`. **Settings** (main menu or pause) remaps key
 | Nanite Swarm | Dark grey | 0 | 0 | 0 | Spawner | Wrong-tier egrem result |
 
 Merge same tier → one stronger tower (merge boost, then purity / hybrid YAML bonuses). Merged towers keep at most 3 upgrades. Wrong-tier confirm is **egrem**: costs gold, leaves a Nanite Swarm, injects noise, and can type-swap the next wave. Nanite Swarm spawners fire during combat only.
+
+Towers heat only when they actually fire, then cool each combat frame. Hitting max heat adds `overheat_cooldown` on top of fire rate. Upgrade `heat_delta` changes heat per shot. Cooling Heatsink cools nearby towers. `fire_rate` is cooldown frames: +fire rate upgrades divide it, so the tower shoots faster. EMP Discharge stuns enemies in Plasma burst range. EMI Filter stuns fast enemies on hit. Pull, extra pierce, debuff block, and kill-gold upgrades are not live.
 
 Pure merge (same lineage) is latch-immune. Hybrid merge is stronger and gives the swarm resist + speed.
 
@@ -128,6 +130,7 @@ Round Guide shows intel (Contact → Scan → Tap → Matrix). Egrem kills raise
 - **View** — locked fitted board. Settings chooses fullscreen or a window size; placing tiles shrinks TILE so the whole path stays on screen, including below the 16px comfort floor if needed. No zoom or pan.
 - **Path tiles** — placing a tile lengthens the track (more shots, more latch surface).
 - **Milestone spikes** — waves 5/10/15/20… hit harder and open a 1-of-3 loot draft.
+- **Heat and stun** — inspector heat is live. Overheat is extra cooldown. EMP Discharge and EMI Filter stun; stunned enemies do not move until the stun expires.
 
 ### Screens and saves
 
@@ -138,7 +141,7 @@ Round Guide shows intel (Contact → Scan → Tap → Matrix). Egrem kills raise
 
 ### HUD
 
-Shop (5/8) + loot bag (3/8) over the tower bench. Right rail: CORE (wave, gold, lives, intel), Round Guide stamps, inspector. Hover a shop, bench, or loot card for a tooltip. Panels reserve a header, then cards and menu rows flow through `ui/flex.py` with shared padding. Labels wrap or ellipsize inside their cards through `ui/text.py`; HUD boxes share rounded thicker borders from `ui/chrome.py`. Circuit Relic glyphs are procedural 32×32 (PNG in `assets/glyphs/` overrides). Dev Tools (menus only) expose combat / economy knobs.
+Shop (5/8) + loot bag (3/8) over the tower bench. Right rail: CORE (wave, gold, lives, intel), Round Guide stamps, inspector. Hover a shop, bench, or loot card for a tooltip. Panels reserve a header, then cards and menu rows flow through `ui/flex.py` with shared padding. Labels wrap or ellipsize inside their cards through `ui/text.py`; HUD boxes share rounded thicker borders from `ui/chrome.py`. Circuit Relic glyphs are procedural 32×32 (PNG in `assets/glyphs/` overrides). Dev Tools (menus only) expose combat / economy knobs, including heat and stun.
 
 ---
 

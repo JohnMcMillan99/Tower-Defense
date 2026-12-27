@@ -2,7 +2,7 @@
 
 This document records the designer's intent, playtest feedback, and the reasons behind decisions, gathered from project conversations between February and December 2026. It supplements `TD3_README.md` (current controls, systems, and architecture) and the git history (what changed).
 
-Baseline: `main` at `86d0591`, December 27, 2026. Latch readability and conversion are on `main`. The designer chose to keep conversion of base and hybrid towers. The milestone 1-of-3 draft is the active spike on `cursor/milestone-draft-d31b`. When sources disagree, the designer's most recent decision wins, and the current code determines what the game actually does. Several early design documents were drafted by AI assistants and include ideas that were later simplified or parked.
+Baseline: `main` at `67ab001`, December 27, 2026. Latch readability, conversion, and the milestone 1-of-3 draft are on `main`. Heat cleanup with real EMP / EMI stun is the active spike on `cursor/heat-cleanup-d31b`. When sources disagree, the designer's most recent decision wins, and the current code determines what the game actually does. Several early design documents were drafted by AI assistants and include ideas that were later simplified or parked.
 
 ## Where the project stands
 
@@ -50,6 +50,7 @@ The next phase, as stated on December 27, 2026, is to "begin to agentify this th
 - Inventory is intentionally limited holding space. The designer kept towers on their own bench because putting everything on one bench would make merging and egrem decisions much harder. Later, the designer deliberately combined upgrades and path tiles into one small bag to "limit the pool and force the player to use them," and reduced the tower bench to five slots.
 - Loot goes directly into inventory. The designer considered dropping items onto the map for the player to pick up and said they did not love that idea.
 - On December 27, 2026 the designer approved a milestone 1-of-3 draft. Mini-boss and boss WaveClear now offer one path tile and two unique upgrades; the player keeps exactly one. There is no skip and no reroll. Auto waits for the pick. A full bag skips the draft and records one miss. Egrem tile drops still go straight into the bag. Gold and HP stay frozen.
+- Later on December 27, 2026 the designer approved heat cleanup and chose to make stun real. Towers heat only on actual shots, heat cools, overheat cooldown is not wiped, and upgrade `heat_delta` applies. Cooling Heatsink cools nearby towers. Fire-rate upgrades divide cooldown so +fire rate shoots faster. EMP Discharge stuns enemies in Plasma burst range. EMI Filter stuns fast enemies on hit. Inductive Trap, Laser Diode Focus, Rectifier Shield, and Nanite Antivirus no longer advertise pull, pierce, debuff block, or +1 gold. Pull, extra pierce, and kill gold stay unimplemented. Bag apply stays free; loot tooltips hide apply cost. Gold and HP stay frozen. Sort disruption stays parked as a later run modifier.
 - The designer has twice reported that the game gives far too much gold, in July and October 2026. In between, they said gold and Dilithium balancing could wait while features were being built. Treat current economy values as provisional.
 
 ### Sort Directives and intel
@@ -158,7 +159,7 @@ Use the project virtual environment on Windows PowerShell:
 
 For headless runs, set `SDL_VIDEODRIVER=dummy` and `SDL_AUDIODRIVER=dummy`. `App(headless=True, minimal_mode=True)` avoids writing user saves. `tools/sort_harness.py` is available for inspecting Sort Directives. `tools/playtest_harness.py` runs seeded `idle` / `greedy` / `merge` bots and reports wave, seconds, gold, leaks, merges, and latch events. Debug logging is controlled by `DEBUG` in `config.py`; the designer asked to keep logging available behind a toggle.
 
-On December 27, 2026, after the display-settings merge, the test suite had **295 passed and 3 skipped**. The latch conversion branch then had **312 passed and 3 skipped**. The milestone 1-of-3 draft branch has **323 passed and 3 skipped**:
+On December 27, 2026, after the display-settings merge, the test suite had **295 passed and 3 skipped**. The latch conversion branch then had **312 passed and 3 skipped**. The milestone 1-of-3 draft on `main` has **323 passed and 3 skipped**. The heat-cleanup branch has **337 passed and 3 skipped**:
 
 - `tests/test_latch.py`: `test_stack_scaling`, `test_latch_progress`, and `test_integrity_drain` are skipped because they cover parked wall behavior.
 - Live tower latch is adjacent-only. Killing an Assimilator with current HP unlatches the tower.
@@ -176,14 +177,15 @@ If latching seems absent during play, check whether the wave is 9 or later (when
 
 ## Starting points for feature exploration
 
-The following are options drawn from earlier discussions. Latch conversion landed on `main`. The milestone 1-of-3 draft is the active spike.
+The following are options drawn from earlier discussions. Latch conversion and the milestone 1-of-3 draft landed on `main`. Heat cleanup with real stun is the active spike. Sort disruption stays parked as a later run modifier.
 
 1. **Automated playtesting:** Selected on December 27, 2026 as the first spike. `tools/playtest_harness.py` runs repeatable seeds, directives, and bot strategies and reports survival wave, duration, gold, leaks, merges, and latch events. Later spikes should compare against that baseline. A stronger bot can be added later; do not retune gold or HP to make the current bots survive.
 2. **Tower identity:** Selected on December 27, 2026 as the next spike after the harness, then merged to `main`. Neural stays a ramping single-target beam. Plasma bursts a small pack. Thermal keeps the line pierce. Signal Router slows the aimed tile. Quantum chips every enemy on the map. Single-target towers use First / Last / Strongest / Assimilator. Default is First. Gold and HP stay frozen.
 3. **Sort Directive depth:** Add more directives, mid-run ways to alter upcoming waves, or persistent upgrades tied to a directive.
 4. **Latch readability and stacking:** Selected on December 27, 2026. Readability landed first. The designer then chose conversion: a long soak suppresses the tower, and completion replaces it with a Nanite Swarm. Isolated base and hybrid towers can convert. Pure stays immune. Later the same day the designer kept that conversion. `conversion_frames` is the tunable threshold.
 5. **Display settings:** Merged to `main` on December 27, 2026. Settings saves Fullscreen or Desktop / 1280×720 / 1600×900 / 1920×1080. Menus and play share that mode.
-6. **Milestone 1-of-3 draft:** Selected on December 27, 2026 after latch landed. Mini-boss and boss clears offer one path tile and two unique upgrades. The player keeps one. Gold and HP stay frozen.
+6. **Milestone 1-of-3 draft:** Merged to `main` on December 27, 2026. Mini-boss and boss clears offer one path tile and two unique upgrades. The player keeps one. Gold and HP stay frozen.
+7. **Heat cleanup:** Selected on December 27, 2026 after the draft landed. Heat and overheat become real, fire-rate upgrades shoot faster, EMP / EMI stun is live, and leftover card text is rewritten. Pull, extra pierce, and kill gold stay out. Gold and HP stay frozen.
 
 When proposing features, explain which player decision changes, how the feature interacts with merging, adaptation, inventory limits, and live combat, and which values should be exposed in Dev Tools.
 

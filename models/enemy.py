@@ -57,6 +57,11 @@ class Enemy:
     def move(self):
         if not self.alive or self.leaked:
             return
+        if "stun" in self.debuffs:
+            self.debuffs["stun"]["frames_left"] -= 1
+            if self.debuffs["stun"]["frames_left"] <= 0:
+                del self.debuffs["stun"]
+            return
         increment = self.speed_mult
         if 'slow' in self.debuffs:
             slow_pct = self.debuffs['slow']['amount'] / 100.0

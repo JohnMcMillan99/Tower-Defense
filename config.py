@@ -103,6 +103,21 @@ TOWER_CONFIG = {
     "router_slow_frames": 45,    # Signal Router slow duration
 }
 
+# Heat / overheat. Dev Tools mutates this table. Gold / HP stay elsewhere.
+HEAT_CONFIG = {
+    "heat_per_shot": 0.8,        # base heat added on a real shot
+    "max_heat": 10.0,
+    "cool_per_frame": 0.20,      # passive cooling each combat frame
+    "overheat_cooldown": 12,     # extra frames after a shot that hits max heat
+    "heatsink_cool": 0.25,       # Cooling Heatsink aura, per frame, nearby towers
+}
+
+# Enemy stun from EMP Discharge / EMI Filter. Gold / HP stay elsewhere.
+STUN_CONFIG = {
+    "stun_frames": 36,
+    "emi_fast_speed_max": 8,     # move_speed 8 or lower; lower is faster
+}
+
 # Swarm reads the board each wave and resists whatever you stacked.
 # Hybrid flag: resist hybrid shots + speed. Lineage tags: resist the
 # types you actually placed (neural / plasma / …). Latch soak silences.

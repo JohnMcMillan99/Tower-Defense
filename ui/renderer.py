@@ -1091,7 +1091,10 @@ class Renderer:
         y = self._inspector_line(content, y, f"D:{t.dmg} R:{t.range} FR:{t.fire_rate}", self.TEXT)
         cap_col = (180, 180, 200) if len(t.upgrades) < t.UPGRADE_CAPACITY else (255, 150, 150)
         y = self._inspector_line(content, y, f"Upgrades {len(t.upgrades)}/{t.UPGRADE_CAPACITY}", cap_col)
-        y = self._inspector_line(content, y, f"Heat {t.heat:.1f}/{t.max_heat}", self.TEXT)
+        heat_line = f"Heat {t.heat:.1f}/{t.max_heat}"
+        if float(getattr(t, "heat", 0) or 0) >= float(getattr(t, "max_heat", 10) or 10):
+            heat_line += " · overheat"
+        y = self._inspector_line(content, y, heat_line, self.TEXT)
         mtype = t.get_merge_type() if hasattr(t, "get_merge_type") else "base"
         if mtype == "pure":
             latch_txt, latch_col = "Pure · latch immune", (200, 220, 200)

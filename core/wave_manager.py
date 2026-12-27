@@ -401,7 +401,17 @@ class WaveManager:
             t.update(self.game.enemies, frame, self.game)
 
         # Apply auras (int + cap: never walk a 99-range Overwatch diamond)
+        from config import HEAT_CONFIG
+        heatsink_cool = float(HEAT_CONFIG.get("heatsink_cool", 0.08) or 0)
         for t in self.game.towers:
+            if "resist_1" in t.upgrades and heatsink_cool > 0:
+                aura_r = max(0, min(8, int(getattr(t, "range", 0) or 0)))
+                if aura_r >= 1:
+                    for other in self.game.towers:
+                        if other is t:
+                            continue
+                        if abs(other.x - t.x) + abs(other.y - t.y) <= aura_r:
+                            other.heat = max(0.0, float(getattr(other, "heat", 0) or 0) - heatsink_cool)
             if "resist_2" in t.upgrades:
                 aura_r = max(0, min(8, int(getattr(t, "range", 0) or 0)))
                 if aura_r < 1:
