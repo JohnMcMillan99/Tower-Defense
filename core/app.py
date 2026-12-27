@@ -14,7 +14,8 @@ from core.collective import apply_to_run, stubs as collective_stubs, try_buy as 
 from core.save import MemorySaveStore, RunCheckpoint, default_profiles_path
 from ui.chrome import BORDER, RADIUS, draw_box
 from ui.devtools import DevToolsPanel
-from ui.text import blit_in
+from ui.flex import GAP, PAD, center_box, fit_stack, header_and_body, inset, row, stack
+from ui.text import blit_in, blit_wrapped
 
 SCREEN_MAIN = "main_menu"
 SCREEN_RUN_SELECT = "run_select"
@@ -395,91 +396,113 @@ class App:
             return surf.get_size()
         return (MENU_W, MENU_H)
 
+    def _menu_panel(self, size=None):
+        w, h = size or self._menu_size()
+        return inset(pygame.Rect(0, 0, w, h), 28)
+
+    def _menu_frame(self, size=None):
+        w, h = size or self._menu_size()
+        outer = pygame.Rect(0, 0, w, h)
+        header, body = header_and_body(outer, header_h=96, pad=36, gap=16)
+        footer = pygame.Rect(body.x, body.bottom - 44, body.w, 40)
+        content = pygame.Rect(body.x, body.y, body.w, max(40, footer.y - GAP - body.y))
+        return header, content, footer
+
     def devtools_button_rect(self):
-        return pygame.Rect(MENU_W - 200, MENU_H - 56, 180, 40)
-
-    def collective_button_rect(self):
-        return pygame.Rect(MENU_W // 2 - 160, 428, 320, 48)
-
-    def collective_card_rects(self):
-        cards = []
-        cx = MENU_W // 2 - 150
-        for i in range(3):
-            cards.append(pygame.Rect(cx, 168 + i * 100, 300, 88))
-        return cards
-
-    def collective_close_rect(self):
-        return pygame.Rect(MENU_W // 2 + 110, 88, 72, 28)
-
-    def sort_offer_card_rects(self):
-        cards = []
-        w, h, gap = 236, 210, 16
-        total = 3 * w + 2 * gap
-        x0 = MENU_W // 2 - total // 2
-        y = 148
-        for i in range(3):
-            cards.append(pygame.Rect(x0 + i * (w + gap), y, w, h))
-        return cards
-
-    def sort_offer_action_rects(self):
-        y = 430
-        return {
-            "compile": pygame.Rect(MENU_W // 2 - 250, y, 150, 44),
-            "reroll": pygame.Rect(MENU_W // 2 - 75, y, 150, 44),
-            "back": pygame.Rect(MENU_W // 2 + 100, y, 150, 44),
-        }
-
-    def slot_rects(self):
-        rects = []
-        cx, cy = MENU_W // 2, 220
-        for i in range(3):
-            rects.append(pygame.Rect(cx - 160, cy + i * 70, 320, 56))
-        return rects
-
-    def run_select_rects(self):
-        cx = MENU_W // 2
-        return {
-            "new": pygame.Rect(cx - 160, 220, 320, 52),
-            "continue": pygame.Rect(cx - 160, 286, 320, 52),
-            "back": pygame.Rect(cx - 160, 352, 320, 52),
-        }
-
-    def pause_rects(self, size=None):
-        w, h = size or (MENU_W, MENU_H)
-        if self.renderer:
-            w, h = self.renderer.WIDTH, self.renderer.HEIGHT
-        cx, cy = w // 2, h // 2
-        return {
-            "resume": pygame.Rect(cx - 140, cy - 40, 280, 44),
-            "forfeit": pygame.Rect(cx - 140, cy + 16, 280, 44),
-            "settings": pygame.Rect(cx - 140, cy + 72, 280, 44),
-        }
+        _header, _content, footer = self._menu_frame()
+        cells = row(footer, 2, gap=16)
+        return cells[1]
 
     def settings_button_rect(self):
-        return pygame.Rect(20, MENU_H - 56, 180, 40)
+        _header, _content, footer = self._menu_frame()
+        cells = row(footer, 2, gap=16)
+        return cells[0]
+
+    def collective_button_rect(self):
+        _header, content, _footer = self._menu_frame()
+        rows = stack(pygame.Rect(content.centerx - 180, content.y, 360, content.h), 4, 48, gap=12)
+        return rows[3] if len(rows) > 3 else pygame.Rect(content.centerx - 160, content.bottom - 48, 320, 44)
+
+    def collective_panel_rect(self):
+        w, h = self._menu_size()
+        return center_box(inset(pygame.Rect(0, 0, w, h), 36), 440, min(h - 80, 520))
+
+    def collective_card_rects(self):
+        panel = self.collective_panel_rect()
+        _header, body = header_and_body(panel, header_h=72, pad=16, gap=10)
+        body.h = max(40, body.h - 36)
+        return stack(body, 3, 88, gap=12)
+
+    def collective_status_rect(self):
+        panel = self.collective_panel_rect()
+        _header, body = header_and_body(panel, header_h=72, pad=16, gap=10)
+        return pygame.Rect(body.x, body.bottom - 28, body.w, 24)
+
+    def collective_close_rect(self):
+        panel = self.collective_panel_rect()
+        header, _body = header_and_body(panel, header_h=36, pad=12, gap=8)
+        return pygame.Rect(header.right - 80, header.y, 80, 28)
+
+    def sort_offer_panel_rect(self):
+        return self._menu_panel()
+
+    def sort_offer_card_rects(self):
+        panel = self.sort_offer_panel_rect()
+        _header, body = header_and_body(panel, header_h=88, pad=20, gap=12)
+        body.h = max(80, body.h - 44 - GAP)
+        return row(body, 3, gap=16)
+
+    def sort_offer_action_rects(self):
+        panel = self.sort_offer_panel_rect()
+        _header, body = header_and_body(panel, header_h=88, pad=20, gap=12)
+        band = pygame.Rect(body.x, body.bottom - 44, body.w, 44)
+        cells = row(band, 3, gap=16)
+        return {"compile": cells[0], "reroll": cells[1], "back": cells[2]}
+
+    def slot_rects(self):
+        _header, content, _footer = self._menu_frame()
+        col = pygame.Rect(content.centerx - 180, content.y, 360, min(220, content.h))
+        return stack(col, 3, 56, gap=14)
+
+    def run_select_rects(self):
+        _header, content, _footer = self._menu_frame()
+        col = pygame.Rect(content.centerx - 180, content.y, 360, min(280, content.h))
+        rows = stack(col, 4, 48, gap=12)
+        return {"new": rows[0], "continue": rows[1], "back": rows[2], "collective": rows[3] if len(rows) > 3 else rows[-1]}
+
+    def pause_panel_rect(self, size=None):
+        w, h = size or (MENU_W, MENU_H)
+        if self.renderer and size is None:
+            w, h = self.renderer.WIDTH, self.renderer.HEIGHT
+        return center_box(pygame.Rect(0, 0, w, h), 440, 280)
+
+    def pause_rects(self, size=None):
+        panel = self.pause_panel_rect(size)
+        _header, body = header_and_body(panel, header_h=64, pad=16, gap=12)
+        rows = fit_stack(body, 3, gap=12, min_h=36, max_h=44)
+        return {"resume": rows[0], "forfeit": rows[1], "settings": rows[2]}
 
     def _settings_size(self):
         if self.screen_id == SCREEN_IN_RUN and self.renderer:
             return (self.renderer.WIDTH, self.renderer.HEIGHT)
-        return (MENU_W, MENU_H)
+        return self._menu_size()
 
     def settings_row_rects(self, size=None):
         w, h = size or self._settings_size()
-        panel = pygame.Rect(w // 2 - 220, 56, 440, min(h - 80, 500))
-        rows = []
-        y = panel.y + 56
-        for action, _label in ACTION_META:
-            rows.append((action, pygame.Rect(panel.x + 16, y, panel.w - 32, 26)))
-            y += 28
+        panel = pygame.Rect(w // 2 - 240, 36, 480, h - 72)
+        _header, body = header_and_body(panel, header_h=56, pad=16, gap=10)
+        footer_h = 74
+        rows_area = pygame.Rect(body.x, body.y, body.w, max(40, body.h - footer_h - GAP))
+        fitted = fit_stack(rows_area, len(ACTION_META), gap=6, min_h=22, max_h=30)
+        rows = [(action, fitted[i]) for i, (action, _label) in enumerate(ACTION_META) if i < len(fitted)]
         return panel, rows
 
     def settings_action_rects(self, size=None):
-        panel, rows = self.settings_row_rects(size)
-        y = (rows[-1][1].bottom + 16) if rows else panel.bottom - 50
-        return {
-            "reset": pygame.Rect(panel.x + 16, y, 180, 36),
-            "back": pygame.Rect(panel.right - 196, y, 180, 36),
-        }
+        panel, _rows = self.settings_row_rects(size)
+        _header, body = header_and_body(panel, header_h=56, pad=16, gap=10)
+        band = pygame.Rect(body.x, body.bottom - 40, body.w, 36)
+        cells = row(band, 2, gap=16)
+        return {"reset": cells[0], "back": cells[1]}
 
     def _handle_settings_event(self, event):
         if event.type == pygame.KEYDOWN:
@@ -541,12 +564,6 @@ class App:
             self.collective_open = False
             self.devtools.open_panel()
             return
-        if self.collective_button_rect().collidepoint(pos):
-            self.devtools.close()
-            self.sort_offer_open = False
-            self.collective_open = True
-            self.collective_status = ""
-            return
         rs = self.run_select_rects()
         if rs["new"].collidepoint(pos):
             self.open_sort_offer()
@@ -554,6 +571,11 @@ class App:
             self.continue_run()
         elif rs["back"].collidepoint(pos):
             self.back_to_main()
+        elif rs["collective"].collidepoint(pos):
+            self.devtools.close()
+            self.sort_offer_open = False
+            self.collective_open = True
+            self.collective_status = ""
 
     def _click_pause_menu(self, pos):
         size = None
@@ -599,16 +621,14 @@ class App:
         dim.set_alpha(210)
         dim.fill((0, 0, 0))
         surf.blit(dim, (0, 0))
-        panel = pygame.Rect(48, 36, MENU_W - 96, MENU_H - 72)
+        panel = self.sort_offer_panel_rect()
         draw_box(surf, panel, PANEL, border=ACCENT, width=BORDER, radius=RADIUS)
-        title = font.render("SORT DIRECTIVE", True, TEXT)
-        surf.blit(title, title.get_rect(center=(MENU_W // 2, 68)))
+        header, _body = header_and_body(panel, header_h=88, pad=20, gap=12)
+        blit_in(surf, font, "SORT DIRECTIVE", pygame.Rect(header.x, header.y, header.w, 32), TEXT, align="center", pad=8)
         mods = [MODIFIER_DEFS[m]["name"] for m in self.sort_offer.modifier_ids if m in MODIFIER_DEFS]
         mod_line = "Modifiers: " + (" · ".join(mods) if mods else "none")
-        sub = font_s.render(mod_line, True, ACCENT)
-        surf.blit(sub, sub.get_rect(center=(MENU_W // 2, 104)))
-        hint = font_s.render("Pick one  ·  Compile starts the run", True, DISABLED)
-        surf.blit(hint, hint.get_rect(center=(MENU_W // 2, 128)))
+        blit_in(surf, font_s, mod_line, pygame.Rect(header.x, header.y + 32, header.w, 24), ACCENT, align="center", pad=8)
+        blit_in(surf, font_s, "Pick one  ·  Compile starts the run", pygame.Rect(header.x, header.y + 56, header.w, 24), DISABLED, align="center", pad=8)
         for i, (name, rect) in enumerate(zip(self.sort_offer.directives, self.sort_offer_card_rects())):
             selected = i == self.sort_offer.selected
             draw_box(
@@ -619,14 +639,21 @@ class App:
                 width=3 if selected else BORDER,
                 radius=RADIUS,
             )
+            inner = inset(rect, 14)
             label = get_directive(name).display_name
-            title_s = font_s.render(label, True, TEXT)
-            surf.blit(title_s, title_s.get_rect(center=(rect.centerx, rect.y + 28)))
+            blit_in(surf, font_s, label, pygame.Rect(inner.x, inner.y, inner.w, 28), TEXT, align="center", pad=4)
             blurb = DIRECTIVE_BLURBS.get(name, "")
-            self._blit_wrapped(surf, blurb, font_s, (160, 165, 180), rect.x + 14, rect.y + 56, rect.width - 28)
+            blit_wrapped(
+                surf,
+                font_s,
+                blurb,
+                pygame.Rect(inner.x, inner.y + 36, inner.w, max(24, inner.h - 64)),
+                (160, 165, 180),
+                pad=4,
+                max_lines=5,
+            )
             if selected:
-                mark = font_s.render("SELECTED", True, ACCENT)
-                surf.blit(mark, mark.get_rect(center=(rect.centerx, rect.bottom - 22)))
+                blit_in(surf, font_s, "SELECTED", pygame.Rect(inner.x, inner.bottom - 24, inner.w, 22), ACCENT, align="center", pad=4)
         actions = self.sort_offer_action_rects()
         self._button(surf, actions["compile"], "Compile", font_s, True)
         self._button(surf, actions["reroll"], "Reroll", font_s, True)
@@ -668,16 +695,20 @@ class App:
         dim.set_alpha(210)
         dim.fill((0, 0, 0))
         surf.blit(dim, (0, 0))
-        panel = pygame.Rect(MENU_W // 2 - 190, 60, 380, 470)
+        panel = self.collective_panel_rect()
         draw_box(surf, panel, PANEL, border=ACCENT, width=BORDER, radius=RADIUS)
-        title = font.render("COLLECTIVE", True, TEXT)
-        surf.blit(title, title.get_rect(center=(MENU_W // 2, 86)))
+        header, _body = header_and_body(panel, header_h=72, pad=16, gap=10)
+        blit_in(surf, font, "COLLECTIVE", pygame.Rect(header.x, header.y, header.w, 32), TEXT, align="center", pad=8)
         profile = self.save_store.profile(self.slot)
-        sub = font_s.render(
-            f"{CURRENCY} {profile.dilithium}  ·  patches install on New Run",
-            True, ACCENT,
+        blit_in(
+            surf,
+            font_s,
+            f"{CURRENCY} {profile.dilithium}  ·  next New Run",
+            pygame.Rect(header.x, header.y + 32, header.w, 24),
+            ACCENT,
+            align="center",
+            pad=8,
         )
-        surf.blit(sub, sub.get_rect(center=(MENU_W // 2, 118)))
         self._button(surf, self.collective_close_rect(), "Close", font_s, True)
         owned = set(profile.unlock_ids)
         for card, rect in zip(collective_stubs(), self.collective_card_rects()):
@@ -691,36 +722,42 @@ class App:
                 width=BORDER,
                 radius=RADIUS,
             )
+            inner = inset(rect, 12)
             blit_in(
                 surf,
                 font_s,
                 card["name"],
-                pygame.Rect(rect.x, rect.y + 6, rect.w // 2 + 20, 22),
+                pygame.Rect(inner.x, inner.y, inner.w // 2, 22),
                 TEXT,
-                pad=12,
+                pad=4,
             )
             blit_in(
                 surf,
                 font_s,
                 "INSTALLED" if have else f"{card['cost']} {CURRENCY}",
-                pygame.Rect(rect.centerx - 20, rect.y + 6, rect.w // 2 + 20, 22),
+                pygame.Rect(inner.centerx, inner.y, inner.w // 2, 22),
                 (140, 220, 160) if have else ACCENT,
                 align="right",
-                pad=12,
+                pad=4,
             )
             blit_in(
                 surf,
                 font_s,
                 card["blurb"],
-                pygame.Rect(rect.x, rect.y + 32, rect.w, 22),
+                pygame.Rect(inner.x, inner.y + 26, inner.w, 22),
                 (160, 165, 180),
-                pad=12,
+                pad=4,
             )
-            fx = font_s.render(card["effect"], True, DISABLED)
-            surf.blit(fx, (rect.x + 12, rect.y + 58))
+            blit_in(
+                surf,
+                font_s,
+                card["effect"],
+                pygame.Rect(inner.x, inner.y + 50, inner.w, 20),
+                DISABLED,
+                pad=4,
+            )
         if self.collective_status:
-            note = font_s.render(self.collective_status, True, TEXT)
-            surf.blit(note, note.get_rect(center=(MENU_W // 2, 500)))
+            blit_in(surf, font_s, self.collective_status, self.collective_status_rect(), TEXT, align="center", pad=8)
 
     def _draw_main_menu(self):
         surf = self._menu_surface or pygame.display.get_surface()
@@ -728,10 +765,17 @@ class App:
             return
         font, font_s = self._fonts()
         surf.fill(BG)
-        title = font.render("BORG ASSIMILATION", True, TEXT)
-        surf.blit(title, title.get_rect(center=(MENU_W // 2, 80)))
-        sub = font_s.render("Select save slot  ·  Dev Tools to tune, then play", True, ACCENT)
-        surf.blit(sub, sub.get_rect(center=(MENU_W // 2, 130)))
+        header, _content, _footer = self._menu_frame()
+        blit_in(surf, font, "BORG ASSIMILATION", pygame.Rect(header.x, header.y, header.w, 40), TEXT, align="center", pad=8)
+        blit_in(
+            surf,
+            font_s,
+            "Select save slot  ·  Dev Tools to tune, then play",
+            pygame.Rect(header.x, header.y + 44, header.w, 28),
+            ACCENT,
+            align="center",
+            pad=8,
+        )
         for i, r in enumerate(self.slot_rects()):
             draw_box(surf, r, PANEL, border=ACCENT, width=BORDER, radius=RADIUS)
             p = self.save_store.profile(i)
@@ -745,10 +789,17 @@ class App:
             return
         font, font_s = self._fonts()
         surf.fill(BG)
-        title = font.render("RUN SELECT", True, TEXT)
-        surf.blit(title, title.get_rect(center=(MENU_W // 2, 80)))
-        hint = font_s.render(f"Slot {self.slot + 1}  ·  Sort offer on New Run", True, ACCENT)
-        surf.blit(hint, hint.get_rect(center=(MENU_W // 2, 140)))
+        header, _content, _footer = self._menu_frame()
+        blit_in(surf, font, "RUN SELECT", pygame.Rect(header.x, header.y, header.w, 40), TEXT, align="center", pad=8)
+        blit_in(
+            surf,
+            font_s,
+            f"Slot {self.slot + 1}  ·  Sort offer on New Run",
+            pygame.Rect(header.x, header.y + 44, header.w, 28),
+            ACCENT,
+            align="center",
+            pad=8,
+        )
         rs = self.run_select_rects()
         self._button(surf, rs["new"], "New Run", font_s, True)
         can_cont = self.save_store.has_checkpoint(self.slot)
@@ -759,7 +810,7 @@ class App:
         p = self.save_store.profile(self.slot)
         self._button(
             surf,
-            self.collective_button_rect(),
+            rs["collective"],
             f"Collective  ·  {p.dilithium} {CURRENCY}",
             font_s,
             True,
@@ -776,10 +827,19 @@ class App:
         o.fill((0, 0, 0))
         screen.blit(o, (0, 0))
         font, font_s = self._fonts()
-        title = font.render("PAUSED", True, TEXT)
-        screen.blit(title, title.get_rect(center=(w // 2, h // 2 - 100)))
-        sub = font_s.render("Game frozen — no shop, path, or combat", True, ACCENT)
-        screen.blit(sub, sub.get_rect(center=(w // 2, h // 2 - 68)))
+        panel = self.pause_panel_rect((w, h))
+        draw_box(screen, panel, PANEL, border=ACCENT, width=BORDER, radius=RADIUS)
+        header, _body = header_and_body(panel, header_h=64, pad=16, gap=12)
+        blit_in(screen, font, "PAUSED", pygame.Rect(header.x, header.y, header.w, 28), TEXT, align="center", pad=8)
+        blit_in(
+            screen,
+            font_s,
+            "Game frozen — no shop, path, or combat",
+            pygame.Rect(header.x, header.y + 28, header.w, 24),
+            ACCENT,
+            align="center",
+            pad=8,
+        )
         rs = self.pause_rects((w, h))
         self._button(screen, rs["resume"], "Resume", font_s, True)
         self._button(screen, rs["forfeit"], "Forfeit run", font_s, True)
@@ -804,10 +864,9 @@ class App:
         surf.blit(dim, (0, 0))
         panel, rows = self.settings_row_rects(size)
         draw_box(surf, panel, PANEL, border=ACCENT, width=BORDER, radius=RADIUS)
-        title = font.render("SETTINGS", True, TEXT)
-        surf.blit(title, title.get_rect(center=(w // 2, panel.y + 24)))
-        hint = font_s.render("Click a row, then press a key", True, ACCENT)
-        surf.blit(hint, hint.get_rect(center=(w // 2, panel.y + 46)))
+        header, _body = header_and_body(panel, header_h=56, pad=16, gap=10)
+        blit_in(surf, font, "SETTINGS", pygame.Rect(header.x, header.y, header.w, 28), TEXT, align="center", pad=8)
+        blit_in(surf, font_s, "Click a row, then press a key", pygame.Rect(header.x, header.y + 28, header.w, 22), ACCENT, align="center", pad=8)
         labels = dict(ACTION_META)
         for action, rect in rows:
             listening = action == self.settings_listening
@@ -841,8 +900,8 @@ class App:
         self._button(surf, actions["reset"], "Reset defaults", font_s, True)
         self._button(surf, actions["back"], "Back", font_s, True)
         if self.settings_status:
-            note = font_s.render(self.settings_status, True, TEXT)
-            surf.blit(note, note.get_rect(center=(w // 2, actions["back"].bottom + 18)))
+            status = pygame.Rect(panel.x + 16, actions["back"].y - 24, panel.w - 32, 20)
+            blit_in(surf, font_s, self.settings_status, status, TEXT, align="center", pad=8)
 
     @staticmethod
     def _button(surf, rect, label, font, enabled):
@@ -854,4 +913,4 @@ class App:
             width=BORDER,
             radius=RADIUS,
         )
-        blit_in(surf, font, label, rect, TEXT if enabled else DISABLED, align="center", pad=6)
+        blit_in(surf, font, label, rect, TEXT if enabled else DISABLED, align="center", pad=8)

@@ -8,7 +8,8 @@ from ui.swarm_fx import SwarmFXManager
 from ui.layout import UILayout
 from ui.glyphs import blit_glyph, ordered_composition_names
 from ui.chrome import BORDER, BORDER_COLOR, RADIUS, draw_box, draw_card
-from ui.text import blit_in, blit_wrapped, wrap_lines
+from ui.flex import CARD_PAD, TEXT_PAD, header_and_body, inset
+from ui.text import blit_in, blit_wrapped, ellipsize, wrap_lines
 from ui.tooltips import loot_tooltip_lines, tower_tooltip_lines
 from config import log_debug, HUD_CONFIG
 
@@ -434,27 +435,30 @@ class Renderer:
         # Draw all swarm effects
         self.swarm_fx.draw(self.screen)
 
-    def _hud_panel(self, rect, bg, title=None, accent=None):
+    def _hud_panel(self, rect, bg, title=None, accent=None, title_rect=None):
         draw_box(self.screen, rect, bg, border=BORDER_COLOR, width=BORDER, radius=RADIUS)
         title_font = getattr(self, "font_title", self.font_s)
+        header, _body = header_and_body(rect)
+        label = pygame.Rect(title_rect) if title_rect is not None else header
         title_w = 8
         if title:
-            title_w = title_font.size(title)[0] + 16
             blit_in(
                 self.screen,
                 title_font,
                 title,
-                pygame.Rect(rect.x, rect.y + 4, min(rect.w, title_w + 4), 14),
+                label,
                 self.TEXT,
                 align="left",
                 valign="middle",
-                pad=8,
+                pad=TEXT_PAD,
             )
+            title_w = min(label.w, title_font.size(title)[0] + TEXT_PAD * 2)
         if accent:
-            bar_x = rect.x + title_w
-            bar_w = max(8, rect.right - 8 - bar_x)
+            bar_x = label.x + title_w
+            bar_w = max(8, label.right - bar_x)
+            bar_y = label.centery - 1
             pygame.draw.rect(
-                self.screen, accent, (bar_x, rect.y + 6, bar_w, 3), border_radius=2
+                self.screen, accent, (bar_x, bar_y, bar_w, 3), border_radius=2
             )
 
     def _hud_card(self, rect, fill, selected=False, empty=False, accent=None):
@@ -469,11 +473,22 @@ class Renderer:
             width=BORDER,
             radius=6,
         )
-        blit_in(self.screen, self.font_s, label, rect, self.TEXT, align="center", valign="middle", pad=2)
+        blit_in(self.screen, self.font_s, label, rect, self.TEXT, align="center", valign="middle", pad=TEXT_PAD)
 
     def _hud_button(self, rect, fill, label, border=None):
         draw_box(self.screen, rect, fill, border=border or self.TEXT, width=BORDER, radius=6)
-        blit_in(self.screen, self.font_s, label, rect, self.TEXT, align="center", valign="middle", pad=4)
+        blit_in(self.screen, self.font_s, label, rect, self.TEXT, align="center", valign="middle", pad=TEXT_PAD)
+
+    def _card_slots(self, rect):
+        inner = inset(rect, CARD_PAD + 2)
+        stats_h = min(16, max(12, inner.h // 4))
+        glyph_h = min(28, max(14, inner.h // 3))
+        if inner.h < 56:
+            glyph_h = 14
+        glyph = pygame.Rect(inner.x, inner.y, inner.w, glyph_h)
+        cost = pygame.Rect(inner.x, inner.bottom - stats_h, inner.w, stats_h)
+        name = pygame.Rect(inner.x, glyph.bottom + 2, inner.w, max(1, cost.y - glyph.bottom - 2))
+        return inner, glyph, name, cost
 
     def _draw_shop(self):
         """Draw the towers-only shop section (left 5/8 of top HUD)."""
@@ -488,14 +503,15 @@ class Renderer:
             accent = self.tower_colors.get(card["type"]) if card else None
             self._hud_card(r, self.CARD_EMP if card is None else self.CARD_BG, empty=card is None, accent=accent)
             if card:
-                blit_glyph(self.screen, card["type"], pygame.Rect(r.x, r.y + 3, r.w, 20), pad=3)
+                _inner, glyph, name, cost = self._card_slots(r)
+                blit_glyph(self.screen, card["type"], glyph, pad=2)
                 blit_wrapped(
                     self.screen,
                     getattr(self, "font_title", self.font_s),
                     card["type"],
-                    pygame.Rect(r.x, r.y + 23, r.w, 30),
+                    name,
                     self.TEXT,
-                    pad=1,
+                    pad=2,
                     line_h=14,
                     max_lines=2,
                 )
@@ -503,25 +519,26 @@ class Renderer:
                     self.screen,
                     self.font_s,
                     f"${card['cost']}",
-                    pygame.Rect(r.x, r.y + 54, r.w, 16),
+                    cost,
                     (180, 210, 140),
                     align="left",
                     valign="middle",
-                    pad=4,
+                    pad=CARD_PAD,
                 )
 
         rr = L.reroll_rect()
         self._hud_card(rr, self.CARD_BG)
-        blit_in(self.screen, self.font_s, "R", pygame.Rect(rr.x, rr.y + 3, rr.w, 13), self.TEXT, align="center", pad=2)
+        inner = inset(rr, CARD_PAD)
+        blit_in(self.screen, self.font_s, "R", pygame.Rect(inner.x, inner.y, inner.w, inner.h // 2), self.TEXT, align="center", pad=4)
         cost = getattr(self.game, "reroll_cost", 3)
         blit_in(
             self.screen,
             self.font_s,
             f"${cost}",
-            pygame.Rect(rr.x, rr.y + 16, rr.w, 13),
+            pygame.Rect(inner.x, inner.centery, inner.w, inner.h // 2),
             (180, 210, 140),
             align="center",
-            pad=2,
+            pad=4,
         )
 
     def _draw_bench(self, frame):
@@ -558,25 +575,27 @@ class Renderer:
                 if t.base_type == "Nanite Swarm":
                     draw_box(self.screen, r, (28, 28, 35), border=(80, 255, 80), width=BORDER, radius=6)
                     self._draw_egrem_swirls(x, y, r.w, r.h)
-                    blit_in(self.screen, self.font_s, "Egrem", pygame.Rect(x, y + 2, r.w, 16), (80, 255, 100), pad=4)
+                    inner = inset(r, CARD_PAD + 2)
+                    blit_in(self.screen, self.font_s, "Egrem", pygame.Rect(inner.x, inner.y, inner.w, 16), (80, 255, 100), pad=CARD_PAD)
                     blit_in(
                         self.screen,
                         self.font_s,
                         f"T{t.get_merge_tier()}",
-                        pygame.Rect(x, y + 36, r.w, 16),
+                        pygame.Rect(inner.x, inner.bottom - 16, inner.w, 16),
                         self.TEXT,
-                        pad=4,
+                        pad=CARD_PAD,
                     )
                 else:
                     display_name = t.get_display_name() if hasattr(t, 'get_display_name') else t.base_type
-                    blit_glyph(self.screen, t.base_type, pygame.Rect(x, y + 4, r.w, 14), pad=2)
+                    _inner, glyph, name, stats = self._card_slots(r)
+                    blit_glyph(self.screen, t.base_type, glyph, pad=2)
                     blit_wrapped(
                         self.screen,
                         getattr(self, "font_title", self.font_s),
                         display_name,
-                        pygame.Rect(x, y + 18, r.w, 26),
+                        name,
                         self.TEXT,
-                        pad=1,
+                        pad=2,
                         line_h=12,
                         max_lines=2,
                     )
@@ -586,9 +605,9 @@ class Renderer:
                         self.screen,
                         self.font_s,
                         f"D:{t.dmg} T{t.get_merge_tier()}{tag}",
-                        pygame.Rect(x, y + 43, r.w, 13),
+                        stats,
                         self.TEXT,
-                        pad=3,
+                        pad=CARD_PAD,
                     )
 
         # Flash overlay for egrem
@@ -614,7 +633,12 @@ class Renderer:
         if misses:
             title += f" ·-{misses}"
         accent = (200, 90, 90) if (filled >= len(bag) and bag) else (140, 90, 190)
-        self._hud_panel(col, (16, 16, 24), title, accent=accent)
+        selected_tile = self.game.selected_map_tile is not None
+        title_rect = L.loot_title_rect() if selected_tile else L.loot_header_rect()
+        if selected_tile:
+            title_rect = pygame.Rect(title_rect)
+            title_rect.w = max(48, title_rect.w - 70)
+        self._hud_panel(col, (16, 16, 24), title, accent=accent, title_rect=title_rect)
 
         selected = getattr(self.game, "selected_loot", None)
 
@@ -627,29 +651,34 @@ class Renderer:
             self._hud_card(r, card_col, selected=i == selected, empty=item is None, accent=tag_acc)
             if item is None:
                 continue
+            inner = inset(r, CARD_PAD + 2)
+            tag_h = min(16, max(12, inner.h // 4))
+            name_rect = pygame.Rect(inner.x, inner.y + tag_h + 4, inner.w, max(14, inner.bottom - inner.y - tag_h - 4))
             if isinstance(item, dict) and "name" in item:
-                pygame.draw.rect(self.screen, (40, 70, 90), (r.x + 3, r.y + 3, r.w - 6, 12), border_radius=3)
-                blit_in(self.screen, self.font_s, "TILE", pygame.Rect(r.x, r.y + 2, r.w, 14), (180, 220, 255), pad=4)
-                blit_in(
+                pygame.draw.rect(self.screen, (40, 70, 90), (inner.x, inner.y, inner.w, tag_h), border_radius=3)
+                blit_in(self.screen, self.font_s, "TILE", pygame.Rect(inner.x, inner.y, inner.w, tag_h), (180, 220, 255), pad=CARD_PAD)
+                blit_wrapped(
                     self.screen,
                     getattr(self, "font_title", self.font_s),
                     item["name"],
-                    pygame.Rect(r.x, r.y + 16, r.w, 16),
+                    name_rect,
                     self.TEXT,
-                    pad=3,
+                    pad=4,
+                    max_lines=2,
                 )
             else:
                 u = UPGRADE_DEFS.get(item, {})
                 name = u.get("name", str(item))
-                pygame.draw.rect(self.screen, (70, 50, 90), (r.x + 3, r.y + 3, r.w - 6, 12), border_radius=3)
-                blit_in(self.screen, self.font_s, "UPG", pygame.Rect(r.x, r.y + 2, r.w, 14), (220, 180, 255), pad=4)
-                blit_in(
+                pygame.draw.rect(self.screen, (70, 50, 90), (inner.x, inner.y, inner.w, tag_h), border_radius=3)
+                blit_in(self.screen, self.font_s, "UPG", pygame.Rect(inner.x, inner.y, inner.w, tag_h), (220, 180, 255), pad=CARD_PAD)
+                blit_wrapped(
                     self.screen,
                     getattr(self, "font_title", self.font_s),
                     name,
-                    pygame.Rect(r.x, r.y + 16, r.w, 16),
+                    name_rect,
                     self.TEXT,
-                    pad=3,
+                    pad=4,
+                    max_lines=2,
                 )
 
         last = getattr(self.game, "last_loot_miss", None)
@@ -682,13 +711,21 @@ class Renderer:
         if self.game.selected_map_tile is None:
             return
         left, right = self.layout.rotate_button_rects()
-        rot_x, rot_y = left.x, left.y
 
         self._hud_button(left, self.PANEL_BTN, "<")
         self._hud_button(right, self.PANEL_BTN, ">")
 
-        deg_lbl = self.font_s.render(f"{self.game.selected_tile_rotation * 90}\u00b0 A/D", True, self.TEXT)
-        self.screen.blit(deg_lbl, (right.right + 6, rot_y + 2))
+        header = self.layout.loot_header_rect()
+        label = pygame.Rect(header.x, header.y, max(8, left.x - header.x - 6), header.h)
+        blit_in(
+            self.screen,
+            self.font_s,
+            f"{self.game.selected_tile_rotation * 90}\u00b0 A/D",
+            label,
+            self.TEXT,
+            align="right",
+            pad=TEXT_PAD,
+        )
 
     def _draw_merge_preview(self, frame=0):
         """Draw merge/egrem/incompatible preview lines and labels."""
@@ -806,8 +843,9 @@ class Renderer:
     def _draw_right_panel(self):
         """Draw the right panel with game stats and controls."""
         L = self.layout
-        rail = pygame.Rect(self.GRID_W, 0, self.PANEL_RIGHT_W, self.SHOP_H + self.BENCH_H)
+        rail = L.core_rail_rect()
         self._hud_panel(rail, self.PANEL_BG, "CORE", accent=(80, 110, 150))
+        body = L.core_body_rect()
 
         st = L.stats_toggle_rect()
         self._hud_chip(st, "Stats", on=self.game.inspector_mode == "stats")
@@ -816,26 +854,25 @@ class Renderer:
         self._hud_chip(hud["names"], "Name", on=bool(HUD_CONFIG.get("enemy_names", True)))
         self._hud_chip(hud["pops"], "DMG", on=bool(HUD_CONFIG.get("damage_numbers", True)))
 
-        px = self.GRID_W + 14
-        py = 18
-        self.screen.blit(self.font.render(f"Gold:  {self.game.gold}", True, self.TEXT), (px, py))
-        py += 24
-        self.screen.blit(self.font.render(f"Lives: {self.game.lives}", True, self.TEXT), (px, py))
-        py += 24
-        self.screen.blit(self.font.render(f"Wave:  {self.game.round_num}", True, self.TEXT), (px, py))
-        py += 24
+        py = body.y + 54
+        blit_in(self.screen, self.font, f"Gold:  {self.game.gold}", pygame.Rect(body.x, py, body.w, 22), self.TEXT, pad=TEXT_PAD)
+        py += 22
+        blit_in(self.screen, self.font, f"Lives: {self.game.lives}", pygame.Rect(body.x, py, body.w, 22), self.TEXT, pad=TEXT_PAD)
+        py += 22
+        blit_in(self.screen, self.font, f"Wave:  {self.game.round_num}", pygame.Rect(body.x, py, body.w, 22), self.TEXT, pad=TEXT_PAD)
+        py += 22
 
         if L.show_spl(self.game):
-            self.screen.blit(self.font.render(f"SPL:   {self.game.shop_power_level}", True, self.TEXT), (px, py))
-            py += 24
+            blit_in(self.screen, self.font, f"SPL:   {self.game.shop_power_level}", pygame.Rect(body.x, py, body.w, 22), self.TEXT, pad=TEXT_PAD)
+            py += 22
             xp_ratio = self.game.xp / self.game.xp_to_next if self.game.xp_to_next > 0 else 0
-            bar_width, bar_height = 120, 12
-            pygame.draw.rect(self.screen, self.HP_BG, (px, py, bar_width, bar_height))
-            pygame.draw.rect(self.screen, (100, 255, 100), (px, py, int(bar_width * xp_ratio), bar_height))
-            pygame.draw.rect(self.screen, self.TEXT, (px, py, bar_width, bar_height), 1)
+            bar_width, bar_height = body.w, 12
+            pygame.draw.rect(self.screen, self.HP_BG, (body.x, py, bar_width, bar_height))
+            pygame.draw.rect(self.screen, (100, 255, 100), (body.x, py, int(bar_width * xp_ratio), bar_height))
+            pygame.draw.rect(self.screen, self.TEXT, (body.x, py, bar_width, bar_height), 1)
             py += bar_height + 4
-            self.screen.blit(self.font_s.render(f"XP: {self.game.xp}/{self.game.xp_to_next}", True, self.TEXT), (px, py))
-            py += 20
+            blit_in(self.screen, self.font_s, f"XP: {self.game.xp}/{self.game.xp_to_next}", pygame.Rect(body.x, py, body.w, 16), self.TEXT, pad=TEXT_PAD)
+            py += 18
 
         play_rect, next_rect, auto_rect = L.panel_control_rects(show_spl=L.show_spl(self.game))
         self._hud_button(play_rect, self.PANEL_BTN, "Esc menu")
@@ -857,15 +894,17 @@ class Renderer:
         if not preview:
             return
 
-        x, y = rect.x + 6, rect.y + 4
-        max_w = rect.w - 12
+        inner = inset(rect, TEXT_PAD)
+        x, y = inner.x, inner.y
+        max_w = inner.w
         hint = preview.get("directive_hint") or "???"
         name_col = (160, 165, 180) if hint == "???" else (140, 200, 160)
-        blit_in(self.screen, self.font_s, str(hint), pygame.Rect(x, y, max_w, 14), name_col, pad=0)
-        y += 14
+        blit_wrapped(self.screen, self.font_s, str(hint), pygame.Rect(x, y, max_w, 28), name_col, pad=0, max_lines=2)
+        y += 28
         blurb = preview.get("directive_blurb") or ""
         if blurb:
-            y = self._blit_wrapped(blurb, self.font_s, (160, 165, 180), x, y, max_w, line_h=14, max_lines=1)
+            blit_wrapped(self.screen, self.font_s, blurb, pygame.Rect(x, y, max_w, 42), (160, 165, 180), pad=0, max_lines=3)
+            y += 42
 
         mods = preview.get("modifier_labels") or []
         if mods and y <= rect.bottom - 12:
@@ -928,8 +967,8 @@ class Renderer:
         scout = f"{tier_label} {intel}/{intel_max} {conf_pct}%  {loot_txt}"
         if preview.get("egrem_noise"):
             scout += " · noise"
-        blit_in(self.screen, self.font_s, scout, pygame.Rect(x, y, max_w, 14), (160, 170, 190), pad=0)
-        y += 12
+        blit_wrapped(self.screen, self.font_s, scout, pygame.Rect(x, y, max_w, 32), (160, 170, 190), pad=0, max_lines=2)
+        y += 32
         bar_w, bar_h = rect.w - 12, 5
         pygame.draw.rect(self.screen, self.HP_BG, (x, y, bar_w, bar_h))
         fill = int(bar_w * min(1.0, intel / intel_max))
@@ -1371,14 +1410,18 @@ class Renderer:
             lines.append(self.game.reward_toast_text)
         if not lines:
             return
-        y = 58
+        y = self.grid_y + 16
+        max_w = max(80, self.GRID_W - 48)
         for i, text in enumerate(lines):
             color = (100, 255, 140) if i == 0 else (200, 180, 255)
-            txt = self.font.render(text, True, color)
+            shown = text
+            txt = self.font.render(shown, True, color)
+            if txt.get_width() > max_w:
+                shown = ellipsize(self.font, text, max_w)
+                txt = self.font.render(shown, True, color)
             tw, th = txt.get_size()
-            box = pygame.Rect(self.WIDTH // 2 - tw // 2 - 16, y - 6, tw + 32, th + 12)
-            pygame.draw.rect(self.screen, (8, 10, 16), box)
-            pygame.draw.rect(self.screen, (60, 80, 70), box, 1)
+            box = pygame.Rect(self.GRID_W // 2 - tw // 2 - 16, y - 6, tw + 32, th + 12)
+            draw_box(self.screen, box, (8, 10, 16), border=(60, 80, 70), width=BORDER, radius=8)
             self.screen.blit(txt, (box.x + 16, y))
             y += th + 14
 

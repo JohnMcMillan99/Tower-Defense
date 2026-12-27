@@ -13,12 +13,18 @@ def test_shop_and_reroll_rects():
     game.height = 14
     game.minimal_mode = True
     L = UILayout(game)
-    assert L.shop_card_rect(0) == pygame.Rect(10, 16, 74, 72)
-    assert L.shop_card_rect(4).x == 10 + 4 * 80
+    shop = L.shop_region()
+    header = L.shop_header_rect()
+    card0 = L.shop_card_rect(0)
+    card4 = L.shop_card_rect(4)
+    assert card0.y >= header.bottom
+    assert card0.x >= shop.x + 8
+    assert card4.right <= L.reroll_rect().x
+    assert shop.contains(card0) and shop.contains(card4)
     rr = L.reroll_rect()
-    assert rr.w == 32 and rr.h == 32
+    assert rr.w >= 32 and rr.h >= 48
     assert rr.right <= L.shop_col_w
-    assert L.SHOP_H + L.BENCH_H == 180
+    assert L.SHOP_H + L.BENCH_H >= 180
 
 
 def test_top_row_shop_map_split_5_3():
@@ -42,15 +48,22 @@ def test_top_row_shop_map_split_5_3():
     card0 = L.loot_card_rect(0)
     assert maps.collidepoint(card0.center)
     assert card0.bottom < L.SHOP_H
+    assert card0.y >= L.loot_header_rect().bottom
+    assert card0.h >= 40
+    assert card0.w >= 48
+    left, right = L.rotate_button_rects()
+    assert L.loot_header_rect().contains(left) and L.loot_header_rect().contains(right)
+    assert not card0.colliderect(left)
     # Tower bench is 5 slots under both columns
     bench0 = L.bench_card_rect(0)
-    assert bench0.y >= L.SHOP_H
+    assert bench0.y >= L.bench_header_rect().bottom
     assert L.bench_card_rect(4).right <= L.GRID_W
     assert L.tower_slots == 5
     assert L.loot_slots == 4
     left, right = L.rotate_button_rects()
     assert left.bottom <= L.SHOP_H
     assert right.bottom <= L.SHOP_H
+    assert L.loot_card_rect(3).bottom <= L.SHOP_H - 8
 
 
 def test_merge_action_rect_shared():
@@ -81,7 +94,9 @@ def test_panel_buttons_stack():
     play, nxt, auto = L.panel_control_rects(show_spl=False)
     assert play.y < nxt.y < auto.y
     play2, nxt2, auto2 = L.panel_control_rects(show_spl=True)
-    assert play2.y > play.y
+    assert play2.y < nxt2.y < auto2.y
+    rail = L.core_rail_rect()
+    assert rail.contains(play) and rail.contains(auto)
 
 
 def test_inspector_tabs_cover_width():
@@ -95,8 +110,9 @@ def test_inspector_tabs_cover_width():
     tabs = L.inspector_tab_rects()
     outer = L.inspector_rect()
     assert set(tabs) == {"tower", "enemy", "stats"}
-    assert tabs["tower"].x == outer.x
-    assert tabs["stats"].right == outer.right
+    assert tabs["tower"].x >= outer.x
+    assert tabs["stats"].right <= outer.right
+    assert outer.contains(tabs["tower"]) and outer.contains(tabs["stats"])
 
 
 def test_guide_next_stamps_fit_five_types():
@@ -110,7 +126,7 @@ def test_guide_next_stamps_fit_five_types():
     L = UILayout(game)
     guide = L.round_guide_rect(show_spl=False)
     assert guide.h == L.GUIDE_H
-    stamps = L.guide_stamp_rects(guide, guide.y + 40, 5, L.GUIDE_NEXT_STAMP)
+    stamps = L.guide_stamp_rects(guide, guide.y + 48, 5, L.GUIDE_NEXT_STAMP)
     assert len(stamps) == 5
     assert stamps[0].h == 26
     assert stamps[-1].right <= guide.right - 4

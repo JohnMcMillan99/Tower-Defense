@@ -136,7 +136,7 @@ Round Guide shows intel (Contact → Scan → Tap → Matrix). Egrem kills raise
 
 ### HUD
 
-Shop (5/8) + loot bag (3/8) over the tower bench. Right rail: CORE (wave, gold, lives, intel), Round Guide stamps, inspector. Hover a shop, bench, or loot card for a tooltip. Labels wrap or ellipsize inside their cards through `ui/text.py`; HUD boxes share rounded thicker borders from `ui/chrome.py`. Circuit Relic glyphs are procedural 32×32 (PNG in `assets/glyphs/` overrides). Dev Tools (menus only) expose combat / economy knobs.
+Shop (5/8) + loot bag (3/8) over the tower bench. Right rail: CORE (wave, gold, lives, intel), Round Guide stamps, inspector. Hover a shop, bench, or loot card for a tooltip. Panels reserve a header, then cards and menu rows flow through `ui/flex.py` with shared padding. Labels wrap or ellipsize inside their cards through `ui/text.py`; HUD boxes share rounded thicker borders from `ui/chrome.py`. Circuit Relic glyphs are procedural 32×32 (PNG in `assets/glyphs/` overrides). Dev Tools (menus only) expose combat / economy knobs.
 
 ---
 
@@ -159,7 +159,7 @@ Tower Defense/
 │   ├── collective.py       # Three Dilithium patches
 │   └── board.py            # Latch scan; walls exist in API only
 ├── models/                 # tower, enemy, assimilator, path_wall
-├── ui/                     # layout, renderer, events, glyphs, chrome, text, tooltips, swarm_fx, devtools
+├── ui/                     # layout, renderer, events, glyphs, chrome, flex, text, tooltips, swarm_fx, devtools
 ├── data/yaml/              # merges, enemies, traits, event waves, unused meta tables
 ├── map/                    # path_graph, augment_manager (cell effects unwired)
 ├── tests/

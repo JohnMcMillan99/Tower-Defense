@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from typing import List, Tuple
 
+import pygame
+
 
 def ellipsize(font, text, max_width: int) -> str:
     raw = "" if text is None else str(text)
@@ -50,8 +52,10 @@ def wrap_lines(font, text, max_width: int, max_lines: int = 2) -> List[str]:
     return lines
 
 
-def blit_in(surf, font, text, rect, color, align="left", valign="middle", pad=4) -> Tuple[int, int]:
+def blit_in(surf, font, text, rect, color, align="left", valign="middle", pad=8) -> Tuple[int, int]:
     """Draw one fitted line inside rect. Returns the blit position."""
+    rect = pygame.Rect(rect)
+    pad = max(0, int(pad))
     inner_w = max(0, rect.w - pad * 2)
     shown = ellipsize(font, text, inner_w)
     image = font.render(shown, True, color)
@@ -67,11 +71,17 @@ def blit_in(surf, font, text, rect, color, align="left", valign="middle", pad=4)
         y = rect.bottom - pad - image.get_height()
     else:
         y = rect.centery - image.get_height() // 2
+    # Keep glyphs inside the padded box even when the font is taller than the rect.
+    x = min(max(x, rect.x + pad), max(rect.x + pad, rect.right - pad - image.get_width()))
+    y = min(max(y, rect.y + min(pad, max(0, (rect.h - image.get_height()) // 2))), rect.bottom - image.get_height())
+    prev = surf.get_clip()
+    surf.set_clip(rect)
     surf.blit(image, (x, y))
+    surf.set_clip(prev)
     return x, y
 
 
-def blit_wrapped(surf, font, text, rect, color, pad=4, line_h=None, max_lines=2) -> int:
+def blit_wrapped(surf, font, text, rect, color, pad=6, line_h=None, max_lines=2) -> int:
     """Draw wrapped lines inside rect. Returns the y after the last line."""
     line_h = int(line_h or (font.get_height() + 1))
     inner = rect.inflate(-pad * 2, -pad * 2)
@@ -79,10 +89,14 @@ def blit_wrapped(surf, font, text, rect, color, pad=4, line_h=None, max_lines=2)
     glyph_h = font.get_height()
     prev_clip = surf.get_clip()
     surf.set_clip(rect)
-    for line in wrap_lines(font, text, inner.w, max_lines=max_lines):
-        if y + glyph_h > inner.bottom + 1:
+    drawn = 0
+    for line in wrap_lines(font, text, max(1, inner.w), max_lines=max_lines):
+        if drawn and y + glyph_h > inner.bottom + 1:
+            break
+        if y >= rect.bottom:
             break
         surf.blit(font.render(line, True, color), (inner.x, y))
+        drawn += 1
         y += line_h
     surf.set_clip(prev_clip)
     return y

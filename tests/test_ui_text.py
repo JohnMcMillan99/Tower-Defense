@@ -2,7 +2,7 @@
 import pygame
 
 from ui.chrome import draw_box
-from ui.text import blit_wrapped, ellipsize, wrap_lines
+from ui.text import blit_in, blit_wrapped, ellipsize, wrap_lines
 from ui.tooltips import loot_tooltip_lines, tower_tooltip_lines
 
 pygame.init()
@@ -42,6 +42,15 @@ def test_loot_upgrade_tooltip_uses_upgrade_desc():
     blob = " ".join(lines)
     assert "Overclock Driver" in blob
     assert "+25% dmg" in blob
+
+
+def test_blit_in_clips_to_rect():
+    surf = pygame.Surface((80, 40))
+    surf.fill((0, 0, 0))
+    font = pygame.font.Font(None, 20)
+    blit_in(surf, font, "OVERFLOWING LABEL", pygame.Rect(8, 8, 40, 12), (255, 255, 255), pad=4)
+    assert surf.get_at((4, 4))[:3] == (0, 0, 0)
+    assert surf.get_at((60, 30))[:3] == (0, 0, 0)
 
 
 def test_blit_wrapped_stays_inside_short_rect():

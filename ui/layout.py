@@ -3,17 +3,20 @@ Shared UI layout — single source of truth for draw + click hitboxes.
 
 Top row (over grid width): Shop (5/8) | Map tiles (3/8)
 Second row: Tower bench full width
+Panels reserve a header row, then flow cards through flex/grid helpers.
 """
 import pygame
+
+from ui.flex import GAP, HEADER_H, PAD, fit_stack, grid, header_actions, header_and_body, inset, row, split_end, stack
 
 
 class UILayout:
     """Compute screen rects from game grid size. Recreate/refresh after expand."""
 
     TILE = 40
-    SHOP_H = 100
-    BENCH_H = 80
-    PANEL_RIGHT_W = 180
+    SHOP_H = 156
+    BENCH_H = 128
+    PANEL_RIGHT_W = 196
 
     # Top-row column split (shop : map tiles)
     TOP_SHOP_RATIO = 5
@@ -30,26 +33,26 @@ class UILayout:
     BENCH_CARD_H = 58
     BENCH_CARD_GAP = 80
     BENCH_ORIGIN_X = 12
-    BENCH_ORIGIN_Y_OFFSET = 16  # below SHOP_H, leaves room for the BENCH title
+    BENCH_ORIGIN_Y_OFFSET = 16
 
-    MAP_BENCH_SLOTS = 4  # shared loot bag (tiles + upgrades)
+    MAP_BENCH_SLOTS = 4
     MAP_CARD_W = 72
     MAP_CARD_H = 34
     MAP_CARD_GAP = 78
     MAP_PAD_X = 8
     MAP_PAD_Y = 16
 
-    UPGRADE_SLOTS = 0  # upgrades live in loot bag now
+    UPGRADE_SLOTS = 0
     UPGRADE_CARD_W = 50
     UPGRADE_CARD_H = 80
     UPGRADE_CARD_GAP = 55
 
-    REROLL_SIZE = 32
-    BTN_W = 100
-    BTN_H = 26
+    REROLL_SIZE = 48
+    BTN_W = 112
+    BTN_H = 28
     MERGE_PAD = (13, 8)
-    GUIDE_W = 164
-    GUIDE_H = 176
+    GUIDE_W = 180
+    GUIDE_H = 188
     GUIDE_NEXT_STAMP = 26
     GUIDE_PIP_STAMP = 14
 
@@ -61,6 +64,7 @@ class UILayout:
         self.game = game
         if viewport is not None:
             self.viewport = viewport
+        self._size_hud_bands()
         if self.viewport:
             from config import DISPLAY_CONFIG
             vw, vh = self.viewport
@@ -73,7 +77,6 @@ class UILayout:
             lo = int(DISPLAY_CONFIG.get("min_tile", 16))
             hi = int(DISPLAY_CONFIG.get("max_tile", 56))
             fitted = min(tile_w, tile_h)
-            # Prefer the comfort floor, but keep shrinking so a grown map stays on screen.
             if fitted >= lo:
                 self.TILE = max(lo, min(hi, fitted))
             else:
@@ -90,16 +93,66 @@ class UILayout:
         self.map_col_w = self.GRID_W - self.shop_col_w
         self.map_col_x = self.shop_col_w
 
-        # Loot bag (tiles + upgrades) in top-right HUD column
-        self.map_bench_x = self.map_col_x + self.MAP_PAD_X
-        self.map_bench_y = self.MAP_PAD_Y
-        self.MAP_BENCH_X = self.map_bench_x
         self.loot_slots = len(getattr(game, "loot_bag", None) or [None] * self.MAP_BENCH_SLOTS)
         self.tower_slots = len(getattr(game, "bench", None) or [None] * self.TOWER_BENCH_SLOTS)
 
-        # No separate upgrade strip — reclaim bottom-right for inspector
-        self.upgrade_bench_y = self.HEIGHT + 200  # off-screen / unused
+        self._shop_cards = []
+        self._reroll = pygame.Rect(0, 0, self.REROLL_SIZE, self.REROLL_SIZE)
+        self._bench_cards = []
+        self._loot_cards = []
+        self._loot_title = pygame.Rect(0, 0, 1, 1)
+        self._rotate = (pygame.Rect(0, 0, 1, 1), pygame.Rect(0, 0, 1, 1))
+        self._layout_shop()
+        self._layout_loot()
+        self._layout_bench()
+        self.map_bench_x = self._loot_cards[0].x if self._loot_cards else self.map_col_x + PAD
+        self.map_bench_y = self._loot_cards[0].y if self._loot_cards else HEADER_H + PAD
+        self.MAP_BENCH_X = self.map_bench_x
+
+        self.upgrade_bench_y = self.HEIGHT + 200
         self.upgrade_bench_x = self.GRID_W + 10
+
+    def _size_hud_bands(self):
+        if self.viewport:
+            vh = int(self.viewport[1])
+            hud_budget = max(280, min(312, vh * 38 // 100))
+            self.SHOP_H = max(152, min(168, hud_budget * 54 // 100))
+            self.BENCH_H = max(120, min(136, hud_budget - self.SHOP_H))
+        else:
+            self.SHOP_H = 156
+            self.BENCH_H = 128
+
+    def _layout_shop(self):
+        _header, body = header_and_body(self.shop_region())
+        cards_area, reroll_slot = split_end(body, self.REROLL_SIZE, gap=GAP)
+        self._shop_cards = row(cards_area, 5, gap=GAP)
+        self._reroll = pygame.Rect(
+            reroll_slot.x,
+            reroll_slot.y,
+            reroll_slot.w,
+            reroll_slot.h,
+        )
+
+    def _layout_loot(self):
+        header, body = header_and_body(self.map_column_region())
+        title, actions = header_actions(header, 2, 26, gap=6)
+        self._loot_title = title
+        self._rotate = (actions[0], actions[1])
+        slots = max(4, self.loot_slots)
+        # Four bag slots read better as one row; extra slots wrap into a grid.
+        cols = 4 if slots <= 4 else 2
+        rows_n = 1 if cols == 4 else max(2, (slots + cols - 1) // cols)
+        self._loot_cards = grid(body, cols, rows_n, gap=GAP)[:slots]
+
+    def _layout_bench(self):
+        bench = pygame.Rect(0, self.SHOP_H, self.GRID_W, self.BENCH_H)
+        _header, body = header_and_body(bench)
+        slots = max(5, self.tower_slots)
+        max_w = 108
+        gap = GAP
+        total_w = min(body.w, slots * max_w + (slots - 1) * gap)
+        area = pygame.Rect(body.x, body.y, total_w, body.h)
+        self._bench_cards = row(area, slots, gap=gap)
 
     # --- Top row regions ---
     def shop_region(self):
@@ -108,57 +161,56 @@ class UILayout:
     def map_column_region(self):
         return pygame.Rect(self.map_col_x, 0, self.map_col_w, self.SHOP_H)
 
+    def shop_header_rect(self):
+        header, _body = header_and_body(self.shop_region())
+        return header
+
+    def loot_header_rect(self):
+        header, _body = header_and_body(self.map_column_region())
+        return header
+
+    def loot_title_rect(self):
+        return self._loot_title.copy()
+
+    def bench_header_rect(self):
+        header, _body = header_and_body(pygame.Rect(0, self.SHOP_H, self.GRID_W, self.BENCH_H))
+        return header
+
     # --- Shop ---
     def shop_card_rect(self, i):
-        x = self.SHOP_PAD_X + i * self.SHOP_CARD_GAP
-        y = self.SHOP_PAD_Y
-        return pygame.Rect(x, y, self.SHOP_CARD_W, self.SHOP_CARD_H)
+        if 0 <= i < len(self._shop_cards):
+            return self._shop_cards[i].copy()
+        return pygame.Rect(-100, -100, 1, 1)
 
     def reroll_rect(self):
-        # Sit after the 5th shop card, still inside the shop column
-        x = self.SHOP_PAD_X + 5 * self.SHOP_CARD_GAP - 8
-        max_x = self.shop_col_w - self.REROLL_SIZE - 8
-        x = min(x, max_x)
-        return pygame.Rect(x, self.SHOP_PAD_Y + 8, self.REROLL_SIZE, self.REROLL_SIZE)
+        return self._reroll.copy()
 
     # --- Tower bench ---
     def bench_card_rect(self, i):
-        x = self.BENCH_ORIGIN_X + i * self.BENCH_CARD_GAP
-        y = self.SHOP_H + self.BENCH_ORIGIN_Y_OFFSET
-        return pygame.Rect(x, y, self.BENCH_CARD_W, self.BENCH_CARD_H)
+        if 0 <= i < len(self._bench_cards):
+            return self._bench_cards[i].copy()
+        return pygame.Rect(-100, -100, 1, 1)
 
     def bench_card_center(self, i):
         r = self.bench_card_rect(i)
         return r.centerx, r.centery
 
-    # --- Loot bag (top-right column; tiles + upgrades) ---
+    # --- Loot bag ---
     def loot_card_rect(self, i):
-        # 2x2 grid in the map column
-        col = i % 2
-        row = i // 2
-        x = self.map_bench_x + col * self.MAP_CARD_GAP
-        y = self.map_bench_y + row * (self.MAP_CARD_H + 6)
-        return pygame.Rect(x, y, self.MAP_CARD_W, self.MAP_CARD_H)
+        if 0 <= i < len(self._loot_cards):
+            return self._loot_cards[i].copy()
+        return pygame.Rect(-100, -100, 1, 1)
 
     def map_tile_card_rect(self, i):
-        """Compat alias — loot bag cards."""
         return self.loot_card_rect(i)
 
     def map_bench_region(self):
-        """Hitbox covering loot cards + rotate controls in the map column."""
         return self.map_column_region()
 
     def rotate_button_rects(self):
-        """Left / right rotate buttons under loot cards."""
-        base_y = self.map_bench_y + 2 * (self.MAP_CARD_H + 6) + 2
-        base_y = min(base_y, self.SHOP_H - 22)
-        rot_x = self.map_bench_x
-        left = pygame.Rect(rot_x, base_y, 26, 20)
-        right = pygame.Rect(rot_x + 34, base_y, 26, 20)
-        return left, right
+        return self._rotate[0].copy(), self._rotate[1].copy()
 
     def merge_action_rect(self, idx1, idx2, label, font):
-        """Shared Merge / egrem confirm hitbox (draw + click)."""
         cx1, cy = self.bench_card_center(min(idx1, idx2))
         cx2, _ = self.bench_card_center(max(idx1, idx2))
         mid_x = (cx1 + cx2) // 2
@@ -166,117 +218,106 @@ class UILayout:
         rect = surf.get_rect(center=(mid_x, cy))
         pad_x, pad_y = self.MERGE_PAD
         rect.inflate_ip(pad_x, pad_y)
-        # Cost is drawn under the label — keep it inside the hitbox
         rect.height = max(rect.height, (cy + 34) - rect.top)
         return rect
 
-    # --- Upgrade bench (deprecated — empty region so clicks fall through) ---
     def upgrade_card_rect(self, i):
         return pygame.Rect(-100, -100, 1, 1)
 
     def upgrade_bench_region(self):
         return pygame.Rect(-100, -100, 1, 1)
 
+    def core_rail_rect(self):
+        # Tall enough for header, toggles, stats, and the three action buttons.
+        return pygame.Rect(self.GRID_W, 0, self.PANEL_RIGHT_W, max(self.SHOP_H + self.BENCH_H, 276))
+
+    def core_body_rect(self):
+        _header, body = header_and_body(self.core_rail_rect())
+        return body
+
     # --- Right panel controls ---
     def stats_toggle_rect(self):
-        return pygame.Rect(self.GRID_W + 116, 16, 58, 20)
+        body = self.core_body_rect()
+        return pygame.Rect(body.x, body.y, body.w, 22)
 
     def hud_toggle_rects(self):
-        """HP / name chips under Stats (right edge of the rail)."""
-        return {
-            "bars": pygame.Rect(self.GRID_W + 116, 38, 58, 20),
-            "names": pygame.Rect(self.GRID_W + 116, 60, 58, 20),
-            "pops": pygame.Rect(self.GRID_W + 116, 82, 58, 20),
-        }
+        body = self.core_body_rect()
+        band = pygame.Rect(body.x, body.y + 26, body.w, 22)
+        cells = row(band, 3, gap=6)
+        return {"bars": cells[0], "names": cells[1], "pops": cells[2]}
 
     def panel_control_rects(self, show_spl=False):
-        """Play / Next Wave / Auto — must match _draw_right_panel stacking."""
-        px = self.GRID_W + 14
-        py = 18
-        py += 24  # Gold
-        py += 24  # Lives
-        py += 24  # Wave
+        body = self.core_body_rect()
+        y = body.y + 54
+        y += 22 * 3  # Gold / Lives / Wave
         if show_spl:
-            py += 24  # SPL
-            py += 12 + 4 + 20  # XP bar + text
-        py += 8
-        play = pygame.Rect(px, py, self.BTN_W, self.BTN_H)
-        py += 32
-        next_wave = pygame.Rect(px, py, self.BTN_W, self.BTN_H)
-        py += 32
-        auto = pygame.Rect(px, py, self.BTN_W, self.BTN_H)
-        return play, next_wave, auto
+            y += 22 + 16 + 18
+        y += 6
+        remain = pygame.Rect(body.x, y, body.w, max(self.BTN_H, body.bottom - y))
+        rows = stack(remain, 3, self.BTN_H, gap=6)
+        if len(rows) < 3 or rows[-1].bottom > body.bottom:
+            rows = fit_stack(remain, 3, gap=6, min_h=22, max_h=self.BTN_H)
+        return rows[0], rows[1], rows[2]
 
     def show_spl(self, game=None):
         g = game or self.game
         return (not getattr(g, "minimal_mode", True)) and hasattr(g, "shop_power_level")
 
     def round_guide_rect(self, show_spl=None):
-        """Scout Round Guide strip below Play/Next/Auto."""
         if show_spl is None:
             show_spl = self.show_spl()
         _, _, auto = self.panel_control_rects(show_spl=show_spl)
-        top = auto.bottom + 10
-        return pygame.Rect(self.GRID_W + 8, top, self.GUIDE_W, self.GUIDE_H)
+        top = max(auto.bottom + 10, self.core_rail_rect().bottom + 8)
+        return pygame.Rect(self.GRID_W + 8, top, self.PANEL_RIGHT_W - 16, self.GUIDE_H)
 
     def guide_stamp_rects(self, guide, y, count, size, x0=None):
-        """Virus stamp row inside the Round Guide. Clips to the rail."""
         if x0 is None:
-            x0 = guide.x + 6
-        gap = 2
+            x0 = guide.x + 8
+        gap = 4
         out = []
         for i in range(max(0, int(count))):
             r = pygame.Rect(x0 + i * (size + gap), y, size, size)
-            if r.right > guide.right - 4:
+            if r.right > guide.right - 8:
                 break
             out.append(r)
         return out
 
-    # --- Inspector (single panel for tower / enemy / stats) ---
     def inspector_rect(self):
-        bottom_margin = 16  # upgrade strip removed
+        bottom_margin = 16
         guide = self.round_guide_rect()
-        top = guide.bottom + 6
+        top = guide.bottom + 8
         return pygame.Rect(
             self.GRID_W + 8,
             top,
-            164,
+            self.PANEL_RIGHT_W - 16,
             max(80, self.HEIGHT - top - bottom_margin),
         )
 
     def inspector_tab_rects(self):
-        """Tower / Enemy / Stats tab hitboxes along the top of the inspector."""
         outer = self.inspector_rect()
-        tab_w = outer.w // 3
-        names = ("tower", "enemy", "stats")
-        tabs = {}
-        for i, name in enumerate(names):
-            x = outer.x + i * tab_w
-            w = outer.right - x if i == len(names) - 1 else tab_w
-            tabs[name] = pygame.Rect(x, outer.y, w, 22)
-        return tabs
+        header, _body = header_and_body(outer, header_h=26, pad=6, gap=4)
+        cells = row(header, 3, gap=4)
+        return {"tower": cells[0], "enemy": cells[1], "stats": cells[2]}
 
     def inspector_content_rect(self):
         outer = self.inspector_rect()
-        return pygame.Rect(outer.x + 4, outer.y + 26, outer.w - 8, outer.h - 56)
+        _header, body = header_and_body(outer, header_h=26, pad=8, gap=6)
+        return pygame.Rect(body.x, body.y, body.w, max(20, body.h - 32))
 
     def inspector_close_rect(self):
         outer = self.inspector_rect()
-        return pygame.Rect(outer.x + 24, outer.bottom - 28, outer.w - 48, 24)
+        inner = inset(outer, 8)
+        return pygame.Rect(inner.x + 16, inner.bottom - 26, inner.w - 32, 26)
 
     def inspector_sell_close_rects(self):
-        """Sell / Close for tower tab (bottom of content area)."""
         content = self.inspector_content_rect()
-        y = content.bottom - 28
+        y = content.bottom - 26
         sell = pygame.Rect(content.x, y, 72, 24)
         close = pygame.Rect(content.right - 72, y, 72, 24)
         return sell, close
 
     def inspector_direction_rects(self):
-        """N/E/S/W aim buttons for line towers in tower inspector."""
         content = self.inspector_content_rect()
         y = content.y + 118
-        rects = []
-        for d in range(4):
-            rects.append(pygame.Rect(content.x + d * 38, y, 32, 20))
-        return rects
+        band = pygame.Rect(content.x, y, content.w, 22)
+        return row(band, 4, gap=6)

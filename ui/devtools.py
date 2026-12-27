@@ -6,6 +6,7 @@ import pygame
 from core.devtools import catalog
 from core.dev_presets import BUILTIN_IDS, BUILTIN_LABELS, USER_SLOTS
 from ui.chrome import BORDER, RADIUS, draw_box
+from ui.flex import inset, row
 from ui.text import blit_in
 
 BG = (10, 10, 15)
@@ -73,13 +74,13 @@ class DevToolsPanel:
 
     def _layout(self, size):
         w, h = size
-        panel = pygame.Rect(20, 16, w - 40, h - 32)
+        panel = inset(pygame.Rect(0, 0, w, h), 16)
         header = pygame.Rect(panel.x, panel.y, panel.w, 64)
-        footer = pygame.Rect(panel.x, panel.bottom - 44, panel.w, 44)
+        footer = pygame.Rect(panel.x, panel.bottom - 48, panel.w, 48)
         rail = pygame.Rect(panel.x, header.bottom, RAIL_W, footer.top - header.bottom)
         body = pygame.Rect(rail.right, header.bottom, panel.w - RAIL_W, rail.h)
-        close = pygame.Rect(panel.right - 88, panel.y + 14, 72, 28)
-        reset = pygame.Rect(panel.right - 200, panel.y + 14, 104, 28)
+        close = pygame.Rect(panel.right - 96, panel.y + 16, 80, 32)
+        reset = pygame.Rect(close.x - 116, panel.y + 16, 108, 32)
         return panel, header, rail, body, footer, close, reset
 
     def handle_event(self, event, size) -> bool:
@@ -179,18 +180,10 @@ class DevToolsPanel:
             self.status = f"Loadout {BUILTIN_LABELS[pid]} empty — Save writes here"
 
     def _preset_chips(self, footer):
-        x = footer.x + 10
-        y = footer.y + 8
-        chips = []
-        for pid in BUILTIN_IDS + USER_SLOTS + ("save",):
-            w = 70 if pid in BUILTIN_IDS else (56 if pid == "save" else 32)
-            if pid == USER_SLOTS[0]:
-                x += 12
-            if pid == "save":
-                x += 12
-            chips.append((pid, pygame.Rect(x, y, w, 28)))
-            x += w + 6
-        return chips
+        ids = list(BUILTIN_IDS + USER_SLOTS + ("save",))
+        band = inset(footer, 8)
+        cells = row(band, len(ids), gap=6)
+        return list(zip(ids, cells))
 
     def _max_scroll(self, body, cat):
         if not cat.tables:
@@ -219,7 +212,7 @@ class DevToolsPanel:
         leaves = cat.leaves(t.id)
         y = body.y + 28 - self.scroll
         hits = []
-        inner = pygame.Rect(body.x + PAD, body.y, body.w - PAD * 2, body.h)
+        inner = pygame.Rect(body.x + 16, body.y, body.w - 32, body.h)
         for leaf in leaves:
             row = pygame.Rect(inner.x, y, inner.w, ROW_H - 4)
             minus = plus = track = toggle = None
@@ -259,15 +252,17 @@ class DevToolsPanel:
         pygame.draw.line(surf, ACCENT, (header.left, header.bottom), (header.right, header.bottom), 1)
 
         dirty = cat.dirty_count()
-        title = font.render("DEV TOOLS", True, TEXT)
-        surf.blit(title, (panel.x + 18, panel.y + 10))
+        blit_in(surf, font, "DEV TOOLS", pygame.Rect(panel.x + 12, panel.y + 8, panel.w - 240, 28), TEXT, pad=8)
         loaded = BUILTIN_LABELS.get(cat.active_preset or "", "custom")
         extra = f"  ·  {self.status}" if self.status else ""
-        hint = font_s.render(
+        blit_in(
+            surf,
+            font_s,
             f"{dirty} changed  ·  preset {loaded}  ·  New Run reads these{extra}",
-            True, MUTED,
+            pygame.Rect(panel.x + 12, panel.y + 34, panel.w - 240, 22),
+            MUTED,
+            pad=8,
         )
-        surf.blit(hint, (panel.x + 18, panel.y + 36))
 
         self._chip(surf, reset, "Reset all", font_s, True)
         self._chip(surf, close, "Close", font_s, True)
@@ -295,7 +290,7 @@ class DevToolsPanel:
                 rect,
                 TEXT if (filled or pid in BUILTIN_IDS) else MUTED,
                 align="center",
-                pad=4,
+                pad=8,
             )
 
         surf.set_clip(rail)
@@ -359,4 +354,4 @@ class DevToolsPanel:
     @staticmethod
     def _chip(surf, rect, label, font, enabled):
         draw_box(surf, rect, ROW, border=ACCENT if enabled else (70, 70, 80), width=BORDER, radius=6)
-        blit_in(surf, font, label, rect, TEXT, align="center", pad=4)
+        blit_in(surf, font, label, rect, TEXT, align="center", pad=8)
