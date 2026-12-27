@@ -62,9 +62,9 @@ Set `DEBUG = True` in `config.py` to write `debug.log`.
 | Selected upgrade + click tower | | Apply (3 upgrades per tower) |
 | N / Next Wave | N | Start the next wave |
 | T / Auto | T | Toggle Auto |
-| Esc / Play button | Esc | Pause. Settings remaps keys |
+| Esc / Play button | Esc | Pause. Settings remaps keys and sets display |
 
-Defaults live in `BINDINGS_CONFIG`. **Settings** (main menu or pause) remaps them; the map is saved to `saves/bindings.json`.
+Defaults live in `BINDINGS_CONFIG`. **Settings** (main menu or pause) remaps keys and chooses Fullscreen or a window size: Desktop, 1280×720, 1600×900, 1920×1080. Bindings save to `saves/bindings.json`; display saves to `saves/display.json`. Menus and play share that mode.
 
 ---
 
@@ -125,7 +125,7 @@ Round Guide shows intel (Contact → Scan → Tap → Matrix). Egrem kills raise
 
 - **Adaptation** — each wave, the swarm resists the lineages and hybrid tags you stacked. Mono boards get eaten.
 - **Latch** — Assimilators stick to adjacent **towers** (not walls). Distant towers are not latch targets. Soak silences the tower and adds heat; killing the virus unlatches. Pure merges are immune.
-- **View** — fullscreen fitted board. Placing tiles shrinks TILE so the whole path stays on screen, including below the 16px comfort floor if needed. No zoom or pan.
+- **View** — locked fitted board. Settings chooses fullscreen or a window size; placing tiles shrinks TILE so the whole path stays on screen, including below the 16px comfort floor if needed. No zoom or pan.
 - **Path tiles** — placing a tile lengthens the track (more shots, more latch surface).
 - **Milestone spikes** — waves 5/10/15/20… hit harder and drop loot.
 
@@ -158,6 +158,7 @@ Tower Defense/
 │   ├── run_setup.py        # Compile offer → RunSetup
 │   ├── strategy_analyzer.py
 │   ├── save.py / checkpoint.py
+│   ├── display.py          # Saved fullscreen / window size
 │   ├── collective.py       # Three Dilithium patches
 │   └── board.py            # Latch scan; walls exist in API only
 ├── models/                 # tower, enemy, assimilator, path_wall
@@ -196,7 +197,7 @@ Intentionally out of the current play build:
 - Loot displace UI — full bag misses
 - `tft_timer` prep clock
 - Audio, Relic PNGs, pygbag juice
-- Settings key rebind is live; the rest of a Settings screen (audio, video) is not
+- Settings key rebind and display mode are live; audio is not
 - `meta_unlocks.yaml` / `meta_sort.yaml` — not wired; Collective is the three stubs
 - `assimilators.yaml` — unused; live latch is `LATCH_CONFIG`
 

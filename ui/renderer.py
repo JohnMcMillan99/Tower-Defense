@@ -257,21 +257,10 @@ class Renderer:
 
     @staticmethod
     def _resolve_display(game):
-        """Pick a locked viewport. Desktop fullscreen; web/tests stay windowed."""
-        from config import DISPLAY_CONFIG
+        """Pick a locked viewport from the saved display mode. Web stays windowed."""
+        from core.display import resolve_mode
 
-        if getattr(game, "web_mode", False):
-            return None, 0
-        try:
-            info = pygame.display.Info()
-            dw, dh = int(info.current_w or 0), int(info.current_h or 0)
-        except Exception:
-            dw, dh = 0, 0
-        if dw <= 0 or dh <= 0:
-            dw, dh = 1280, 800
-        if DISPLAY_CONFIG.get("fullscreen", True):
-            return (dw, dh), pygame.FULLSCREEN
-        return (min(dw - 48, 1600), min(dh - 80, 960)), 0
+        return resolve_mode(web_mode=bool(getattr(game, "web_mode", False)))
 
     def _sync_layout(self):
         self.TILE = self.layout.TILE

@@ -2,7 +2,7 @@
 
 This document records the designer's intent, playtest feedback, and the reasons behind decisions, gathered from project conversations between February and December 2026. It supplements `TD3_README.md` (current controls, systems, and architecture) and the git history (what changed).
 
-Baseline: `main` at `3ce3006`, December 27, 2026. The playtest harness lives on `cursor/playtest-harness-c784` until merged. When sources disagree, the designer's most recent decision wins, and the current code determines what the game actually does. Several early design documents were drafted by AI assistants and include ideas that were later simplified or parked.
+Baseline: `main` at `1641874`, December 27, 2026. Display settings are in progress on `cursor/display-settings-c784`. When sources disagree, the designer's most recent decision wins, and the current code determines what the game actually does. Several early design documents were drafted by AI assistants and include ideas that were later simplified or parked.
 
 ## Where the project stands
 
@@ -78,6 +78,7 @@ The next phase, as stated on December 27, 2026, is to "begin to agentify this th
 - The designer requested configurable key bindings for gameplay and menus. New player actions should fit into the named actions in `BINDINGS_CONFIG`.
 - The view is a locked, fullscreen board that refits as the map grows. Zoom and panning were tried earlier and caused visual problems; the designer chose a stable view to reduce bugs and deferred camera features to later polish.
 - The designer noticed aspect-ratio problems in fullscreen and accepted them for now. They expect to add a setting for fullscreen and roughly four or five common resolutions.
+- On December 27, 2026 the designer chose display settings as the next spike. Settings offers Fullscreen plus Desktop, 1280×720, 1600×900, and 1920×1080. Menus and play share the saved mode. The board stays locked, with no zoom or pan. Gold and HP stay frozen.
 - HUD layout requested by the designer: the top row is the shop and loot bag in roughly a 5:3 ratio, with the tower bench spanning the row below.
 - The stats screen should show a snapshot of towers currently placed on the map, using data the game already tracks, including DPS based on damage dealt in the last round.
 
@@ -154,7 +155,7 @@ Use the project virtual environment on Windows PowerShell:
 
 For headless runs, set `SDL_VIDEODRIVER=dummy` and `SDL_AUDIODRIVER=dummy`. `App(headless=True, minimal_mode=True)` avoids writing user saves. `tools/sort_harness.py` is available for inspecting Sort Directives. `tools/playtest_harness.py` runs seeded `idle` / `greedy` / `merge` bots and reports wave, seconds, gold, leaks, merges, and latch events. Debug logging is controlled by `DEBUG` in `config.py`; the designer asked to keep logging available behind a toggle.
 
-On December 27, 2026, after the harness pass, the test suite had **280 passed and 3 skipped**:
+On December 27, 2026, after the tower-identity pass, the test suite had **288 passed and 3 skipped**. The display-settings branch then had **295 passed and 3 skipped**:
 
 - `tests/test_latch.py`: `test_stack_scaling`, `test_latch_progress`, and `test_integrity_drain` are skipped because they cover parked wall behavior.
 - Live tower latch is adjacent-only. Killing an Assimilator with current HP unlatches the tower.
@@ -172,13 +173,13 @@ If latching seems absent during play, check whether the wave is 9 or later (when
 
 ## Starting points for feature exploration
 
-The following are options drawn from earlier discussions. Tower identity is the active spike.
+The following are options drawn from earlier discussions. Display settings are the active spike.
 
 1. **Automated playtesting:** Selected on December 27, 2026 as the first spike. `tools/playtest_harness.py` runs repeatable seeds, directives, and bot strategies and reports survival wave, duration, gold, leaks, merges, and latch events. Later spikes should compare against that baseline. A stronger bot can be added later; do not retune gold or HP to make the current bots survive.
-2. **Tower identity:** Selected on December 27, 2026 as the next spike after the harness. Neural stays a ramping single-target beam. Plasma bursts a small pack. Thermal keeps the line pierce. Signal Router slows the aimed tile. Quantum chips every enemy on the map. Single-target towers use First / Last / Strongest / Assimilator. Default is First. Gold and HP stay frozen.
+2. **Tower identity:** Selected on December 27, 2026 as the next spike after the harness, then merged to `main`. Neural stays a ramping single-target beam. Plasma bursts a small pack. Thermal keeps the line pierce. Signal Router slows the aimed tile. Quantum chips every enemy on the map. Single-target towers use First / Last / Strongest / Assimilator. Default is First. Gold and HP stay frozen.
 3. **Sort Directive depth:** Add more directives, mid-run ways to alter upcoming waves, or persistent upgrades tied to a directive.
 4. **Latch readability and stacking:** Make the effect of a latch easier to notice and revisit how multiple Assimilators stack.
-5. **Display settings:** Add the resolution and aspect-ratio choices the designer mentioned.
+5. **Display settings:** Selected on December 27, 2026. Settings saves Fullscreen or Desktop / 1280×720 / 1600×900 / 1920×1080. Menus and play share that mode.
 
 When proposing features, explain which player decision changes, how the feature interacts with merging, adaptation, inventory limits, and live combat, and which values should be exposed in Dev Tools.
 

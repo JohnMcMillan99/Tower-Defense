@@ -9,12 +9,13 @@ import pygame
 
 from config import play_rules, wave_is_live
 from core.bindings import ACTION_META, BindingsStore, default_bindings_path
+from core.display import SIZE_CHOICES, DisplayStore, default_display_path, desktop_size, resolve_mode
 from core.checkpoint import restore_run, snapshot_run
 from core.collective import apply_to_run, stubs as collective_stubs, try_buy as collective_buy, CURRENCY
 from core.save import MemorySaveStore, RunCheckpoint, default_profiles_path
 from ui.chrome import BORDER, RADIUS, draw_box
 from ui.devtools import DevToolsPanel
-from ui.flex import GAP, PAD, center_box, fit_stack, header_and_body, inset, row, stack
+from ui.flex import GAP, PAD, center_box, fit_stack, grid, header_and_body, inset, row, stack
 from ui.text import blit_in, blit_wrapped
 
 SCREEN_MAIN = "main_menu"
@@ -51,6 +52,8 @@ class App:
         self.settings_status = ""
         self.save_store = MemorySaveStore(path=None if headless else default_profiles_path())
         self.bindings = BindingsStore(path=None if headless else default_bindings_path())
+        self.display = DisplayStore(path=None if headless else default_display_path())
+        self._desktop_size = None
         self._menu_font = None
         self._menu_font_s = None
         self._menu_surface = None
@@ -62,17 +65,29 @@ class App:
         """Alias used by tests / call sites."""
         return self.screen_id
 
+    def _read_desktop_size(self):
+        if self._desktop_size:
+            return self._desktop_size
+        self._desktop_size = desktop_size((MENU_W, MENU_H))
+        return self._desktop_size
+
     def _fit_menu_size(self):
-        try:
-            info = pygame.display.Info()
-            dw, dh = int(info.current_w or MENU_W), int(info.current_h or MENU_H)
-        except Exception:
-            return MENU_W, MENU_H
-        # Leave room for the window frame so footer buttons stay on screen.
-        return max(960, min(MENU_W, dw)), max(640, min(MENU_H, dh - 72))
+        size, _flags = resolve_mode(
+            fullscreen=self.display.fullscreen,
+            size=self.display.size,
+            desktop=self._read_desktop_size(),
+            web_mode=self.web_mode,
+        )
+        return size or (MENU_W, MENU_H)
 
     def _ensure_menu_display(self):
-        self._menu_surface = pygame.display.set_mode(self._fit_menu_size())
+        size, flags = resolve_mode(
+            fullscreen=self.display.fullscreen,
+            size=self.display.size,
+            desktop=self._read_desktop_size(),
+            web_mode=self.web_mode,
+        )
+        self._menu_surface = pygame.display.set_mode(size or (MENU_W, MENU_H), flags)
         pygame.display.set_caption("Tower Defense 3: Borg Assimilation")
         try:
             self._menu_font = pygame.font.SysFont("consolas", 28)
@@ -80,6 +95,28 @@ class App:
         except Exception:
             self._menu_font = pygame.font.Font(None, 28)
             self._menu_font_s = pygame.font.Font(None, 16)
+
+    def apply_display(self):
+        """Recreate the window from the saved mode and refit the live layout."""
+        self.display.apply_active()
+        if self.headless:
+            return
+        size, flags = resolve_mode(
+            fullscreen=self.display.fullscreen,
+            size=self.display.size,
+            desktop=self._read_desktop_size(),
+            web_mode=self.web_mode,
+        )
+        surf = pygame.display.set_mode(size or (MENU_W, MENU_H), flags)
+        pygame.display.set_caption("Tower Defense 3: Borg Assimilation")
+        if self.screen_id == SCREEN_IN_RUN and self.renderer is not None:
+            self.renderer.screen = surf
+            self.renderer._display_flags = flags
+            self.renderer.layout.refresh(self.game, viewport=surf.get_size())
+            self.renderer._sync_layout()
+            self._menu_surface = None
+        else:
+            self._menu_surface = surf
 
     def _fonts(self):
         if self._menu_font is None:
@@ -496,18 +533,33 @@ class App:
             return (self.renderer.WIDTH, self.renderer.HEIGHT)
         return self._menu_size()
 
-    def settings_row_rects(self, size=None):
+    def settings_panel_rect(self, size=None):
         w, h = size or self._settings_size()
-        panel = pygame.Rect(w // 2 - 240, 36, 480, h - 72)
+        panel_w = min(560, max(480, w - 48))
+        return pygame.Rect(w // 2 - panel_w // 2, 24, panel_w, max(240, h - 48))
+
+    def settings_display_rects(self, size=None):
+        panel = self.settings_panel_rect(size)
         _header, body = header_and_body(panel, header_h=56, pad=16, gap=10)
+        fullscreen = pygame.Rect(body.x, body.y, body.w, 32)
+        chips = grid(pygame.Rect(body.x, fullscreen.bottom + 8, body.w, 68), 2, 2, gap=8)
+        sizes = [(size_id, chips[i]) for i, (size_id, _label) in enumerate(SIZE_CHOICES) if i < len(chips)]
+        return {"fullscreen": fullscreen, "sizes": sizes}
+
+    def settings_row_rects(self, size=None):
+        panel = self.settings_panel_rect(size)
+        _header, body = header_and_body(panel, header_h=56, pad=16, gap=10)
+        display = self.settings_display_rects(size)
+        display_bottom = display["sizes"][-1][1].bottom if display["sizes"] else display["fullscreen"].bottom
         footer_h = 74
-        rows_area = pygame.Rect(body.x, body.y, body.w, max(40, body.h - footer_h - GAP))
+        rows_top = display_bottom + 10
+        rows_area = pygame.Rect(body.x, rows_top, body.w, max(40, body.bottom - footer_h - GAP - rows_top))
         fitted = fit_stack(rows_area, len(ACTION_META), gap=6, min_h=22, max_h=30)
         rows = [(action, fitted[i]) for i, (action, _label) in enumerate(ACTION_META) if i < len(fitted)]
         return panel, rows
 
     def settings_action_rects(self, size=None):
-        panel, _rows = self.settings_row_rects(size)
+        panel = self.settings_panel_rect(size)
         _header, body = header_and_body(panel, header_h=56, pad=16, gap=10)
         band = pygame.Rect(body.x, body.bottom - 40, body.w, 36)
         cells = row(band, 2, gap=16)
@@ -545,9 +597,26 @@ class App:
             return
         if actions["reset"].collidepoint(pos):
             self.bindings.reset()
+            self.display.reset()
             self.settings_listening = None
             self.settings_status = "Defaults restored"
+            self.apply_display()
             return
+        display = self.settings_display_rects(size)
+        if display["fullscreen"].collidepoint(pos):
+            on = self.display.toggle_fullscreen()
+            self.settings_listening = None
+            self.settings_status = "Fullscreen on" if on else "Windowed"
+            self.apply_display()
+            return
+        for size_id, rect in display["sizes"]:
+            if rect.collidepoint(pos):
+                self.display.set_size(size_id)
+                label = dict(SIZE_CHOICES).get(size_id, size_id)
+                self.settings_listening = None
+                self.settings_status = f"Windowed {label}"
+                self.apply_display()
+                return
         _panel, rows = self.settings_row_rects(size)
         for action, rect in rows:
             if rect.collidepoint(pos):
@@ -875,7 +944,38 @@ class App:
         draw_box(surf, panel, PANEL, border=ACCENT, width=BORDER, radius=RADIUS)
         header, _body = header_and_body(panel, header_h=56, pad=16, gap=10)
         blit_in(surf, font, "SETTINGS", pygame.Rect(header.x, header.y, header.w, 28), TEXT, align="center", pad=8)
-        blit_in(surf, font_s, "Click a row, then press a key", pygame.Rect(header.x, header.y + 28, header.w, 22), ACCENT, align="center", pad=8)
+        blit_in(surf, font_s, "Display, then click a row to rebind", pygame.Rect(header.x, header.y + 28, header.w, 22), ACCENT, align="center", pad=8)
+        display = self.settings_display_rects(size)
+        full_on = bool(self.display.fullscreen)
+        draw_box(
+            surf,
+            display["fullscreen"],
+            (36, 40, 56) if full_on else PANEL,
+            border=ACCENT if full_on else DISABLED,
+            width=BORDER,
+            radius=6,
+        )
+        blit_in(
+            surf,
+            font_s,
+            "Fullscreen ON" if full_on else "Fullscreen OFF",
+            display["fullscreen"],
+            TEXT,
+            align="center",
+            pad=8,
+        )
+        size_labels = dict(SIZE_CHOICES)
+        for size_id, rect in display["sizes"]:
+            selected = (not full_on) and self.display.size == size_id
+            draw_box(
+                surf,
+                rect,
+                (36, 40, 56) if selected else PANEL,
+                border=ACCENT if selected else DISABLED,
+                width=BORDER,
+                radius=6,
+            )
+            blit_in(surf, font_s, size_labels.get(size_id, size_id), rect, TEXT, align="center", pad=8)
         labels = dict(ACTION_META)
         for action, rect in rows:
             listening = action == self.settings_listening

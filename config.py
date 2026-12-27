@@ -90,6 +90,7 @@ WAVE_CONFIG = {
 # Zoom / pan stay off — polish later.
 DISPLAY_CONFIG = {
     "fullscreen": True,
+    "size": "desktop",           # Settings: desktop | 1280x720 | 1600x900 | 1920x1080
     "min_tile": 16,              # comfort floor; TILE still shrinks further if the map would clip
     "max_tile": 56,
 }
