@@ -51,21 +51,17 @@ def test_mini_boss_grants_tile_before_upgrade(monkeypatch):
     game.reward_toast_text = ""
     game.reward_toast_until = 0
     game.paused = False
+    game.milestone_draft = None
     eco = EconomyManager(game)
     monkeypatch.setitem(REWARD_CONFIG, "mini_boss_wave_interval", 5)
     monkeypatch.setitem(REWARD_CONFIG, "boss_wave_interval", 99)
     monkeypatch.setitem(REWARD_CONFIG, "mini_boss_tile_count", 1)
     monkeypatch.setitem(REWARD_CONFIG, "mini_boss_upgrade_count", 1)
     eco.grant_wave_upgrade_rewards(5)
-    kinds = []
-    for s in game.loot_bag:
-        if isinstance(s, dict) and "width" in s:
-            kinds.append("tile")
-        elif isinstance(s, str):
-            kinds.append("upgrade")
-    assert kinds.count("tile") >= 1
-    assert kinds.count("upgrade") >= 1
-    # Tile wins the earlier slot
+    offers = list((game.milestone_draft or {}).get("offers") or [])
+    assert offers and isinstance(offers[0], dict)
+    assert any(isinstance(item, str) for item in offers)
+    assert eco.pick_milestone_draft(0) is True
     first_filled = next(i for i, s in enumerate(game.loot_bag) if s is not None)
     assert isinstance(game.loot_bag[first_filled], dict)
 

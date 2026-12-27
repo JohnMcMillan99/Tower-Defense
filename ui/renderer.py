@@ -11,6 +11,7 @@ from ui.chrome import BORDER, BORDER_COLOR, RADIUS, draw_box, draw_card
 from ui.flex import CARD_PAD, TEXT_PAD, header_and_body, inset
 from ui.text import blit_in, blit_wrapped, ellipsize, wrap_lines
 from ui.tooltips import loot_tooltip_lines, tower_tooltip_lines
+from core.milestone_draft import draft_is_open, offer_label
 from config import log_debug, HUD_CONFIG
 
 
@@ -325,6 +326,7 @@ class Renderer:
         self._draw_latch_effects()
         self._draw_latch_status()
         self._draw_wave_bonus(frame)
+        self._draw_milestone_draft()
         self._draw_game_over()
         self._draw_version_info()
         self._draw_fps()
@@ -340,6 +342,15 @@ class Renderer:
         for i, tower in enumerate(self.game.bench):
             if tower and L.bench_card_rect(i).collidepoint(mx, my):
                 return tower_tooltip_lines(tower.base_type, tower=tower)
+        if draft_is_open(self.game):
+            offers = list((self.game.milestone_draft or {}).get("offers") or [])
+            for i, item in enumerate(offers):
+                if L.draft_card_rect(i).collidepoint(mx, my):
+                    lines = loot_tooltip_lines(item)
+                    if lines:
+                        lines[-1] = "Click to keep this reward"
+                    return lines
+            return None
         bag = getattr(self.game, "loot_bag", None) or []
         for i, item in enumerate(bag):
             if item is not None and L.loot_card_rect(i).collidepoint(mx, my):
@@ -1510,6 +1521,41 @@ class Renderer:
             draw_box(self.screen, box, (8, 10, 16), border=(60, 80, 70), width=BORDER, radius=8)
             self.screen.blit(txt, (box.x + 16, y))
             y += th + 14
+
+    def _draw_milestone_draft(self):
+        """Modal 1-of-3 milestone reward. No skip and no reroll."""
+        if not draft_is_open(self.game) or self.game.game_over:
+            return
+        L = self.layout
+        dim = pygame.Surface((L.WIDTH, L.HEIGHT), pygame.SRCALPHA)
+        dim.fill((0, 0, 0, 150))
+        self.screen.blit(dim, (0, 0))
+        panel = L.draft_panel_rect()
+        draft = self.game.milestone_draft or {}
+        kind = "Boss" if draft.get("kind") == "boss" else "Mini-boss"
+        wave = draft.get("wave", "")
+        self._hud_panel(panel, (16, 16, 24), f"{kind} draft  ·  Wave {wave}  ·  pick 1", accent=(140, 90, 190))
+        offers = list(draft.get("offers") or [])
+        for i, item in enumerate(offers):
+            r = L.draft_card_rect(i)
+            tag_acc = (70, 130, 170) if isinstance(item, dict) else (140, 90, 190)
+            self._hud_card(r, self.CARD_BG, selected=False, empty=False, accent=tag_acc)
+            inner = inset(r, CARD_PAD + 2)
+            tag_h = min(18, max(12, inner.h // 5))
+            tag = "TILE" if isinstance(item, dict) else "UPG"
+            tag_col = (40, 70, 90) if isinstance(item, dict) else (70, 50, 90)
+            pygame.draw.rect(self.screen, tag_col, (inner.x, inner.y, inner.w, tag_h), border_radius=3)
+            blit_in(self.screen, self.font_s, f"{i + 1}  {tag}", pygame.Rect(inner.x, inner.y, inner.w, tag_h), (220, 220, 240), pad=CARD_PAD)
+            name_rect = pygame.Rect(inner.x, inner.y + tag_h + 6, inner.w, max(18, inner.bottom - inner.y - tag_h - 8))
+            blit_wrapped(
+                self.screen,
+                getattr(self, "font_title", self.font_s),
+                offer_label(item),
+                name_rect,
+                self.TEXT,
+                pad=4,
+                max_lines=3,
+            )
 
     def _draw_game_over(self):
         """Draw run-over overlay (defeat / victory / forfeit)."""

@@ -15,6 +15,7 @@ def _make_game():
     game.loot_bag = bag
     game.loot_misses = 0
     game.last_loot_miss = None
+    game.milestone_draft = None
     game.gold = 100
     game.reroll_cost = int(ECONOMY_CONFIG.get("reroll_cost", 3))
     game.minimal_mode = True
@@ -81,7 +82,9 @@ def test_tile_and_upgrade_share_bag(monkeypatch):
     monkeypatch.setitem(REWARD_CONFIG, "mini_boss_tile_count", 0)
     assert eco.try_grant_egrem_tile_drop() is True
     granted = eco.grant_wave_upgrade_rewards(5)
-    assert granted == 1
+    assert granted == 0
+    assert game.milestone_draft and game.milestone_draft["offers"]
+    assert eco.pick_milestone_draft(0) is True
     kinds = [type(s).__name__ if not isinstance(s, dict) else "tile" for s in game.loot_bag if s]
     assert "tile" in kinds
     assert any(isinstance(s, str) for s in game.loot_bag if s)
@@ -110,9 +113,11 @@ def test_mini_boss_full_bag_records_run_miss(monkeypatch):
     for i in range(len(game.loot_bag)):
         game.loot_bag[i] = {"name": "Straight", "width": 2}
     assert eco.grant_wave_upgrade_rewards(5) == 0
-    assert game.loot_misses >= 2  # tile + upgrade refused
+    assert game.milestone_draft is None
+    assert game.loot_misses == 1  # full bag skips the draft
     assert game.last_loot_miss["source"] == "mini_boss"
     assert game.last_loot_miss["wave"] == 5
+    assert game.last_loot_miss["kind"] == "draft"
     assert all(isinstance(s, dict) for s in game.loot_bag)
 
 
@@ -137,7 +142,10 @@ def test_mini_boss_upgrade_loot(monkeypatch):
     monkeypatch.setitem(REWARD_CONFIG, "mini_boss_upgrade_count", 1)
     monkeypatch.setitem(REWARD_CONFIG, "mini_boss_tile_count", 0)
     granted = eco.grant_wave_upgrade_rewards(5)
-    assert granted == 1
+    assert granted == 0
+    assert game.milestone_draft and game.milestone_draft["offers"]
+    upg_idx = next(i for i, item in enumerate(game.milestone_draft["offers"]) if isinstance(item, str))
+    assert eco.pick_milestone_draft(upg_idx) is True
     assert any(isinstance(s, str) and s in UPGRADE_DEFS for s in game.loot_bag)
     assert eco.grant_wave_upgrade_rewards(4) == 0
 
@@ -149,7 +157,10 @@ def test_boss_upgrade_loot_count(monkeypatch):
     monkeypatch.setitem(REWARD_CONFIG, "boss_upgrade_count", 1)
     monkeypatch.setitem(REWARD_CONFIG, "boss_tile_count", 0)
     granted = eco.grant_wave_upgrade_rewards(20)
-    assert granted == 1
+    assert granted == 0
+    assert game.milestone_draft and game.milestone_draft["kind"] == "boss"
+    upg_idx = next(i for i, item in enumerate(game.milestone_draft["offers"]) if isinstance(item, str))
+    assert eco.pick_milestone_draft(upg_idx) is True
     assert sum(1 for s in game.loot_bag if isinstance(s, str)) == 1
 
 

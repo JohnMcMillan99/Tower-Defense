@@ -8,6 +8,7 @@ from config import (
     log_debug, REWARD_CONFIG, INTEL_CONFIG, SORT_CONFIG, ECONOMY_CONFIG,
     RUN_FLOW_CONFIG, ADAPTATION_CONFIG, LATCH_CONFIG,
 )
+from core.milestone_draft import draft_is_open
 from models.drone_data import DroneData
 
 
@@ -260,6 +261,8 @@ class WaveManager:
 
     def start_next_wave(self, frame=None, forced=False):
         if self.game.wave_active:
+            return
+        if draft_is_open(self.game):
             return
         from config import play_rules
         pause = getattr(self.game, "paused", False) is True
@@ -590,27 +593,46 @@ class WaveManager:
             cleared_cb = getattr(self.game, "on_wave_cleared", None)
             if callable(cleared_cb):
                 cleared_cb(cleared_wave)
-            victory_waves = int(RUN_FLOW_CONFIG.get("victory_waves") or 0)
-            endless = bool(RUN_FLOW_CONFIG.get("endless_after_victory", False))
-            if victory_waves and cleared_wave >= victory_waves and not endless:
-                self.game.game_over = True
-                self.game.run_over_reason = "victory"
-                self.game.final_wave = cleared_wave
-                self.game.final_gold = self.game.gold
-                over_cb = getattr(self.game, "on_run_over", None)
-                if callable(over_cb):
-                    over_cb("victory")
+            if draft_is_open(self.game):
+                self.game.clear_beat_until = None
                 return
-            if RUN_FLOW_CONFIG.get("mode") == "auto_chain" or self.game.auto_mode:
-                beat = float(RUN_FLOW_CONFIG.get("clear_beat_seconds", 0) or 0)
-                if beat <= 0:
-                    self.start_next_wave(frame, forced=True)
-                else:
-                    self.game.clear_beat_until = int(frame) + int(round(beat * 60))
+            self._finish_clear_flow(cleared_wave, frame)
+
+    def finish_milestone_draft(self, cleared_wave, pending_victory=False):
+        """After the player keeps one offer, rewrite the checkpoint and resume flow."""
+        frame = int(getattr(self.game, "current_frame", 0) or 0)
+        cleared_cb = getattr(self.game, "on_wave_cleared", None)
+        if callable(cleared_cb):
+            cleared_cb(cleared_wave)
+        if pending_victory:
+            self._finish_clear_flow(cleared_wave, frame)
+            return
+        self._finish_clear_flow(cleared_wave, frame)
+
+    def _finish_clear_flow(self, cleared_wave, frame):
+        victory_waves = int(RUN_FLOW_CONFIG.get("victory_waves") or 0)
+        endless = bool(RUN_FLOW_CONFIG.get("endless_after_victory", False))
+        if victory_waves and cleared_wave >= victory_waves and not endless:
+            self.game.game_over = True
+            self.game.run_over_reason = "victory"
+            self.game.final_wave = cleared_wave
+            self.game.final_gold = self.game.gold
+            over_cb = getattr(self.game, "on_run_over", None)
+            if callable(over_cb):
+                over_cb("victory")
+            return
+        if RUN_FLOW_CONFIG.get("mode") == "auto_chain" or self.game.auto_mode:
+            beat = float(RUN_FLOW_CONFIG.get("clear_beat_seconds", 0) or 0)
+            if beat <= 0:
+                self.start_next_wave(frame, forced=True)
+            else:
+                self.game.clear_beat_until = int(frame) + int(round(beat * 60))
 
     def _maybe_auto_chain(self, frame):
         """After a clear beat, Auto / auto_chain starts the next wave."""
         if self.game.wave_active or getattr(self.game, "game_over", False):
+            return
+        if draft_is_open(self.game):
             return
         if not (RUN_FLOW_CONFIG.get("mode") == "auto_chain" or self.game.auto_mode):
             return

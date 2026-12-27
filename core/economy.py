@@ -3,7 +3,8 @@ from models.tower import Tower
 from data.units import UNIT_TYPES
 from data.tiles import get_tile_types
 from data.upgrades import UPGRADE_DEFS
-from config import REWARD_CONFIG, ECONOMY_CONFIG, BENCH_CONFIG, play_rules
+from config import REWARD_CONFIG, ECONOMY_CONFIG, BENCH_CONFIG, RUN_FLOW_CONFIG, play_rules
+from core.milestone_draft import copy_offer, draft_is_open
 
 
 def _is_tile_slot(item):
@@ -159,13 +160,58 @@ class EconomyManager:
         self._set_reward_toast("Loot bag full — tile lost")
         return False
 
-    def _pick_upgrade_reward(self, prefer_wildcard=False):
-        synergy = [k for k in UPGRADE_DEFS if not k.startswith("wild")]
-        wildcard = [k for k in UPGRADE_DEFS if k.startswith("wild")]
+    def _pick_upgrade_reward(self, prefer_wildcard=False, exclude=None):
+        blocked = set(exclude or [])
+        synergy = [k for k in UPGRADE_DEFS if not k.startswith("wild") and k not in blocked]
+        wildcard = [k for k in UPGRADE_DEFS if k.startswith("wild") and k not in blocked]
         if prefer_wildcard and wildcard and random.random() < REWARD_CONFIG.get("boss_prefer_wildcard_chance", 0.55):
             return random.choice(wildcard)
         pool = synergy + wildcard
         return random.choice(pool) if pool else None
+
+    def _milestone_kind(self, wave_num):
+        mini_iv = REWARD_CONFIG.get("mini_boss_wave_interval", 5)
+        boss_iv = REWARD_CONFIG.get("boss_wave_interval", 20)
+        if wave_num <= 0:
+            return None
+        if wave_num % boss_iv == 0:
+            return "boss"
+        if wave_num % mini_iv == 0:
+            return "mini_boss"
+        return None
+
+    def _roll_milestone_offers(self, kind):
+        """One path tile plus unique upgrades, capped by draft_offer_count."""
+        is_boss = kind == "boss"
+        tile_count = int(
+            (REWARD_CONFIG.get("boss_tile_count", 0) if is_boss
+             else REWARD_CONFIG.get("mini_boss_tile_count", 0)) or 0
+        )
+        upg_count = int(
+            (REWARD_CONFIG.get("boss_upgrade_count", 1) if is_boss
+             else REWARD_CONFIG.get("mini_boss_upgrade_count", 1)) or 0
+        )
+        cap = max(1, int(REWARD_CONFIG.get("draft_offer_count", 3) or 3))
+        offers = []
+        if tile_count > 0:
+            tile = self._pick_random_tile()
+            if tile is not None:
+                offers.append(tile)
+        upgrade_slots = 0
+        if upg_count > 0:
+            upgrade_slots = max(0, cap - len(offers))
+            if tile_count > 0:
+                upgrade_slots = min(2, upgrade_slots)
+            else:
+                upgrade_slots = min(cap, max(upgrade_slots, 2 if cap >= 2 else cap))
+        chosen = []
+        for _ in range(upgrade_slots):
+            uid = self._pick_upgrade_reward(prefer_wildcard=is_boss, exclude=chosen)
+            if uid is None:
+                break
+            chosen.append(uid)
+            offers.append(uid)
+        return offers[:cap]
 
     def try_add_upgrade_to_bench(self, upgrade_id):
         """Add an upgrade id to the shared loot bag."""
@@ -174,55 +220,65 @@ class EconomyManager:
         return self.try_add_loot(upgrade_id)
 
     def grant_wave_upgrade_rewards(self, wave_num):
-        """Grant tile then upgrade loot for mini-boss / boss waves into loot bag."""
-        mini_iv = REWARD_CONFIG.get("mini_boss_wave_interval", 5)
-        boss_iv = REWARD_CONFIG.get("boss_wave_interval", 20)
-        if wave_num <= 0:
+        """Open a milestone 1-of-3 draft. Full bag skips the draft and records one miss."""
+        kind = self._milestone_kind(wave_num)
+        if not kind:
+            return 0
+        if draft_is_open(self.game):
             return 0
 
-        is_boss = wave_num % boss_iv == 0
-        is_mini = (not is_boss) and wave_num % mini_iv == 0
-        if not is_boss and not is_mini:
+        source = kind
+        if self.bag_is_full():
+            self._record_loot_miss("draft", source, wave=wave_num)
+            self._set_reward_toast("Loot bag full — draft lost")
             return 0
 
-        source = "boss" if is_boss else "mini_boss"
-        tile_count = int(
-            (REWARD_CONFIG.get("boss_tile_count", 0) if is_boss
-             else REWARD_CONFIG.get("mini_boss_tile_count", 0)) or 0
-        )
-        tiles_granted = 0
-        tiles_lost = 0
-        for _ in range(max(0, tile_count)):
-            if self.try_add_tile_to_bench():
-                tiles_granted += 1
-            else:
-                tiles_lost += 1
-                self._record_loot_miss("tile", source, wave=wave_num)
+        offers = self._roll_milestone_offers(kind)
+        if not offers:
+            return 0
 
-        upg_count = REWARD_CONFIG.get("boss_upgrade_count", 1) if is_boss else REWARD_CONFIG.get("mini_boss_upgrade_count", 1)
-        upg_granted = 0
-        upg_lost = 0
-        for _ in range(upg_count):
-            uid = self._pick_upgrade_reward(prefer_wildcard=is_boss)
-            if self.try_add_upgrade_to_bench(uid):
-                upg_granted += 1
-            else:
-                upg_lost += 1
-                self._record_loot_miss("upgrade", source, wave=wave_num)
+        victory_waves = int(RUN_FLOW_CONFIG.get("victory_waves") or 0)
+        endless = bool(RUN_FLOW_CONFIG.get("endless_after_victory", False))
+        self.game.milestone_draft = {
+            "wave": int(wave_num),
+            "kind": kind,
+            "offers": [copy_offer(item) for item in offers],
+            "pending_victory": bool(victory_waves and wave_num >= victory_waves and not endless),
+        }
+        label = "Boss" if kind == "boss" else "Mini-boss"
+        self._set_reward_toast(f"{label} draft: pick 1 of {len(offers)}")
+        return 0
 
-        label = "Boss" if is_boss else "Mini-boss"
-        parts = []
-        if tiles_granted:
-            parts.append(f"+{tiles_granted} tile{'s' if tiles_granted != 1 else ''}")
-        if upg_granted:
-            parts.append(f"+{upg_granted} upgrade{'s' if upg_granted != 1 else ''}")
-        if parts:
-            self._set_reward_toast(f"{label} loot: " + ", ".join(parts))
-        elif tiles_lost and not upg_granted:
-            self._set_reward_toast("Loot bag full — tile lost")
-        elif upg_lost:
-            self._set_reward_toast("Loot bag full — upgrade lost")
-        return upg_granted
+    def pick_milestone_draft(self, index):
+        """Keep one offered item. No skip and no reroll."""
+        if not draft_is_open(self.game):
+            return False
+        draft = self.game.milestone_draft
+        offers = list(draft.get("offers") or [])
+        if index < 0 or index >= len(offers):
+            return False
+        item = copy_offer(offers[index])
+        kind = draft.get("kind") or "mini_boss"
+        wave = int(draft.get("wave", 0) or 0)
+        pending_victory = bool(draft.get("pending_victory", False))
+        self.game.milestone_draft = None
+        kept = False
+        if isinstance(item, dict):
+            kept = self.try_add_loot(item)
+            miss_kind = "tile"
+        else:
+            kept = self.try_add_upgrade_to_bench(item)
+            miss_kind = "upgrade"
+        if kept:
+            from core.milestone_draft import offer_label
+            self._set_reward_toast("Draft kept: " + offer_label(item))
+        else:
+            self._record_loot_miss(miss_kind, kind, wave=wave)
+            self._set_reward_toast("Loot bag full — draft lost")
+        clearer = getattr(self.game, "wave_manager", None)
+        if clearer is not None and hasattr(clearer, "finish_milestone_draft"):
+            clearer.finish_milestone_draft(wave, pending_victory=pending_victory)
+        return kept
 
     def _set_reward_toast(self, text, frames=240):
         """Show a short HUD toast (drawn preferentially over wave bonus)."""

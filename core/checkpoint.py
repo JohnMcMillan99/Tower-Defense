@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from typing import Any, Dict, Optional
 
+from core.milestone_draft import restore_draft, serialize_draft
+
 
 def dump_tower(tower) -> Optional[dict]:
     if tower is None:
@@ -79,6 +81,7 @@ def snapshot_run(game) -> Dict[str, Any]:
         "loot_bag": list(getattr(game, "loot_bag", None) or []),
         "loot_misses": int(getattr(game, "loot_misses", 0) or 0),
         "last_loot_miss": getattr(game, "last_loot_miss", None),
+        "milestone_draft": serialize_draft(getattr(game, "milestone_draft", None)),
     }
 
 
@@ -107,6 +110,7 @@ def restore_run(game, snap: Dict[str, Any]) -> None:
     game.spawn_queue = []
     game.spawn_timer = 0
     game.selected_loot = None
+    game.milestone_draft = None
     game.selected_tower = None
     game.merge_tower_1 = None
     game.merge_tower_2 = None
@@ -145,6 +149,7 @@ def restore_run(game, snap: Dict[str, Any]) -> None:
         game.loot_bag = list(snap.get("loot_bag") or [])
     game.loot_misses = int(snap.get("loot_misses", 0) or 0)
     game.last_loot_miss = snap.get("last_loot_miss")
+    game.milestone_draft = restore_draft(snap.get("milestone_draft"))
 
     game.enemy_grid = [[[] for _ in range(game.width)] for _ in range(game.height)]
 

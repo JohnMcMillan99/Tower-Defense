@@ -14,7 +14,7 @@ A Borg-themed tower defense roguelike. Buy hardware, merge it, grow the path, an
 2. **Run select** — New Run, Continue (last WaveClear checkpoint), or Collective shop.
 3. **Compile** — pick one of three Sort Directives plus 0–2 modifiers.
 4. **In-run** — shop towers, merge on the 5-slot bench, place on the grid, spend the 4-slot loot bag (path tiles + upgrades share it). Shop, place, and merge stay legal while enemies are on the map.
-5. **WaveClear** — checkpoint. Quit mid-wave forfeits the run. Wave 80 is victory.
+5. **WaveClear** — checkpoint. Mini-boss and boss clears open a modal 1-of-3 loot draft. Quit mid-wave forfeits the run. Wave 80 drafts, then victory.
 
 Auto mode chains waves with a 2-second clear beat. Target clock: ~20 minutes to wave 80, typical death around wave 45–50 (~12 minutes).
 
@@ -75,7 +75,7 @@ Defaults live in `BINDINGS_CONFIG`. **Settings** (main menu or pause) remaps key
 - **5-slot tower shop** only. No T/M/U mode toggle.
 - **5-slot tower bench**. Collective "Aux Rack" adds a sixth on the next New Run.
 - **4-slot shared loot bag** — path tiles and upgrades compete. A full bag refuses the drop and records a miss (`loot_misses`). There is no displace UI.
-- New Run seeds one Straight tile. Mini-boss (every 5) and boss (every 20) grant a tile plus an upgrade. Egrem kills can drop a tile.
+- New Run seeds one Straight tile. Mini-boss (every 5) and boss (every 20) open a modal 1-of-3 draft: one path tile and two unique upgrades. Pick exactly one. No skip, no reroll. Auto waits for the pick. A full bag skips the draft and records one miss. Boss upgrade rolls keep the 0.55 wildcard lean. Egrem kills still drop a tile straight into the bag.
 - Starting gold 25, lives 20. Kill and wave gold use `kill_gold_mult` / `wave_bonus_mult` (currently 0.18). Sell bench 50%; sell from grid 45%.
 
 ### Towers
@@ -127,13 +127,13 @@ Round Guide shows intel (Contact → Scan → Tap → Matrix). Egrem kills raise
 - **Latch** — Assimilators stick to adjacent **towers** (not walls). Distant towers are not latch targets. During the soak the tower is suppressed. A completed soak replaces that tower with a Nanite Swarm. Killing the virus mid-soak unlatches and leaves the tower. Pure merges and egrems are immune. `conversion_frames` sets how long one Assimilator needs. The board and inspector show soak progress and stack count.
 - **View** — locked fitted board. Settings chooses fullscreen or a window size; placing tiles shrinks TILE so the whole path stays on screen, including below the 16px comfort floor if needed. No zoom or pan.
 - **Path tiles** — placing a tile lengthens the track (more shots, more latch surface).
-- **Milestone spikes** — waves 5/10/15/20… hit harder and drop loot.
+- **Milestone spikes** — waves 5/10/15/20… hit harder and open a 1-of-3 loot draft.
 
 ### Screens and saves
 
 - App stack: Main menu → Run select → In-run. Esc pause is an overlay.
 - Profile save (`saves/profiles.json`): Dilithium, Collective unlocks, WaveClear checkpoint.
-- Checkpoint is a **build** snapshot only (gold, path, expanded grid size, towers, bench, shop, loot, remaining Sort waves including egrem noise). Combat is never saved. Mid-wave quit = forfeit.
+- Checkpoint is a **build** snapshot only (gold, path, expanded grid size, towers, bench, shop, loot, pending milestone draft, remaining Sort waves including egrem noise). Combat is never saved. Mid-wave quit = forfeit.
 - Collective (3 live patches, Dilithium): Aux Rack (+1 bench), Cache Flush (reroll costs 1), Seed Capacitor (+5 start gold). Applies on the next New Run.
 
 ### HUD
@@ -162,6 +162,7 @@ Tower Defense/
 │   ├── collective.py       # Three Dilithium patches
 │   ├── latch_view.py       # Soak / stack / suppress readouts
 │   ├── latch_convert.py    # Replace a soaked tower with a Nanite Swarm
+│   ├── milestone_draft.py  # WaveClear 1-of-3 loot offers
 │   └── board.py            # Latch scan; walls exist in API only
 ├── models/                 # tower, enemy, assimilator, path_wall
 ├── ui/                     # layout, renderer, events, glyphs, chrome, flex, text, tooltips, swarm_fx, devtools

@@ -65,6 +65,7 @@ class Game:
         self.loot_bag = [None] * bag_slots
         self.loot_misses = 0
         self.last_loot_miss = None  # {kind, source, wave} when a drop was refused
+        self.milestone_draft = None  # pending 1-of-3 offers after a milestone clear
         self.selected_tower = None
         self.selected_loot = None  # index into loot_bag (tile or upgrade)
         log_debug("Shop and bench initialized", location="game.py")

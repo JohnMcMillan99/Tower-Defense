@@ -328,3 +328,16 @@ class UILayout:
 
     def inspector_target_rects(self):
         return grid(self.inspector_action_band(48), 2, 2, gap=6)
+
+    def draft_panel_rect(self):
+        w = min(640, max(360, self.WIDTH - 80))
+        h = min(280, max(200, self.HEIGHT - 120))
+        return pygame.Rect((self.WIDTH - w) // 2, (self.HEIGHT - h) // 2, w, h)
+
+    def draft_card_rect(self, i):
+        from ui.flex import header_and_body, row
+        _header, body = header_and_body(self.draft_panel_rect())
+        cards = row(body, 3, gap=GAP)
+        if 0 <= i < len(cards):
+            return cards[i]
+        return pygame.Rect(0, 0, 1, 1)

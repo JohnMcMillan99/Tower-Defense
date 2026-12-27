@@ -1,5 +1,6 @@
 import pygame
 from config import log_debug, play_rules, HUD_CONFIG
+from core.milestone_draft import draft_is_open
 
 
 class EventHandler:
@@ -68,6 +69,14 @@ class EventHandler:
         elif action == "rotate_cw":
             self._rotate_selected_tile(1)
         elif action and action.startswith("loot_"):
+            if draft_is_open(self.game):
+                try:
+                    offer_idx = int(action.split("_", 1)[1]) - 1
+                except (TypeError, ValueError):
+                    return
+                if 0 <= offer_idx < 3:
+                    self.game.economy.pick_milestone_draft(offer_idx)
+                return
             if not self._rules().place_tiles and not self._rules().shop:
                 return
             try:
@@ -91,6 +100,8 @@ class EventHandler:
             self.game.economy._complete_egrem()
 
     def _cancel_action(self):
+        if draft_is_open(self.game):
+            return
         if (
             self.game.merge_preview
             or self.game.egrem_preview
@@ -118,6 +129,8 @@ class EventHandler:
     def _handle_mousebuttondown(self, event, frame):
         mx, my = event.pos
         if event.button == 3:
+            if draft_is_open(self.game):
+                return
             if self.game.selected_map_tile is not None and self._rules().place_tiles:
                 self.game.selected_tile_rotation = (self.game.selected_tile_rotation + 1) % 4
                 return
@@ -133,6 +146,15 @@ class EventHandler:
         if self.game.game_over:
             if self.app:
                 self.app.return_to_run_select()
+            return
+
+        if draft_is_open(self.game):
+            L = self.layout
+            offers = list((self.game.milestone_draft or {}).get("offers") or [])
+            for i in range(len(offers)):
+                if L.draft_card_rect(i).collidepoint(mx, my):
+                    self.game.economy.pick_milestone_draft(i)
+                    return
             return
 
         # Inspector panel (tabs / content / close) before other right-column handlers

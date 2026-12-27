@@ -124,7 +124,10 @@ class PlayBot:
         self.upgrades_applied = 0
 
     def act(self, game: Game) -> None:
-        if self.strategy == "idle" or game.game_over:
+        if game.game_over:
+            return
+        self._pick_milestone_draft(game)
+        if self.strategy == "idle":
             return
         self._spend_loot(game)
         if self.strategy == "merge":
@@ -241,6 +244,16 @@ class PlayBot:
                 if game.gold >= cost:
                     return i, j
         return None
+
+    def _pick_milestone_draft(self, game: Game) -> None:
+        from core.milestone_draft import bot_pick_index, draft_is_open
+
+        if not draft_is_open(game):
+            return
+        idx = bot_pick_index(game)
+        if idx is None:
+            return
+        game.economy.pick_milestone_draft(idx)
 
     def _spend_loot(self, game: Game) -> None:
         eco = game.economy

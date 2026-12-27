@@ -34,6 +34,7 @@ REWARD_CONFIG = {
     "mini_boss_upgrade_count": 1,
     "boss_upgrade_count": 1,  # was 2 — tighter bag pressure
     "boss_prefer_wildcard_chance": 0.55,
+    "draft_offer_count": 3,         # milestone 1-of-3 slate size
     # Combat scale on those same waves. Loot is separate. Event yaml may
     # replace the roster on 10/15/20; HP/speed on milestone numbers come from
     # these knobs only (not stacked with yaml hp_mult / speed_mult).
@@ -226,6 +227,12 @@ def play_rules(game=None, pause_open=False) -> PlayRules:
     if pause_open:
         return PlayRules(
             sim_tick=False, shop=False, place_towers=False,
+            place_tiles=False, merge=False, next_wave=False,
+        )
+    from core.milestone_draft import draft_is_open
+    if draft_is_open(game):
+        return PlayRules(
+            sim_tick=True, shop=False, place_towers=False,
             place_tiles=False, merge=False, next_wave=False,
         )
     cfg = RUN_FLOW_CONFIG
