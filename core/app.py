@@ -62,8 +62,17 @@ class App:
         """Alias used by tests / call sites."""
         return self.screen_id
 
+    def _fit_menu_size(self):
+        try:
+            info = pygame.display.Info()
+            dw, dh = int(info.current_w or MENU_W), int(info.current_h or MENU_H)
+        except Exception:
+            return MENU_W, MENU_H
+        # Leave room for the window frame so footer buttons stay on screen.
+        return max(960, min(MENU_W, dw)), max(640, min(MENU_H, dh - 72))
+
     def _ensure_menu_display(self):
-        self._menu_surface = pygame.display.set_mode((MENU_W, MENU_H))
+        self._menu_surface = pygame.display.set_mode(self._fit_menu_size())
         pygame.display.set_caption("Tower Defense 3: Borg Assimilation")
         try:
             self._menu_font = pygame.font.SysFont("consolas", 28)
@@ -617,7 +626,7 @@ class App:
         if surf is None or self.sort_offer is None:
             return
         font, font_s = self._fonts()
-        dim = pygame.Surface((MENU_W, MENU_H))
+        dim = pygame.Surface(surf.get_size())
         dim.set_alpha(210)
         dim.fill((0, 0, 0))
         surf.blit(dim, (0, 0))
@@ -691,7 +700,7 @@ class App:
         if surf is None:
             return
         font, font_s = self._fonts()
-        dim = pygame.Surface((MENU_W, MENU_H))
+        dim = pygame.Surface(surf.get_size())
         dim.set_alpha(210)
         dim.fill((0, 0, 0))
         surf.blit(dim, (0, 0))
@@ -853,7 +862,7 @@ class App:
             size = (self.renderer.WIDTH, self.renderer.HEIGHT)
         else:
             surf = self._menu_surface or pygame.display.get_surface()
-            size = (MENU_W, MENU_H)
+            size = self._menu_size()
         if surf is None:
             return
         font, font_s = self._fonts()
