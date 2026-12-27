@@ -12,7 +12,9 @@ from core.bindings import ACTION_META, BindingsStore, default_bindings_path
 from core.checkpoint import restore_run, snapshot_run
 from core.collective import apply_to_run, stubs as collective_stubs, try_buy as collective_buy, CURRENCY
 from core.save import MemorySaveStore, RunCheckpoint, default_profiles_path
+from ui.chrome import BORDER, RADIUS, draw_box
 from ui.devtools import DevToolsPanel
+from ui.text import blit_in
 
 SCREEN_MAIN = "main_menu"
 SCREEN_RUN_SELECT = "run_select"
@@ -598,8 +600,7 @@ class App:
         dim.fill((0, 0, 0))
         surf.blit(dim, (0, 0))
         panel = pygame.Rect(48, 36, MENU_W - 96, MENU_H - 72)
-        pygame.draw.rect(surf, PANEL, panel)
-        pygame.draw.rect(surf, ACCENT, panel, 2)
+        draw_box(surf, panel, PANEL, border=ACCENT, width=BORDER, radius=RADIUS)
         title = font.render("SORT DIRECTIVE", True, TEXT)
         surf.blit(title, title.get_rect(center=(MENU_W // 2, 68)))
         mods = [MODIFIER_DEFS[m]["name"] for m in self.sort_offer.modifier_ids if m in MODIFIER_DEFS]
@@ -610,8 +611,14 @@ class App:
         surf.blit(hint, hint.get_rect(center=(MENU_W // 2, 128)))
         for i, (name, rect) in enumerate(zip(self.sort_offer.directives, self.sort_offer_card_rects())):
             selected = i == self.sort_offer.selected
-            pygame.draw.rect(surf, (36, 40, 56) if selected else PANEL, rect)
-            pygame.draw.rect(surf, ACCENT if selected else DISABLED, rect, 2 if selected else 1)
+            draw_box(
+                surf,
+                rect,
+                (36, 40, 56) if selected else PANEL,
+                border=ACCENT if selected else DISABLED,
+                width=3 if selected else BORDER,
+                radius=RADIUS,
+            )
             label = get_directive(name).display_name
             title_s = font_s.render(label, True, TEXT)
             surf.blit(title_s, title_s.get_rect(center=(rect.centerx, rect.y + 28)))
@@ -662,8 +669,7 @@ class App:
         dim.fill((0, 0, 0))
         surf.blit(dim, (0, 0))
         panel = pygame.Rect(MENU_W // 2 - 190, 60, 380, 470)
-        pygame.draw.rect(surf, PANEL, panel)
-        pygame.draw.rect(surf, ACCENT, panel, 2)
+        draw_box(surf, panel, PANEL, border=ACCENT, width=BORDER, radius=RADIUS)
         title = font.render("COLLECTIVE", True, TEXT)
         surf.blit(title, title.get_rect(center=(MENU_W // 2, 86)))
         profile = self.save_store.profile(self.slot)
@@ -677,14 +683,39 @@ class App:
         for card, rect in zip(collective_stubs(), self.collective_card_rects()):
             have = card["id"] in owned
             can = (not have) and profile.dilithium >= card["cost"]
-            pygame.draw.rect(surf, (36, 42, 32) if have else PANEL, rect)
-            pygame.draw.rect(surf, (80, 180, 110) if have else (ACCENT if can else DISABLED), rect, 2)
-            name = font_s.render(card["name"], True, TEXT)
-            surf.blit(name, (rect.x + 12, rect.y + 10))
-            cost = font_s.render("INSTALLED" if have else f"{card['cost']} {CURRENCY}", True, (140, 220, 160) if have else ACCENT)
-            surf.blit(cost, (rect.right - cost.get_width() - 12, rect.y + 10))
-            blurb = font_s.render(card["blurb"], True, (160, 165, 180))
-            surf.blit(blurb, (rect.x + 12, rect.y + 36))
+            draw_box(
+                surf,
+                rect,
+                (36, 42, 32) if have else PANEL,
+                border=(80, 180, 110) if have else (ACCENT if can else DISABLED),
+                width=BORDER,
+                radius=RADIUS,
+            )
+            blit_in(
+                surf,
+                font_s,
+                card["name"],
+                pygame.Rect(rect.x, rect.y + 6, rect.w // 2 + 20, 22),
+                TEXT,
+                pad=12,
+            )
+            blit_in(
+                surf,
+                font_s,
+                "INSTALLED" if have else f"{card['cost']} {CURRENCY}",
+                pygame.Rect(rect.centerx - 20, rect.y + 6, rect.w // 2 + 20, 22),
+                (140, 220, 160) if have else ACCENT,
+                align="right",
+                pad=12,
+            )
+            blit_in(
+                surf,
+                font_s,
+                card["blurb"],
+                pygame.Rect(rect.x, rect.y + 32, rect.w, 22),
+                (160, 165, 180),
+                pad=12,
+            )
             fx = font_s.render(card["effect"], True, DISABLED)
             surf.blit(fx, (rect.x + 12, rect.y + 58))
         if self.collective_status:
@@ -702,11 +733,9 @@ class App:
         sub = font_s.render("Select save slot  ·  Dev Tools to tune, then play", True, ACCENT)
         surf.blit(sub, sub.get_rect(center=(MENU_W // 2, 130)))
         for i, r in enumerate(self.slot_rects()):
-            pygame.draw.rect(surf, PANEL, r)
-            pygame.draw.rect(surf, ACCENT, r, 2)
+            draw_box(surf, r, PANEL, border=ACCENT, width=BORDER, radius=RADIUS)
             p = self.save_store.profile(i)
-            label = font_s.render(f"Slot {i + 1}  —  runs {p.runs_played}", True, TEXT)
-            surf.blit(label, label.get_rect(center=r.center))
+            blit_in(surf, font_s, f"Slot {i + 1}  —  runs {p.runs_played}", r, TEXT, align="center", pad=8)
         self._button(surf, self.devtools_button_rect(), "Dev Tools", font_s, True)
         self._button(surf, self.settings_button_rect(), "Settings", font_s, True)
 
@@ -728,11 +757,10 @@ class App:
         self._button(surf, rs["continue"], cont_label, font_s, can_cont)
         self._button(surf, rs["back"], "Back", font_s, True)
         p = self.save_store.profile(self.slot)
-        queued = len(p.unlock_ids)
         self._button(
             surf,
             self.collective_button_rect(),
-            f"Collective  ·  {CURRENCY} {p.dilithium}  ·  {queued} installed",
+            f"Collective  ·  {p.dilithium} {CURRENCY}",
             font_s,
             True,
         )
@@ -775,8 +803,7 @@ class App:
         dim.fill((0, 0, 0))
         surf.blit(dim, (0, 0))
         panel, rows = self.settings_row_rects(size)
-        pygame.draw.rect(surf, PANEL, panel)
-        pygame.draw.rect(surf, ACCENT, panel, 2)
+        draw_box(surf, panel, PANEL, border=ACCENT, width=BORDER, radius=RADIUS)
         title = font.render("SETTINGS", True, TEXT)
         surf.blit(title, title.get_rect(center=(w // 2, panel.y + 24)))
         hint = font_s.render("Click a row, then press a key", True, ACCENT)
@@ -784,13 +811,32 @@ class App:
         labels = dict(ACTION_META)
         for action, rect in rows:
             listening = action == self.settings_listening
-            pygame.draw.rect(surf, (36, 40, 56) if listening else PANEL, rect)
-            pygame.draw.rect(surf, ACCENT if listening else DISABLED, rect, 1)
+            draw_box(
+                surf,
+                rect,
+                (36, 40, 56) if listening else PANEL,
+                border=ACCENT if listening else DISABLED,
+                width=BORDER,
+                radius=6,
+            )
             bound = self.bindings.key_for(action) or "unbound"
-            line = font_s.render(f"{labels.get(action, action)}", True, TEXT)
-            key = font_s.render(bound.upper() if bound else "UNBOUND", True, ACCENT if listening else TEXT)
-            surf.blit(line, (rect.x + 8, rect.y + 5))
-            surf.blit(key, (rect.right - key.get_width() - 8, rect.y + 5))
+            blit_in(
+                surf,
+                font_s,
+                f"{labels.get(action, action)}",
+                pygame.Rect(rect.x, rect.y, rect.w // 2, rect.h),
+                TEXT,
+                pad=8,
+            )
+            blit_in(
+                surf,
+                font_s,
+                bound.upper() if bound else "UNBOUND",
+                pygame.Rect(rect.centerx, rect.y, rect.w // 2, rect.h),
+                ACCENT if listening else TEXT,
+                align="right",
+                pad=8,
+            )
         actions = self.settings_action_rects(size)
         self._button(surf, actions["reset"], "Reset defaults", font_s, True)
         self._button(surf, actions["back"], "Back", font_s, True)
@@ -800,8 +846,12 @@ class App:
 
     @staticmethod
     def _button(surf, rect, label, font, enabled):
-        pygame.draw.rect(surf, PANEL if enabled else (20, 20, 24), rect)
-        pygame.draw.rect(surf, ACCENT if enabled else DISABLED, rect, 2)
-        col = TEXT if enabled else DISABLED
-        txt = font.render(label, True, col)
-        surf.blit(txt, txt.get_rect(center=rect.center))
+        draw_box(
+            surf,
+            rect,
+            PANEL if enabled else (20, 20, 24),
+            border=ACCENT if enabled else DISABLED,
+            width=BORDER,
+            radius=RADIUS,
+        )
+        blit_in(surf, font, label, rect, TEXT if enabled else DISABLED, align="center", pad=6)

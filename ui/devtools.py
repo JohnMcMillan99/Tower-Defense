@@ -5,6 +5,8 @@ import pygame
 
 from core.devtools import catalog
 from core.dev_presets import BUILTIN_IDS, BUILTIN_LABELS, USER_SLOTS
+from ui.chrome import BORDER, RADIUS, draw_box
+from ui.text import blit_in
 
 BG = (10, 10, 15)
 PANEL = (22, 22, 32)
@@ -250,8 +252,7 @@ class DevToolsPanel:
         dim.fill((0, 0, 0))
         surf.blit(dim, (0, 0))
 
-        pygame.draw.rect(surf, PANEL, panel)
-        pygame.draw.rect(surf, ACCENT, panel, 2)
+        draw_box(surf, panel, PANEL, border=ACCENT, width=BORDER, radius=RADIUS)
         pygame.draw.rect(surf, HEADER, header)
         pygame.draw.rect(surf, RAIL, rail)
         pygame.draw.line(surf, ACCENT, (rail.right, rail.top), (rail.right, rail.bottom), 1)
@@ -279,14 +280,23 @@ class DevToolsPanel:
                 continue
             filled = True if pid in BUILTIN_IDS else cat.store.has_user(pid)
             selected = pid == self.selected_preset
-            pygame.draw.rect(surf, ACCENT if selected else (ROW if filled else (20, 20, 24)), rect)
-            pygame.draw.rect(surf, ACCENT if selected or filled else (70, 70, 80), rect, 1)
-            txt = font_s.render(
-                BUILTIN_LABELS[pid],
-                True,
-                TEXT if (filled or pid in BUILTIN_IDS) else MUTED,
+            draw_box(
+                surf,
+                rect,
+                ACCENT if selected else (ROW if filled else (20, 20, 24)),
+                border=ACCENT if selected or filled else (70, 70, 80),
+                width=BORDER,
+                radius=6,
             )
-            surf.blit(txt, txt.get_rect(center=rect.center))
+            blit_in(
+                surf,
+                font_s,
+                BUILTIN_LABELS[pid],
+                rect,
+                TEXT if (filled or pid in BUILTIN_IDS) else MUTED,
+                align="center",
+                pad=4,
+            )
 
         surf.set_clip(rail)
         for i, r in self._rail_hits(rail, cat):
@@ -294,10 +304,8 @@ class DevToolsPanel:
                 continue
             t = cat.tables[i]
             active = i == self.section
-            pygame.draw.rect(surf, ACCENT if active else ROW, r)
-            col = TEXT if active else MUTED
-            label = font_s.render(t.title, True, col)
-            surf.blit(label, label.get_rect(midleft=(r.x + 8, r.centery)))
+            draw_box(surf, r, ACCENT if active else ROW, border=None, width=0, radius=6)
+            blit_in(surf, font_s, t.title, r, TEXT if active else MUTED, pad=8)
         if self._rail_max_scroll(rail, cat) > 0:
             hint = font_s.render("scroll", True, MUTED)
             surf.blit(hint, hint.get_rect(midbottom=(rail.centerx, rail.bottom - 4)))
@@ -311,9 +319,15 @@ class DevToolsPanel:
             for leaf, row, minus, plus, track, toggle in self._row_hits(body, cat):
                 if row.bottom < body.y or row.top > body.bottom:
                     continue
-                pygame.draw.rect(surf, ROW_DIRTY if leaf.dirty else ROW, row)
-                lab = font_s.render(leaf.label, True, TEXT if leaf.dirty else MUTED)
-                surf.blit(lab, (row.x + 8, row.y + 10))
+                draw_box(surf, row, ROW_DIRTY if leaf.dirty else ROW, border=None, width=0, radius=6)
+                blit_in(
+                    surf,
+                    font_s,
+                    leaf.label,
+                    pygame.Rect(row.x, row.y, max(40, row.w - 180), row.h),
+                    TEXT if leaf.dirty else MUTED,
+                    pad=8,
+                )
                 if leaf.kind == "bool":
                     on = bool(leaf.value)
                     pygame.draw.rect(surf, ON if on else OFF, toggle)
@@ -344,7 +358,5 @@ class DevToolsPanel:
 
     @staticmethod
     def _chip(surf, rect, label, font, enabled):
-        pygame.draw.rect(surf, ROW, rect)
-        pygame.draw.rect(surf, ACCENT if enabled else (70, 70, 80), rect, 1)
-        txt = font.render(label, True, TEXT)
-        surf.blit(txt, txt.get_rect(center=rect.center))
+        draw_box(surf, rect, ROW, border=ACCENT if enabled else (70, 70, 80), width=BORDER, radius=6)
+        blit_in(surf, font, label, rect, TEXT, align="center", pad=4)

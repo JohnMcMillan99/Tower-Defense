@@ -13,8 +13,8 @@ def test_shop_and_reroll_rects():
     game.height = 14
     game.minimal_mode = True
     L = UILayout(game)
-    assert L.shop_card_rect(0) == pygame.Rect(10, 16, 62, 72)
-    assert L.shop_card_rect(4).x == 10 + 4 * 70
+    assert L.shop_card_rect(0) == pygame.Rect(10, 16, 74, 72)
+    assert L.shop_card_rect(4).x == 10 + 4 * 80
     rr = L.reroll_rect()
     assert rr.w == 32 and rr.h == 32
     assert rr.right <= L.shop_col_w

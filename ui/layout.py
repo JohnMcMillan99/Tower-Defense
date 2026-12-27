@@ -19,23 +19,23 @@ class UILayout:
     TOP_SHOP_RATIO = 5
     TOP_MAP_RATIO = 3
 
-    SHOP_CARD_W = 62
+    SHOP_CARD_W = 74
     SHOP_CARD_H = 72
-    SHOP_CARD_GAP = 70
+    SHOP_CARD_GAP = 80
     SHOP_PAD_X = 10
     SHOP_PAD_Y = 16
 
     TOWER_BENCH_SLOTS = 5
-    BENCH_CARD_W = 62
-    BENCH_CARD_H = 62
-    BENCH_CARD_GAP = 70
+    BENCH_CARD_W = 74
+    BENCH_CARD_H = 58
+    BENCH_CARD_GAP = 80
     BENCH_ORIGIN_X = 12
-    BENCH_ORIGIN_Y_OFFSET = 10  # below SHOP_H
+    BENCH_ORIGIN_Y_OFFSET = 16  # below SHOP_H, leaves room for the BENCH title
 
     MAP_BENCH_SLOTS = 4  # shared loot bag (tiles + upgrades)
-    MAP_CARD_W = 48
+    MAP_CARD_W = 72
     MAP_CARD_H = 34
-    MAP_CARD_GAP = 52
+    MAP_CARD_GAP = 78
     MAP_PAD_X = 8
     MAP_PAD_Y = 16
 

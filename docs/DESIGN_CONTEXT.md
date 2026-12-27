@@ -90,12 +90,13 @@ The next phase, as stated on December 27, 2026, is to "begin to agentify this th
 - Paths should show direction inside the tile rather than filling the entire cell. Effects and overlays must not obscure enemies or the path.
 - The designer was happy with the tower visuals. They asked for enemy health bars and names that can be toggled.
 - Visual fidelity is lower priority than features and function for now. When a proposed roadmap leaned toward visual polish, the designer redirected it toward gameplay.
+- On December 27, 2026 the designer asked for HUD readability work: shop tower cards should explain what the tower does on hover, labels should fit inside their boxes instead of being sliced by character count, and HUD boxes should use rounded corners with thicker, darker borders. Pygame has no CSS flex layout, so the live approach is a shared chrome and text kit (`ui/chrome.py`, `ui/text.py`) rather than a full UI-framework rewrite.
 
 ## Playtest feedback on balance
 
 Before the latest balance change, a board with one T4 tower of each type stopped enemies within five or six tiles of a path roughly 50–80 tiles long, and the designer accumulated effectively unlimited gold. They suggested increasing enemy health by about 5–10 times. The response was a flat 6× HP multiplier (`WAVE_CONFIG["hp_mult"]`) and a reduction of kill and wave gold multipliers from 0.5 to 0.18.
 
-These values have not been confirmed by a recorded full-run playtest. Replaying both a successful run and a mid-run loss would show whether difficulty, income, and the 20/12-minute pacing targets still hold. The README still contains older wording about gold being halved and omits the flat HP multiplier from its HP formula; use `config.py` for actual values.
+On December 27, 2026 the designer playtested this pass and lost three times on wave 6. They called that difficulty good and asked to leave the current gold and HP values in place. A full successful-run playtest is still useful for pacing, but the early-wave difficulty target is confirmed. The README still contains older wording about gold being halved and omits the flat HP multiplier from its HP formula; use `config.py` for actual values.
 
 ## How the designer likes to work
 
@@ -159,7 +160,7 @@ On December 27, 2026, after the stabilize bug pass, the test suite had **262 pas
 - Continue restore keeps expanded grid size and remaining Sort waves, including egrem noise.
 - Nanite Swarm spawners fire during combat only.
 
-A recorded visual full-run playtest of the 6× HP / 0.18 gold pass is still outstanding. Headless auto-buy probes are not a substitute for that playtest.
+The designer confirmed on December 27, 2026 that the 6× HP / 0.18 gold pass feels right after three wave-6 losses. Leave those values alone unless a later playtest asks for a change. A full successful-run playtest is still outstanding for pacing. Headless auto-buy probes are not a substitute for that playtest.
 
 `pytest.ini` excludes old manual scripts in `tests/` that open a display.
 
