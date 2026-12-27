@@ -2,13 +2,13 @@
 
 This document records the designer's intent, playtest feedback, and the reasons behind decisions, gathered from project conversations between February and December 2026. It supplements `TD3_README.md` (current controls, systems, and architecture) and the git history (what changed).
 
-Baseline: `main` at `caa7378`, December 27, 2026. When sources disagree, the designer's most recent decision wins, and the current code determines what the game actually does. Several early design documents were drafted by AI assistants and include ideas that were later simplified or parked.
+Baseline: `main` at `3ce3006`, December 27, 2026. The playtest harness lives on `cursor/playtest-harness-c784` until merged. When sources disagree, the designer's most recent decision wins, and the current code determines what the game actually does. Several early design documents were drafted by AI assistants and include ideas that were later simplified or parked.
 
 ## Where the project stands
 
 The designer considers the core game playable and enjoyable. In the October 31, 2026 playtest they said the game "feels and plays great and is working well." The remaining balance work was then adjusted, and all of that work is now on `main`.
 
-The next phase, as stated on December 27, 2026, is to "begin to agentify this thing and feature explore." The designer has not yet defined what "agentify" means. Possibilities include automated playtesting, an interface for agents to play the game, or AI behavior within the game. Confirm the intended meaning before building it.
+The next phase, as stated on December 27, 2026, is to "begin to agentify this thing and feature explore." On the same day the designer chose the first meaning of that: a headless playtest harness as the measurement baseline. In-game AI and an agent play API stay unselected.
 
 ## Game identity and core experience
 
@@ -151,9 +151,9 @@ Use the project virtual environment on Windows PowerShell:
 .\.venv\Scripts\python.exe tools/latch_probe.py --chance 1.0
 ```
 
-For headless runs, set `SDL_VIDEODRIVER=dummy` and `SDL_AUDIODRIVER=dummy`. `App(headless=True, minimal_mode=True)` avoids writing user saves. `tools/sort_harness.py` is available for inspecting Sort Directives. Debug logging is controlled by `DEBUG` in `config.py`; the designer asked to keep logging available behind a toggle.
+For headless runs, set `SDL_VIDEODRIVER=dummy` and `SDL_AUDIODRIVER=dummy`. `App(headless=True, minimal_mode=True)` avoids writing user saves. `tools/sort_harness.py` is available for inspecting Sort Directives. `tools/playtest_harness.py` runs seeded `idle` / `greedy` / `merge` bots and reports wave, seconds, gold, leaks, merges, and latch events. Debug logging is controlled by `DEBUG` in `config.py`; the designer asked to keep logging available behind a toggle.
 
-On December 27, 2026, after the stabilize bug pass, the test suite had **262 passed and 3 skipped**:
+On December 27, 2026, after the harness pass, the test suite had **280 passed and 3 skipped**:
 
 - `tests/test_latch.py`: `test_stack_scaling`, `test_latch_progress`, and `test_integrity_drain` are skipped because they cover parked wall behavior.
 - Live tower latch is adjacent-only. Killing an Assimilator with current HP unlatches the tower.
@@ -161,7 +161,9 @@ On December 27, 2026, after the stabilize bug pass, the test suite had **262 pas
 - Continue restore keeps expanded grid size and remaining Sort waves, including egrem noise.
 - Nanite Swarm spawners fire during combat only.
 
-The designer confirmed on December 27, 2026 that the 6× HP / 0.18 gold pass feels right after three wave-6 losses. Leave those values alone unless a later playtest asks for a change. A full successful-run playtest is still outstanding for pacing. Headless auto-buy probes are not a substitute for that playtest.
+The designer confirmed on December 27, 2026 that the 6× HP / 0.18 gold pass feels right after three wave-6 losses. Leave those values alone unless a later playtest asks for a change. A full successful-run playtest is still outstanding for pacing. Headless bots are a repeatable floor, not a substitute for that playtest.
+
+First harness baseline the same day, PowerSort, seeds 1/7/42, current gold and HP: idle average wave 3.00, greedy 4.33, merge 4.67. Those bots die before a skilled visual run and usually before Assimilators on PowerSort. Some other directives showed latch sticks earlier. Treat the numbers as a floor for later spikes.
 
 `pytest.ini` excludes old manual scripts in `tests/` that open a display.
 
@@ -169,9 +171,9 @@ If latching seems absent during play, check whether the wave is 9 or later (when
 
 ## Starting points for feature exploration
 
-The following are options drawn from earlier discussions. None has been selected as the next task.
+The following are options drawn from earlier discussions.
 
-1. **Automated playtesting:** Build on headless `App`, `Game`, and the existing probes to run repeatable simulations across seeds, directives, and tower strategies. Report survival wave, duration, gold, leaks, merges, and latch events. This would directly address the designer's desire for less manual QA and provide evidence for balance changes.
+1. **Automated playtesting:** Selected on December 27, 2026 as the first spike. `tools/playtest_harness.py` runs repeatable seeds, directives, and bot strategies and reports survival wave, duration, gold, leaks, merges, and latch events. Later spikes should compare against that baseline. A stronger bot can be added later; do not retune gold or HP to make the current bots survive.
 2. **Tower identity:** Give tower types more distinct roles, since the designer previously felt they played too similarly.
 3. **Sort Directive depth:** Add more directives, mid-run ways to alter upcoming waves, or persistent upgrades tied to a directive.
 4. **Latch readability and stacking:** Make the effect of a latch easier to notice and revisit how multiple Assimilators stack.

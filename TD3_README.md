@@ -30,6 +30,7 @@ cd "c:\Users\Johnm\Tower Defense"
 pip install -r requirements.txt
 python main.py
 python main.py --minimal
+python tools/playtest_harness.py
 ```
 
 Browser (pygbag), from the **parent** of this folder:
@@ -163,7 +164,7 @@ Tower Defense/
 ├── data/yaml/              # merges, enemies, traits, event waves, unused meta tables
 ├── map/                    # path_graph, augment_manager (cell effects unwired)
 ├── tests/
-└── tools/                  # latch_probe, sort_harness
+└── tools/                  # latch_probe, sort_harness, playtest_harness
 ```
 
 Tune combat in `config.py` (and Dev Tools). YAML is for merge trees, traits, and event-wave rosters — not the HP/latch knobs.
@@ -176,7 +177,10 @@ Project venv:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest tests/test_adaptation.py tests/test_wave_pressure.py tests/test_sort_directives.py tests/test_path_tiles.py tests/test_rewards_economy.py tests/test_slice_d.py tests/test_run_loop.py -q
+.\.venv\Scripts\python.exe tools/playtest_harness.py
 ```
+
+The harness seeds `random` before constructing `Game`, then plays `idle`, `greedy`, or `merge` bots through the live shop / place / merge / loot verbs. Same seed + directive + strategy repeats. It does not change `hp_mult` or gold multipliers. Bot deaths are a measurement floor, not a substitute for a visual playtest.
 
 Do not run `tests/test_runtime.py`, `tests/test_quick_run.py`, or `tests/test_rendering_issue.py` under pytest — they open a display.
 
