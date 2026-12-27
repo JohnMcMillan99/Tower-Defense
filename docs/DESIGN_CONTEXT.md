@@ -2,7 +2,7 @@
 
 This document records the designer's intent, playtest feedback, and the reasons behind decisions, gathered from project conversations between February and December 2026. It supplements `TD3_README.md` (current controls, systems, and architecture) and the git history (what changed).
 
-Baseline: `main` at `1641874`, December 27, 2026. Display settings are in progress on `cursor/display-settings-c784`. When sources disagree, the designer's most recent decision wins, and the current code determines what the game actually does. Several early design documents were drafted by AI assistants and include ideas that were later simplified or parked.
+Baseline: `main` at `bc5f7d1`, December 27, 2026. Latch readability is in progress on `cursor/latch-readability-c784`. When sources disagree, the designer's most recent decision wins, and the current code determines what the game actually does. Several early design documents were drafted by AI assistants and include ideas that were later simplified or parked.
 
 ## Where the project stands
 
@@ -71,6 +71,7 @@ The next phase, as stated on December 27, 2026, is to "begin to agentify this th
 - Early designs centered on Assimilators attacking hybrid walls, drilling through multiple layers, draining base integrity, or converting towers. The current design applies latching to towers and gives it a temporary silence-and-heat effect.
 - Pure towers being immune is the intended counterplay.
 - Tower takeover and converting a corrupted tower into an egrem were set aside. The latter would overlap with the existing penalty for wrong-tier merges.
+- On December 27, 2026 the designer chose latch readability as the next spike. The board and inspector show soak progress, stack count, and silence. Soak timing, stack fill rates, gold, and HP stay unchanged.
 
 ### Controls and view
 
@@ -155,7 +156,7 @@ Use the project virtual environment on Windows PowerShell:
 
 For headless runs, set `SDL_VIDEODRIVER=dummy` and `SDL_AUDIODRIVER=dummy`. `App(headless=True, minimal_mode=True)` avoids writing user saves. `tools/sort_harness.py` is available for inspecting Sort Directives. `tools/playtest_harness.py` runs seeded `idle` / `greedy` / `merge` bots and reports wave, seconds, gold, leaks, merges, and latch events. Debug logging is controlled by `DEBUG` in `config.py`; the designer asked to keep logging available behind a toggle.
 
-On December 27, 2026, after the tower-identity pass, the test suite had **288 passed and 3 skipped**. The display-settings branch then had **295 passed and 3 skipped**:
+On December 27, 2026, after the display-settings merge, the test suite had **295 passed and 3 skipped**. The latch-readability branch then had **298 passed and 3 skipped**:
 
 - `tests/test_latch.py`: `test_stack_scaling`, `test_latch_progress`, and `test_integrity_drain` are skipped because they cover parked wall behavior.
 - Live tower latch is adjacent-only. Killing an Assimilator with current HP unlatches the tower.
@@ -173,13 +174,13 @@ If latching seems absent during play, check whether the wave is 9 or later (when
 
 ## Starting points for feature exploration
 
-The following are options drawn from earlier discussions. Display settings are the active spike.
+The following are options drawn from earlier discussions. Latch readability is the active spike.
 
 1. **Automated playtesting:** Selected on December 27, 2026 as the first spike. `tools/playtest_harness.py` runs repeatable seeds, directives, and bot strategies and reports survival wave, duration, gold, leaks, merges, and latch events. Later spikes should compare against that baseline. A stronger bot can be added later; do not retune gold or HP to make the current bots survive.
 2. **Tower identity:** Selected on December 27, 2026 as the next spike after the harness, then merged to `main`. Neural stays a ramping single-target beam. Plasma bursts a small pack. Thermal keeps the line pierce. Signal Router slows the aimed tile. Quantum chips every enemy on the map. Single-target towers use First / Last / Strongest / Assimilator. Default is First. Gold and HP stay frozen.
 3. **Sort Directive depth:** Add more directives, mid-run ways to alter upcoming waves, or persistent upgrades tied to a directive.
-4. **Latch readability and stacking:** Make the effect of a latch easier to notice and revisit how multiple Assimilators stack.
-5. **Display settings:** Selected on December 27, 2026. Settings saves Fullscreen or Desktop / 1280×720 / 1600×900 / 1920×1080. Menus and play share that mode.
+4. **Latch readability and stacking:** Selected on December 27, 2026 as readability only. Show soak progress, stack count, and silence. Leave stack fill rates unchanged unless a later playtest asks.
+5. **Display settings:** Merged to `main` on December 27, 2026. Settings saves Fullscreen or Desktop / 1280×720 / 1600×900 / 1920×1080. Menus and play share that mode.
 
 When proposing features, explain which player decision changes, how the feature interacts with merging, adaptation, inventory limits, and live combat, and which values should be exposed in Dev Tools.
 

@@ -323,6 +323,7 @@ class Renderer:
         self._draw_enemies()
         self._flush_combat_pops()
         self._draw_latch_effects()
+        self._draw_latch_status()
         self._draw_wave_bonus(frame)
         self._draw_game_over()
         self._draw_version_info()
@@ -423,6 +424,63 @@ class Renderer:
 
         # Draw all swarm effects
         self.swarm_fx.draw(self.screen)
+
+    def _draw_latch_status(self):
+        """Show soak progress, stack count, and silence on the board."""
+        from core.latch_view import assimilator_latch_state, tower_latch_state
+
+        z = self.zoom_level
+        tile = max(1, int(self.TILE * z))
+        for tower in self.game.towers:
+            state = tower_latch_state(self.game, tower)
+            if not state["soaking"] and not state["silenced"]:
+                continue
+            tx, ty = self.world_to_screen(tower.x, tower.y)
+            cell = pygame.Rect(int(tx), int(ty), tile, tile)
+            if state["silenced"]:
+                veil = pygame.Surface((cell.w, cell.h), pygame.SRCALPHA)
+                veil.fill((12, 14, 22, 170))
+                self.screen.blit(veil, cell.topleft)
+                pygame.draw.rect(self.screen, (170, 180, 210), cell.inflate(-2, -2), max(2, int(3 * z)))
+                pygame.draw.line(
+                    self.screen,
+                    (170, 180, 210),
+                    (cell.x + 4, cell.centery),
+                    (cell.right - 4, cell.centery),
+                    max(2, int(3 * z)),
+                )
+            if state["soaking"]:
+                pygame.draw.rect(self.screen, (210, 80, 255), cell.inflate(-2, -2), max(2, int(3 * z)))
+                bar_h = max(5, int(6 * z))
+                bar = pygame.Rect(cell.x + 3, cell.bottom - bar_h - 2, max(8, cell.w - 6), bar_h)
+                pygame.draw.rect(self.screen, (20, 12, 28), bar)
+                fill_w = max(0, int(bar.w * state["progress"]))
+                if fill_w:
+                    pygame.draw.rect(self.screen, (230, 90, 255), (bar.x, bar.y, fill_w, bar.h))
+                if state["stack"] > 1:
+                    badge = f"x{int(state['stack'])}"
+                    badge_w = max(14, self.font_s.size(badge)[0] + 4)
+                    badge_rect = pygame.Rect(cell.right - badge_w, cell.y, badge_w, 14)
+                    draw_box(self.screen, badge_rect, (28, 16, 36), border=(230, 90, 255), width=1, radius=3)
+                    blit_in(self.screen, self.font_s, badge, badge_rect, (240, 210, 255), align="center", pad=1)
+
+        for enemy in self.game.enemies:
+            state = assimilator_latch_state(enemy, self.game)
+            if not state["latched"]:
+                continue
+            pos = enemy.get_position()
+            if not pos:
+                continue
+            exx, eyy = self.world_to_screen(pos[0], pos[1])
+            cx = exx + 20 * z
+            cy = eyy + 20 * z
+            bar_w = max(16, int(40 * z))
+            bar_h = max(3, int(5 * z))
+            bar = pygame.Rect(int(cx - bar_w / 2), int(cy + 16 * z), bar_w, bar_h)
+            pygame.draw.rect(self.screen, (20, 12, 28), bar.inflate(2, 2))
+            fill_w = max(0, int(bar.w * state["progress"]))
+            if fill_w:
+                pygame.draw.rect(self.screen, (230, 90, 255), (bar.x, bar.y, fill_w, bar.h))
 
     def _hud_panel(self, rect, bg, title=None, accent=None, title_rect=None):
         draw_box(self.screen, rect, bg, border=BORDER_COLOR, width=BORDER, radius=RADIUS)
@@ -1033,6 +1091,9 @@ class Renderer:
         else:
             latch_txt, latch_col = "Latch vulnerable", (180, 180, 190)
         y = self._inspector_line(content, y, latch_txt, latch_col)
+        from core.latch_view import tower_latch_lines, tower_latch_state
+        for line in tower_latch_lines(tower_latch_state(self.game, t)):
+            y = self._inspector_line(content, y, line, (230, 140, 255) if line.startswith("Soak") else (200, 210, 230))
         action_top = content.bottom
         if t.fire_type in ("Track", "DirectionalBeam"):
             action_top = self.layout.inspector_action_band(22).y
@@ -1093,6 +1154,9 @@ class Renderer:
         ):
             blit_in(self.screen, self.font_s, line, pygame.Rect(content.x, y, content.w, 16), self.TEXT, pad=0)
             y += 16
+        from core.latch_view import assimilator_latch_state, enemy_latch_lines
+        for line in enemy_latch_lines(assimilator_latch_state(e, self.game)):
+            y = self._inspector_line(content, y, line, (230, 140, 255))
 
     def _draw_inspector_stats(self, content):
         max_s = self.tower_stats_max_scroll()
@@ -1386,9 +1450,10 @@ class Renderer:
             bar_x = int(c[0] - bar_w / 2)
             bar_y = int(c[1] - radius - 10 * z)
             if show_names:
-                label = getattr(e, "display_name", None) or getattr(e, "enemy_type", "?")
-                name_rect = pygame.Rect(int(c[0] - 28 * z), bar_y - 14, int(56 * z), 14)
-                blit_in(self.screen, self.font_s, str(label), name_rect, accent, align="center", pad=0)
+                label = str(getattr(e, "display_name", None) or getattr(e, "enemy_type", "?"))
+                name_w = max(int(56 * z), self.font_s.size(label)[0] + 8)
+                name_rect = pygame.Rect(int(c[0] - name_w / 2), bar_y - 14, name_w, 14)
+                blit_in(self.screen, self.font_s, label, name_rect, accent, align="center", pad=0)
             if show_bars:
                 max_hp = max(1, getattr(e, "max_health", 1))
                 ratio = max(0.0, min(1.0, e.health / max_hp))
