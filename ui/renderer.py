@@ -14,7 +14,9 @@ class Renderer:
     def __init__(self, game):
         log_debug("Renderer.__init__ start", location="renderer.py")
         self.game = game
-        self.layout = UILayout(game)
+        viewport, flags = self._resolve_display(game)
+        self.layout = UILayout(game, viewport=viewport)
+        self._display_flags = flags
 
         # Layout constants (mirrored from UILayout for existing call sites)
         self.TILE = self.layout.TILE
@@ -135,11 +137,16 @@ class Renderer:
         # Initialize screen
         log_debug("Creating pygame display", {"width": self.WIDTH, "height": self.HEIGHT}, location="renderer.py")
         try:
-            self.screen = pygame.display.set_mode((self.WIDTH, self.HEIGHT))
+            self.screen = pygame.display.set_mode((self.WIDTH, self.HEIGHT), getattr(self, "_display_flags", 0))
             pygame.display.set_caption("Borg TD Prototype")
             log_debug("Display created successfully", {"surface_size": self.screen.get_size()}, location="renderer.py")
         except Exception as e:
             log_debug("Display creation failed", {"error": str(e)}, location="renderer.py")
+            self.screen = pygame.display.set_mode((self.WIDTH, self.HEIGHT))
+
+        if self.screen is not None:
+            self.layout.refresh(self.game, viewport=self.screen.get_size())
+            self._sync_layout()
 
         # Initialize fonts
         log_debug("Initializing fonts", location="renderer.py")
@@ -236,28 +243,58 @@ class Renderer:
             pass
         return None
 
-    def world_to_screen(self, wx, wy):
-        """Convert world coordinates to screen coordinates."""
-        sx = (wx * self.TILE * self.zoom_level) + self.camera_x
-        sy = self.grid_y + (wy * self.TILE * self.zoom_level) + self.camera_y
-        return sx, sy
+    @staticmethod
+    def _resolve_display(game):
+        """Pick a locked viewport. Desktop fullscreen; web/tests stay windowed."""
+        from config import DISPLAY_CONFIG
 
-    def screen_to_world(self, sx, sy):
-        """Convert screen coordinates to world coordinates."""
-        wx = ((sx - self.camera_x) / (self.TILE * self.zoom_level))
-        wy = ((sy - self.grid_y - self.camera_y) / (self.TILE * self.zoom_level))
-        return wx, wy
+        if getattr(game, "web_mode", False):
+            return None, 0
+        try:
+            info = pygame.display.Info()
+            dw, dh = int(info.current_w or 0), int(info.current_h or 0)
+        except Exception:
+            dw, dh = 0, 0
+        if dw <= 0 or dh <= 0:
+            dw, dh = 1280, 800
+        if DISPLAY_CONFIG.get("fullscreen", True):
+            return (dw, dh), pygame.FULLSCREEN
+        return (min(dw - 48, 1600), min(dh - 80, 960)), 0
 
-    def update_dimensions(self):
-        """Update dimensions when grid expands."""
-        self.layout.refresh(self.game)
+    def _sync_layout(self):
+        self.TILE = self.layout.TILE
+        self.SHOP_H = self.layout.SHOP_H
+        self.BENCH_H = self.layout.BENCH_H
         self.GRID_W = self.layout.GRID_W
+        self.PANEL_RIGHT_W = self.layout.PANEL_RIGHT_W
         self.WIDTH = self.layout.WIDTH
         self.HEIGHT = self.layout.HEIGHT
         self.grid_y = self.layout.grid_y
         self.map_bench_x = self.layout.map_bench_x
         self.map_bench_y = self.layout.map_bench_y
-        self.screen = pygame.display.set_mode((self.WIDTH, self.HEIGHT))
+        self.camera_x = 0
+        self.camera_y = 0
+        self.zoom_level = 1.0
+
+    def world_to_screen(self, wx, wy):
+        """Convert world coordinates to screen coordinates. View is locked."""
+        sx = wx * self.TILE
+        sy = self.grid_y + wy * self.TILE
+        return sx, sy
+
+    def screen_to_world(self, sx, sy):
+        """Convert screen coordinates to world coordinates. View is locked."""
+        wx = sx / float(self.TILE)
+        wy = (sy - self.grid_y) / float(self.TILE)
+        return wx, wy
+
+    def update_dimensions(self):
+        """Refit TILE to the same window when the grid expands. Do not pan/zoom."""
+        viewport = None
+        if self.screen is not None:
+            viewport = self.screen.get_size()
+        self.layout.refresh(self.game, viewport=viewport)
+        self._sync_layout()
 
     def draw(self, frame):
         """Main drawing function."""
@@ -287,7 +324,6 @@ class Renderer:
         self._draw_latch_effects()
         self._draw_wave_bonus(frame)
         self._draw_game_over()
-        self._draw_camera_info()
         self._draw_version_info()
         self._draw_fps()
 

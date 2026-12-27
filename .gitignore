@@ -13,4 +13,5 @@ debug.log
 debug-*.log
 data/dev_presets.json
 saves/profiles.json
+saves/bindings.json
 saves/*.tmp

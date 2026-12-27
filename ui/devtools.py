@@ -21,7 +21,8 @@ FILL = (90, 140, 200)
 HEADER = (18, 18, 26)
 
 ROW_H = 40
-RAIL_W = 168
+RAIL_ROW_H = 26
+RAIL_W = 176
 PAD = 16
 
 
@@ -30,6 +31,7 @@ class DevToolsPanel:
         self.open = False
         self.section = 0
         self.scroll = 0
+        self.rail_scroll = 0
         self.dragging = None  # (table_id, path)
         self.selected_preset = "easy"
         self.status = ""
@@ -41,6 +43,7 @@ class DevToolsPanel:
         catalog().ensure()
         self.open = True
         self.scroll = 0
+        self.rail_scroll = 0
         self.dragging = None
         if catalog().active_preset:
             self.selected_preset = catalog().active_preset
@@ -87,9 +90,11 @@ class DevToolsPanel:
 
         if event.type == pygame.MOUSEWHEEL:
             mx, my = pygame.mouse.get_pos()
-            if body.collidepoint(mx, my) or rail.collidepoint(mx, my):
-                if rail.collidepoint(mx, my):
-                    return True
+            if rail.collidepoint(mx, my):
+                max_s = self._rail_max_scroll(rail, cat)
+                self.rail_scroll = max(0, min(max_s, self.rail_scroll - event.y * RAIL_ROW_H))
+                return True
+            if body.collidepoint(mx, my):
                 max_s = self._max_scroll(body, cat)
                 self.scroll = max(0, min(max_s, self.scroll - event.y * ROW_H))
             return True
@@ -128,9 +133,8 @@ class DevToolsPanel:
             return True
 
         # Section rail
-        for i, t in enumerate(cat.tables):
-            r = pygame.Rect(rail.x + 8, rail.y + 8 + i * 32, rail.w - 16, 28)
-            if r.collidepoint(pos):
+        for i, r in self._rail_hits(rail, cat):
+            if r.collidepoint(pos) and rail.collidepoint(pos):
                 self.section = i
                 self.scroll = 0
                 return True
@@ -192,6 +196,19 @@ class DevToolsPanel:
         n = len(cat.leaves(cat.tables[self.section].id))
         need = 28 + n * ROW_H + 16
         return max(0, need - body.h)
+
+    def _rail_max_scroll(self, rail, cat):
+        need = 6 + len(cat.tables) * RAIL_ROW_H + 6
+        return max(0, need - rail.h)
+
+    def _rail_hits(self, rail, cat):
+        hits = []
+        y = rail.y + 6 - self.rail_scroll
+        for i, _t in enumerate(cat.tables):
+            r = pygame.Rect(rail.x + 8, y, rail.w - 16, RAIL_ROW_H - 2)
+            hits.append((i, r))
+            y += RAIL_ROW_H
+        return hits
 
     def _row_hits(self, body, cat):
         if not cat.tables:
@@ -271,13 +288,20 @@ class DevToolsPanel:
             )
             surf.blit(txt, txt.get_rect(center=rect.center))
 
-        for i, t in enumerate(cat.tables):
-            r = pygame.Rect(rail.x + 8, rail.y + 8 + i * 32, rail.w - 16, 28)
+        surf.set_clip(rail)
+        for i, r in self._rail_hits(rail, cat):
+            if r.bottom < rail.y or r.top > rail.bottom:
+                continue
+            t = cat.tables[i]
             active = i == self.section
             pygame.draw.rect(surf, ACCENT if active else ROW, r)
             col = TEXT if active else MUTED
             label = font_s.render(t.title, True, col)
             surf.blit(label, label.get_rect(midleft=(r.x + 8, r.centery)))
+        if self._rail_max_scroll(rail, cat) > 0:
+            hint = font_s.render("scroll", True, MUTED)
+            surf.blit(hint, hint.get_rect(midbottom=(rail.centerx, rail.bottom - 4)))
+        surf.set_clip(None)
 
         if cat.tables:
             t = cat.tables[self.section]

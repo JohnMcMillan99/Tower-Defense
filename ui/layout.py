@@ -53,14 +53,31 @@ class UILayout:
     GUIDE_NEXT_STAMP = 26
     GUIDE_PIP_STAMP = 14
 
-    def __init__(self, game):
+    def __init__(self, game, viewport=None):
+        self.viewport = viewport
         self.refresh(game)
 
-    def refresh(self, game):
+    def refresh(self, game, viewport=None):
         self.game = game
-        self.GRID_W = game.width * self.TILE
-        self.WIDTH = self.GRID_W + self.PANEL_RIGHT_W
-        self.HEIGHT = self.SHOP_H + self.BENCH_H + game.height * self.TILE
+        if viewport is not None:
+            self.viewport = viewport
+        if self.viewport:
+            from config import DISPLAY_CONFIG
+            vw, vh = self.viewport
+            self.WIDTH = int(vw)
+            self.HEIGHT = int(vh)
+            self.GRID_W = max(1, self.WIDTH - self.PANEL_RIGHT_W)
+            avail_h = max(1, self.HEIGHT - self.SHOP_H - self.BENCH_H)
+            tile_w = self.GRID_W // max(1, int(game.width))
+            tile_h = avail_h // max(1, int(game.height))
+            lo = int(DISPLAY_CONFIG.get("min_tile", 16))
+            hi = int(DISPLAY_CONFIG.get("max_tile", 56))
+            self.TILE = max(lo, min(hi, tile_w, tile_h))
+        else:
+            self.TILE = type(self).TILE
+            self.GRID_W = game.width * self.TILE
+            self.WIDTH = self.GRID_W + self.PANEL_RIGHT_W
+            self.HEIGHT = self.SHOP_H + self.BENCH_H + game.height * self.TILE
         self.grid_y = self.SHOP_H + self.BENCH_H
 
         total = self.TOP_SHOP_RATIO + self.TOP_MAP_RATIO

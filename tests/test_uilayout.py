@@ -119,6 +119,30 @@ def test_guide_next_stamps_fit_five_types():
     assert insp.y >= guide.bottom
 
 
+def test_viewport_fit_keeps_board_on_screen():
+    from ui.layout import UILayout
+    from unittest.mock import MagicMock
+
+    wide = MagicMock()
+    wide.width = 40
+    wide.height = 28
+    wide.loot_bag = [None] * 4
+    wide.bench = [None] * 5
+    L = UILayout(wide, viewport=(1600, 900))
+    assert L.WIDTH == 1600 and L.HEIGHT == 900
+    assert L.TILE <= 56
+    assert L.grid_y + wide.height * L.TILE <= L.HEIGHT
+    assert wide.width * L.TILE <= L.GRID_W
+
+    tight = MagicMock()
+    tight.width = 18
+    tight.height = 14
+    tight.loot_bag = [None] * 4
+    tight.bench = [None] * 5
+    L2 = UILayout(tight, viewport=(1600, 900))
+    assert L2.TILE >= L.TILE
+
+
 def test_game_inspector_aliases():
     from core.game import Game
 

@@ -26,6 +26,7 @@ def test_catalog_walks_flow_and_economy():
     assert "towers" in ids
     assert "enemies" in ids
     assert "directive_combat" in ids
+    assert "display" in ids
     keys = {lf.path[-1] for lf in cat.leaves("directive_combat")}
     assert "latch_chance_mult" in keys
     assert "lineage_factor_mult" in keys
@@ -73,6 +74,7 @@ def test_new_run_picks_up_slider_values():
 
 def test_enemy_hp_scale_uses_wave_config():
     catalog().set("waves", ("hp_scale_per_wave",), 0.0)
+    catalog().set("waves", ("hp_mult",), 1.0)
     catalog().set("enemies", ("Drone", "health"), 10)
     e = Enemy([(0, 0)], "Drone", wave_num=5)
     assert e.max_health == 10
@@ -141,6 +143,21 @@ def test_empty_user_slot_does_not_apply(tmp_path):
     cat.reset_all()
     assert cat.apply_preset("user_1") is False
     assert cat.active_preset == "easy"
+
+
+def test_devtools_rail_can_reach_display_on_small_window():
+    from ui.devtools import DevToolsPanel
+
+    panel = DevToolsPanel()
+    panel.open_panel()
+    cat = catalog()
+    ids = [t.id for t in cat.tables]
+    display_i = ids.index("display")
+    _p, _h, rail, _body, _f, _c, _r = panel._layout((960, 600))
+    assert panel._rail_max_scroll(rail, cat) > 0
+    panel.rail_scroll = panel._rail_max_scroll(rail, cat)
+    hits = {i: r for i, r in panel._rail_hits(rail, cat)}
+    assert hits[display_i].colliderect(rail)
 
 
 def test_devtools_button_opens_overlay_without_selecting_slot():

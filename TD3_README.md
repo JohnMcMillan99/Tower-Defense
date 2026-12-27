@@ -46,21 +46,22 @@ Set `DEBUG = True` in `config.py` to write `debug.log`.
 
 ## Controls
 
-| Input | Action |
-|-------|--------|
-| Click shop card | Buy onto the tower bench |
-| Reroll | Refresh the tower shop (3 gold) |
-| Click bench tower, then grid | Place |
-| Click two same-tier bench towers | Merge preview; confirm or egrem (wrong-tier) |
-| Right-click bench / grid tower | Sell (partial refund) |
-| 1–4 | Select loot-bag slot |
-| Selected path tile + A / D or rotate buttons | Rotate; click path end to place |
-| Selected upgrade + click tower | Apply (3 upgrades per tower) |
-| Next Wave / Auto | Start or chain waves |
-| Esc | Pause (Resume / Forfeit). Settings is a stub |
-| Arrow keys / middle-drag | Pan |
-| Mouse wheel | Zoom |
-| Home | Reset camera |
+| Input | Default | Action |
+|-------|---------|--------|
+| Click shop card | | Buy onto the tower bench |
+| R / reroll button | R | Refresh the tower shop (3 gold) |
+| Click bench tower, then grid | | Place |
+| Click two same-tier bench towers | Enter | Merge preview; confirm or egrem (wrong-tier) |
+| Inspector Sell | | Sell a placed tower (the only sell click) |
+| 1–4 | 1–4 | Select loot-bag slot |
+| A / D, right-click, or rotate buttons | A / D | Rotate a selected path tile |
+| X or right-click | X | Cancel merge / loot / inspector |
+| Selected upgrade + click tower | | Apply (3 upgrades per tower) |
+| N / Next Wave | N | Start the next wave |
+| T / Auto | T | Toggle Auto |
+| Esc / Play button | Esc | Pause. Settings remaps keys |
+
+Defaults live in `BINDINGS_CONFIG`. **Settings** (main menu or pause) remaps them; the map is saved to `saves/bindings.json`.
 
 ---
 
@@ -121,6 +122,7 @@ Round Guide shows intel (Contact → Scan → Tap → Matrix). Egrem kills raise
 
 - **Adaptation** — each wave, the swarm resists the lineages and hybrid tags you stacked. Mono boards get eaten.
 - **Latch** — Assimilators stick to adjacent **towers** (not walls). Soak silences the tower and adds heat; killing the virus unlatches. Pure merges are immune.
+- **View** — fullscreen fitted board. Placing tiles shrinks TILE so the whole path stays on screen. No zoom or pan.
 - **Path tiles** — placing a tile lengthens the track (more shots, more latch surface).
 - **Milestone spikes** — waves 5/10/15/20… hit harder and drop loot.
 
@@ -187,11 +189,12 @@ Intentionally out of the current play build:
 - Cell augments / `apply_cell_effects_to_tower` — tags can stamp; they do not change combat
 - Loot displace UI — full bag misses
 - `tft_timer` prep clock
-- Settings, audio, Relic PNGs, pygbag juice
+- Audio, Relic PNGs, pygbag juice
+- Settings key rebind is live; the rest of a Settings screen (audio, video) is not
 - `meta_unlocks.yaml` / `meta_sort.yaml` — not wired; Collective is the three stubs
 - `assimilators.yaml` — unused; live latch is `LATCH_CONFIG`
 
-Known leftovers (not parked features): right-click rotate can also sell if the cursor is over a tower; same-tier merge confirm is silent when you cannot afford it; HUD Play is a no-op (use Esc).
+Known leftovers (not parked features): display scripts in `tests/` are ignored by pytest (`pytest.ini`).
 
 ---
 

@@ -371,6 +371,7 @@ def _build_tables() -> List[Table]:
             (name, "enemy_type"): ("Drone", "Scout", "Harvester", "Adaptor", "Assimilator")
             for name in EGREM_SPAWN_CONFIG
         }),
+        Table("display", "Display", "Fullscreen and fitted tile size. New Run / expand apply.", cfg.DISPLAY_CONFIG),
         Table("hud", "HUD", "Enemy nameplates and health bars.", cfg.HUD_CONFIG),
         Table("web", "Web scale", "Browser-mode enemy shrink.", WEB_MODE_CONFIG),
         Table("system", "System", "Session debug logging.", system),

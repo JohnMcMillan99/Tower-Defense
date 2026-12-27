@@ -99,6 +99,17 @@ def test_enemy_stats_scaling():
     assert drone.move_speed != scout.move_speed
 
 
+def test_hp_mult_scales_all_waves(monkeypatch):
+    from config import WAVE_CONFIG
+
+    path = [(0, 0), (1, 0)]
+    monkeypatch.setitem(WAVE_CONFIG, "hp_mult", 1.0)
+    base = Enemy(path, "Drone", 3).max_health
+    monkeypatch.setitem(WAVE_CONFIG, "hp_mult", 6.0)
+    scaled = Enemy(path, "Drone", 3).max_health
+    assert scaled == base * 6
+
+
 def test_enemy_position_bounds():
     """Test enemy position handling at path boundaries."""
     path = [(0, 0), (1, 0)]

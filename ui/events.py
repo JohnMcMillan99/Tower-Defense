@@ -36,31 +36,70 @@ class EventHandler:
         elif event.type == pygame.MOUSEMOTION:
             self._handle_mousemotion(event)
 
+    def _bindings(self):
+        if self.app is not None:
+            return self.app.bindings
+        from core.bindings import BindingsStore
+        return BindingsStore(path=None)
+
     def _handle_keydown(self, event):
         """Handle key press events."""
-        if event.key == pygame.K_LEFT:
-            self.renderer.camera_x += 50
-        elif event.key == pygame.K_RIGHT:
-            self.renderer.camera_x -= 50
-        elif event.key == pygame.K_UP:
-            self.renderer.camera_y += 50
-        elif event.key == pygame.K_DOWN:
-            self.renderer.camera_y -= 50
-        elif event.key == pygame.K_HOME:
-            self.renderer.camera_x = 0
-            self.renderer.camera_y = 0
-            self.renderer.zoom_level = 1.0
-        elif event.key in (pygame.K_a, pygame.K_d):
-            if self.game.selected_map_tile is not None and self._rules().place_tiles:
-                delta = 1 if event.key == pygame.K_d else -1
-                self.game.selected_tile_rotation = (self.game.selected_tile_rotation + delta) % 4
-        elif pygame.K_1 <= event.key <= pygame.K_4:
+        action = self._bindings().action_for_key(event.key)
+        if action == "pause" and self.app:
+            self.app.toggle_pause()
+        elif action == "confirm":
+            self._confirm_action()
+        elif action == "cancel":
+            self._cancel_action()
+        elif action == "next_wave":
+            if self._rules().next_wave:
+                self.game.wave_manager.start_next_wave(getattr(self.game, "current_frame", 0))
+        elif action == "auto":
+            self.game.auto_mode = not self.game.auto_mode
+        elif action == "reroll":
+            if self._rules().shop:
+                self.game.economy.reroll_shop()
+        elif action == "rotate_ccw":
+            self._rotate_selected_tile(-1)
+        elif action == "rotate_cw":
+            self._rotate_selected_tile(1)
+        elif action and action.startswith("loot_"):
             if not self._rules().place_tiles and not self._rules().shop:
                 return
-            slot_idx = event.key - pygame.K_1
+            try:
+                slot_idx = int(action.split("_", 1)[1]) - 1
+            except (TypeError, ValueError):
+                return
             bag = getattr(self.game, "loot_bag", None) or []
-            if slot_idx < len(bag) and bag[slot_idx] is not None:
+            if 0 <= slot_idx < len(bag) and bag[slot_idx] is not None:
                 self.game.economy.select_loot(slot_idx)
+
+    def _rotate_selected_tile(self, delta):
+        if self.game.selected_map_tile is not None and self._rules().place_tiles:
+            self.game.selected_tile_rotation = (self.game.selected_tile_rotation + delta) % 4
+
+    def _confirm_action(self):
+        if not self._rules().merge:
+            return
+        if self.game.merge_preview:
+            self.game.economy.confirm_merge()
+        elif self.game.egrem_preview:
+            self.game.economy._complete_egrem()
+
+    def _cancel_action(self):
+        if (
+            self.game.merge_preview
+            or self.game.egrem_preview
+            or self.game.incompatible_preview
+            or self.game.merge_tower_1 is not None
+        ):
+            self.game.economy.cancel_merge()
+            return
+        if getattr(self.game, "selected_loot", None) is not None or self.game.selected_map_tile is not None:
+            self.game.economy.clear_loot_selection()
+            return
+        if getattr(self.game, "inspector_mode", None):
+            self.game.close_inspector()
 
     def _handle_mousewheel(self, event):
         """Handle mouse wheel zoom (or inspector stats scroll)."""
@@ -71,36 +110,17 @@ class EventHandler:
             self.game.inspector_scroll = max(
                 0, min(max_s, self.game.inspector_scroll - event.y * 18)
             )
-            return
-
-        self.renderer.zoom_level = max(0.5, min(2.0, self.renderer.zoom_level + event.y * 0.1))
-        if my >= L.grid_y and mx < L.GRID_W:
-            wx, wy = self.renderer.screen_to_world(mx, my)
-            self.renderer.camera_x = mx - (wx * self.renderer.TILE * self.renderer.zoom_level)
-            self.renderer.camera_y = my - L.grid_y - (wy * self.renderer.TILE * self.renderer.zoom_level)
 
     def _handle_mousebuttondown(self, event, frame):
         mx, my = event.pos
         if event.button == 3:
             if self.game.selected_map_tile is not None and self._rules().place_tiles:
                 self.game.selected_tile_rotation = (self.game.selected_tile_rotation + 1) % 4
+                return
+            self._cancel_action()
             return
         if event.button == 1:
             self._handle_left_click(mx, my, frame)
-
-    def restart_game(self):
-        """Rebuild Game and rebind renderer after game over."""
-        from core.game import Game
-        web_mode = getattr(self.game, "web_mode", False)
-        minimal_mode = getattr(self.game, "minimal_mode", False)
-        new_game = Game(web_mode=web_mode, minimal_mode=minimal_mode)
-        self.game = new_game
-        self.renderer.game = new_game
-        if hasattr(self.renderer, "update_dimensions"):
-            self.renderer.update_dimensions()
-        self.renderer.camera_x = 0
-        self.renderer.camera_y = 0
-        self.renderer.zoom_level = 1.0
 
     def _handle_left_click(self, mx, my, frame):
         log_debug("Left click detected", {"mouse_x": mx, "mouse_y": my}, location="events.py:_handle_left_click")
@@ -109,8 +129,6 @@ class EventHandler:
         if self.game.game_over:
             if self.app:
                 self.app.return_to_run_select()
-            else:
-                self.restart_game()
             return
 
         # Inspector panel (tabs / content / close) before other right-column handlers
@@ -191,7 +209,9 @@ class EventHandler:
 
         play, next_wave, auto = L.panel_control_rects(show_spl=L.show_spl(self.game))
         if play.collidepoint(mx, my):
-            return  # Esc opens PauseMenu; this is not a build-pause
+            if self.app:
+                self.app.toggle_pause()
+            return
         elif next_wave.collidepoint(mx, my):
             if self._rules().next_wave:
                 self.game.wave_manager.start_next_wave(frame)
@@ -316,36 +336,10 @@ class EventHandler:
                 self.game.close_inspector()
 
     def _handle_mousebuttonup(self, event):
-        L = self.layout
         if event.button == 2:
             self.renderer.dragging = False
         elif event.button == 3:
-            if self.game.merge_preview or self.game.egrem_preview or self.game.incompatible_preview or self.game.merge_tower_1 is not None:
-                self.game.economy.cancel_merge()
-                return
-
-            my = event.pos[1]
-            if L.SHOP_H <= my < L.SHOP_H + L.BENCH_H:
-                mx = event.pos[0]
-                for i in range(len(self.game.bench)):
-                    if L.bench_card_rect(i).collidepoint(mx, my):
-                        self.game.economy.sell_from_bench(i)
-                        return
-
-            mx, my = event.pos
-            if L.map_column_region().collidepoint(mx, my):
-                self.game.economy.clear_loot_selection()
-                return
-
-            if my >= L.grid_y and mx < L.GRID_W:
-                gx, gy = self.renderer.screen_to_world(mx, my)
-                gx, gy = int(gx), int(gy)
-                self.game.economy.sell_tower_from_grid(gx, gy)
+            return
 
     def _handle_mousemotion(self, event):
-        if self.renderer.dragging:
-            dx = event.pos[0] - self.renderer.last_mouse_x
-            dy = event.pos[1] - self.renderer.last_mouse_y
-            self.renderer.camera_x += dx
-            self.renderer.camera_y += dy
-            self.renderer.last_mouse_x, self.renderer.last_mouse_y = event.pos
+        return

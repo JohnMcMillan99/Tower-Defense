@@ -58,10 +58,10 @@ BENCH_CONFIG = {
 ECONOMY_CONFIG = {
     "starting_gold": 25,
     "starting_lives": 20,
-    "kill_gold_mult": 0.5,       # applied to base kill payout
+    "kill_gold_mult": 0.18,      # applied to base kill payout
     "kill_gold_base": 3,         # (base + difficulty * per) // 2
     "kill_gold_per_difficulty": 3,
-    "wave_bonus_mult": 0.5,      # applied to clear bonus
+    "wave_bonus_mult": 0.18,     # applied to clear bonus
     "wave_bonus_per_tower": 3,   # (towers * this + wave * per_wave) // 2
     "wave_bonus_per_wave": 4,
     "sell_bench_mult": 0.5,
@@ -82,7 +82,16 @@ WAVE_CONFIG = {
     "web_base": 5,
     "web_divisor": 2,
     "hp_scale_per_wave": 3.5,    # HP *= 1 + (wave-1) * this * difficulty
+    "hp_mult": 6.0,              # flat HP multiplier (playtest: T4 board was ~5–10x too easy)
     "spawn_interval": 30,        # frames between spawns (30/60 = 0.5s)
+}
+
+# Fixed window. The board TILE shrinks to fit as the path grows.
+# Zoom / pan stay off — polish later.
+DISPLAY_CONFIG = {
+    "fullscreen": True,
+    "min_tile": 16,
+    "max_tile": 56,
 }
 
 # Swarm reads the board each wave and resists whatever you stacked.
@@ -246,6 +255,24 @@ SORT_CONFIG = {
     "force_modifiers": None,
     "force_hidden": None,
 }
+
+# Remappable actions. Values are pygame.key.name() strings (escape, return, n).
+# Settings writes the live copy via BindingsStore; this table is defaults only.
+BINDINGS_CONFIG = {
+    "pause": "escape",
+    "confirm": "return",
+    "cancel": "x",
+    "next_wave": "n",
+    "auto": "t",
+    "reroll": "r",
+    "rotate_ccw": "a",
+    "rotate_cw": "d",
+    "loot_1": "1",
+    "loot_2": "2",
+    "loot_3": "3",
+    "loot_4": "4",
+}
+
 
 # One combat hook per Compile pick. Empty / missing keys = 1.0 / no override.
 # Does not change wave order — that stays on the directive's restructure().

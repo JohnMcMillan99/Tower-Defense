@@ -466,6 +466,7 @@ class EconomyManager:
         tier2 = t2.get_merge_tier() if t2 else 0
         cost = (tier1 * 10) + (tier2 * 10)
         if self.game.gold < cost:
+            self._set_reward_toast(f"Need ${cost} to merge")
             return False
         self.game.gold -= cost
         self.reset_egrem_consecutive()

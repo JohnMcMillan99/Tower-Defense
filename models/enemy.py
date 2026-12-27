@@ -41,12 +41,13 @@ class Enemy:
         base_stats = self.TYPES.get(self.enemy_type, self.TYPES["Drone"])
         difficulty = base_stats["difficulty"]
         hp_scale = float(WAVE_CONFIG.get("hp_scale_per_wave", 3.5))
+        hp_mult = float(WAVE_CONFIG.get("hp_mult", 1.0))
         wave_scale = 1.0 + (self.wave_num - 1) * hp_scale * difficulty
 
         # Apply web mode scaling if enabled
         web_scale = WEB_MODE_CONFIG["enemy_scale"] if self.web_mode else 1.0
 
-        self.max_health = int(base_stats["health"] * wave_scale * web_scale)
+        self.max_health = int(base_stats["health"] * wave_scale * web_scale * hp_mult)
         self.health = self.max_health
         self.move_speed = int(base_stats["speed"] * web_scale)
         self.difficulty = difficulty

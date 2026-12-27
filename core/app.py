@@ -8,6 +8,7 @@ from __future__ import annotations
 import pygame
 
 from config import play_rules, wave_is_live
+from core.bindings import ACTION_META, BindingsStore, default_bindings_path
 from core.checkpoint import restore_run, snapshot_run
 from core.collective import apply_to_run, stubs as collective_stubs, try_buy as collective_buy, CURRENCY
 from core.save import MemorySaveStore, RunCheckpoint, default_profiles_path
@@ -17,7 +18,7 @@ SCREEN_MAIN = "main_menu"
 SCREEN_RUN_SELECT = "run_select"
 SCREEN_IN_RUN = "in_run"
 
-MENU_W, MENU_H = 960, 600
+MENU_W, MENU_H = 1280, 800
 BG = (10, 10, 15)
 PANEL = (28, 28, 40)
 TEXT = (220, 220, 220)
@@ -42,7 +43,11 @@ class App:
         self.collective_status = ""
         self.sort_offer_open = False
         self.sort_offer = None
+        self.settings_open = False
+        self.settings_listening = None
+        self.settings_status = ""
         self.save_store = MemorySaveStore(path=None if headless else default_profiles_path())
+        self.bindings = BindingsStore(path=None if headless else default_bindings_path())
         self._menu_font = None
         self._menu_font_s = None
         self._menu_surface = None
@@ -84,6 +89,7 @@ class App:
         self.collective_open = False
         self.sort_offer_open = False
         self.sort_offer = None
+        self.close_settings()
         self.game = None
         self.renderer = None
         self.handler = None
@@ -105,6 +111,7 @@ class App:
         self.collective_open = False
         self.sort_offer_open = False
         self.sort_offer = None
+        self.close_settings()
         self.screen_id = SCREEN_IN_RUN
         self._sort_identity_toast()
         if self.headless:
@@ -177,6 +184,7 @@ class App:
         self.collective_open = False
         self.sort_offer_open = False
         self.sort_offer = None
+        self.close_settings()
         self.screen_id = SCREEN_IN_RUN
         if self.headless:
             self.renderer = None
@@ -187,6 +195,7 @@ class App:
 
     def return_to_run_select(self):
         self.pause_open = False
+        self.close_settings()
         self.game = None
         self.renderer = None
         self.handler = None
@@ -206,8 +215,19 @@ class App:
 
     def close_pause(self):
         self.pause_open = False
+        self.close_settings()
         if self.game is not None:
             self.game.paused = False
+
+    def open_settings(self):
+        self.settings_open = True
+        self.settings_listening = None
+        self.settings_status = ""
+
+    def close_settings(self):
+        self.settings_open = False
+        self.settings_listening = None
+        self.settings_status = ""
 
     def toggle_pause(self):
         if self.pause_open:
@@ -223,6 +243,7 @@ class App:
         self.game.final_wave = self.game.round_num
         self.game.final_gold = self.game.gold
         self.pause_open = False
+        self.close_settings()
         self.game.paused = True
         self.on_run_over("forfeit")
 
@@ -266,6 +287,11 @@ class App:
         for event in pygame.event.get():
             self.process_event(event, frame)
 
+    def _action_for_event(self, event):
+        if event.type != pygame.KEYDOWN:
+            return None
+        return self.bindings.action_for_key(event.key)
+
     def process_event(self, event, frame=0):
         if event.type == pygame.QUIT:
             self._quit_cleanup()
@@ -273,27 +299,37 @@ class App:
             if self.handler:
                 self.handler.running = False
             return
+        if self.settings_open:
+            self._handle_settings_event(event)
+            return
+        action = self._action_for_event(event)
         if self.sort_offer_open and self.screen_id == SCREEN_RUN_SELECT:
-            if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+            if action in ("cancel", "pause"):
                 self.sort_offer_open = False
+                return
+            if action == "confirm":
+                self.confirm_sort_offer()
+                return
+            if action == "reroll":
+                self.reroll_sort_offer()
                 return
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 self._click_sort_offer(event.pos)
             return
         if self.collective_open and self.screen_id == SCREEN_RUN_SELECT:
-            if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+            if action in ("cancel", "pause"):
                 self.collective_open = False
                 return
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 self._click_collective(event.pos)
             return
         if self.devtools.open and self.screen_id != SCREEN_IN_RUN:
-            if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+            if action in ("cancel", "pause"):
                 self.devtools.close()
                 return
             self.devtools.handle_event(event, self._menu_size())
             return
-        if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+        if action == "pause":
             if self.screen_id == SCREEN_IN_RUN and self.game and not self.game.game_over:
                 self.toggle_pause()
                 return
@@ -347,6 +383,8 @@ class App:
             self._draw_sort_offer()
         elif self.collective_open and self.screen_id == SCREEN_RUN_SELECT:
             self._draw_collective()
+        if self.settings_open:
+            self._draw_settings_overlay()
 
     # --- hitboxes ---
     def _menu_size(self):
@@ -415,7 +453,79 @@ class App:
             "settings": pygame.Rect(cx - 140, cy + 72, 280, 44),
         }
 
+    def settings_button_rect(self):
+        return pygame.Rect(20, MENU_H - 56, 180, 40)
+
+    def _settings_size(self):
+        if self.screen_id == SCREEN_IN_RUN and self.renderer:
+            return (self.renderer.WIDTH, self.renderer.HEIGHT)
+        return (MENU_W, MENU_H)
+
+    def settings_row_rects(self, size=None):
+        w, h = size or self._settings_size()
+        panel = pygame.Rect(w // 2 - 220, 56, 440, min(h - 80, 500))
+        rows = []
+        y = panel.y + 56
+        for action, _label in ACTION_META:
+            rows.append((action, pygame.Rect(panel.x + 16, y, panel.w - 32, 26)))
+            y += 28
+        return panel, rows
+
+    def settings_action_rects(self, size=None):
+        panel, rows = self.settings_row_rects(size)
+        y = (rows[-1][1].bottom + 16) if rows else panel.bottom - 50
+        return {
+            "reset": pygame.Rect(panel.x + 16, y, 180, 36),
+            "back": pygame.Rect(panel.right - 196, y, 180, 36),
+        }
+
+    def _handle_settings_event(self, event):
+        if event.type == pygame.KEYDOWN:
+            if self.settings_listening:
+                from core.bindings import pygame_key_name
+
+                stolen = self.bindings.rebind(self.settings_listening, pygame_key_name(event.key))
+                label = self.settings_listening
+                self.settings_listening = None
+                if stolen:
+                    self.settings_status = f"{label} bound — {stolen} unbound"
+                else:
+                    self.settings_status = f"{label} bound"
+                return
+            action = self.bindings.action_for_key(event.key)
+            if action in ("cancel", "pause"):
+                self.close_settings()
+            return
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            self._click_settings(event.pos)
+
+    def _click_settings(self, pos):
+        size = self._settings_size()
+        actions = self.settings_action_rects(size)
+        if actions["back"].collidepoint(pos):
+            if self.settings_listening:
+                self.settings_listening = None
+                self.settings_status = ""
+                return
+            self.close_settings()
+            return
+        if actions["reset"].collidepoint(pos):
+            self.bindings.reset()
+            self.settings_listening = None
+            self.settings_status = "Defaults restored"
+            return
+        _panel, rows = self.settings_row_rects(size)
+        for action, rect in rows:
+            if rect.collidepoint(pos):
+                self.settings_listening = action
+                self.settings_status = f"Press a key for {action}"
+                return
+
     def _click_main_menu(self, pos):
+        if self.settings_button_rect().collidepoint(pos):
+            self.devtools.close()
+            self.open_settings()
+            return
         if self.devtools_button_rect().collidepoint(pos):
             self.devtools.open_panel()
             return
@@ -453,6 +563,7 @@ class App:
         elif rs["forfeit"].collidepoint(pos):
             self.forfeit_run()
         elif rs["settings"].collidepoint(pos):
+            self.open_settings()
             return
 
     def _click_sort_offer(self, pos):
@@ -597,6 +708,7 @@ class App:
             label = font_s.render(f"Slot {i + 1}  —  runs {p.runs_played}", True, TEXT)
             surf.blit(label, label.get_rect(center=r.center))
         self._button(surf, self.devtools_button_rect(), "Dev Tools", font_s, True)
+        self._button(surf, self.settings_button_rect(), "Settings", font_s, True)
 
     def _draw_run_select(self):
         surf = self._menu_surface or pygame.display.get_surface()
@@ -643,7 +755,48 @@ class App:
         rs = self.pause_rects((w, h))
         self._button(screen, rs["resume"], "Resume", font_s, True)
         self._button(screen, rs["forfeit"], "Forfeit run", font_s, True)
-        self._button(screen, rs["settings"], "Settings (stub)", font_s, True)
+        self._button(screen, rs["settings"], "Settings", font_s, True)
+
+    def _draw_settings_overlay(self):
+        if self.headless:
+            return
+        if self.screen_id == SCREEN_IN_RUN and self.renderer:
+            surf = self.renderer.screen
+            size = (self.renderer.WIDTH, self.renderer.HEIGHT)
+        else:
+            surf = self._menu_surface or pygame.display.get_surface()
+            size = (MENU_W, MENU_H)
+        if surf is None:
+            return
+        font, font_s = self._fonts()
+        w, h = size
+        dim = pygame.Surface((w, h))
+        dim.set_alpha(210)
+        dim.fill((0, 0, 0))
+        surf.blit(dim, (0, 0))
+        panel, rows = self.settings_row_rects(size)
+        pygame.draw.rect(surf, PANEL, panel)
+        pygame.draw.rect(surf, ACCENT, panel, 2)
+        title = font.render("SETTINGS", True, TEXT)
+        surf.blit(title, title.get_rect(center=(w // 2, panel.y + 24)))
+        hint = font_s.render("Click a row, then press a key", True, ACCENT)
+        surf.blit(hint, hint.get_rect(center=(w // 2, panel.y + 46)))
+        labels = dict(ACTION_META)
+        for action, rect in rows:
+            listening = action == self.settings_listening
+            pygame.draw.rect(surf, (36, 40, 56) if listening else PANEL, rect)
+            pygame.draw.rect(surf, ACCENT if listening else DISABLED, rect, 1)
+            bound = self.bindings.key_for(action) or "unbound"
+            line = font_s.render(f"{labels.get(action, action)}", True, TEXT)
+            key = font_s.render(bound.upper() if bound else "UNBOUND", True, ACCENT if listening else TEXT)
+            surf.blit(line, (rect.x + 8, rect.y + 5))
+            surf.blit(key, (rect.right - key.get_width() - 8, rect.y + 5))
+        actions = self.settings_action_rects(size)
+        self._button(surf, actions["reset"], "Reset defaults", font_s, True)
+        self._button(surf, actions["back"], "Back", font_s, True)
+        if self.settings_status:
+            note = font_s.render(self.settings_status, True, TEXT)
+            surf.blit(note, note.get_rect(center=(w // 2, actions["back"].bottom + 18)))
 
     @staticmethod
     def _button(surf, rect, label, font, enabled):
