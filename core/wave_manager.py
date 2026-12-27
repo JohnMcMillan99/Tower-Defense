@@ -309,22 +309,8 @@ class WaveManager:
             self._spawn_normal_wave(rt)
 
         self._apply_milestone_scale()
-
-        for t in self.game.towers:
-            if t.base_type == "Nanite Swarm":
-                if self.game.web_mode:
-                    spawn_count = random.randint(0, 1)
-                else:
-                    spawn_count = random.randint(1, 2)
-                for _ in range(spawn_count):
-                    assim = Assimilator(
-                        self.game.path,
-                        self.game.round_num + 2,
-                        is_egrem_spawned=True,
-                        web_mode=self.game.web_mode,
-                    )
-                    assim.set_game_reference(self.game)
-                    self.game.spawn_queue.append(assim)
+        # Nanite Swarm spawners fire during combat via Tower.update.
+        # Do not also queue extra Assimilators at wave start.
         self.game.spawn_timer = 0
 
     def _spawn_from_drones(self, drones, rt):

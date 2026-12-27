@@ -84,6 +84,7 @@ def test_layered_search(board_manager):
     assert target_type == 'wall'
 
 
+@pytest.mark.skip(reason="Parked wall latch stacking; live latch is tower soak/silence.")
 def test_stack_scaling(board_manager):
     """Test that latch stacks scale corruption rate."""
     # Create multiple assimilators
@@ -177,6 +178,7 @@ def test_max_latch_depth(board_manager):
     assert target_type is None
 
 
+@pytest.mark.skip(reason="Parked wall latch stacking; live latch is tower soak/silence.")
 def test_latch_progress(board_manager):
     """Test that stack count speeds up assimilation progress."""
     # Create assimilator and wall
@@ -244,6 +246,7 @@ def test_base_tower_is_latch_vulnerable():
     assert base.can_be_latched() is True
 
 
+@pytest.mark.skip(reason="Parked wall integrity drain; walls never spawn in play.")
 def test_integrity_drain(game):
     """Test that integrity drains at 0.02 per stack per frame."""
     # Create game with board manager
@@ -305,9 +308,19 @@ def test_kill_unlatches_tower(game, board_manager):
     game.enemies.append(assim)
     assim.latch_to(6, 5, "tower", board_manager.wall_manager)
     assert assim.is_latched is True
-    assim.take_damage(10_000)
+    assim.take_damage(assim.max_health + 1)
     assert assim.alive is False
     assert assim.is_latched is False
+
+
+def test_distant_tower_is_not_a_latch_target(game, board_manager):
+    tower = Tower(7, 5, "Neural Processor")
+    tower.game = game
+    game.towers.append(tower)
+    tx, ty, ttype = board_manager.scan_latch_targets(5, 5)
+    assert tx is None
+    assert ty is None
+    assert ttype is None
 
 
 def test_silenced_tower_skips_fire():

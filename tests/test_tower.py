@@ -1,5 +1,15 @@
 import pytest
 from models.tower import Tower
+from data.loader import DataLoader
+
+
+@pytest.fixture(autouse=True)
+def setup_loader():
+    """Live runs always have YAML lineage bonuses loaded."""
+    loader = DataLoader()
+    Tower.set_data_loader(loader)
+    yield
+    Tower._data_loader = None
 
 
 def test_merge_tiers():
@@ -47,8 +57,18 @@ def test_merge_towers_static():
     # Check gold invested combined
     assert merged.gold_invested == t1.gold_invested + t2.gold_invested
 
-    # Check upgrades combined (unique)
+    # Check upgrades combined (unique, capacity-capped)
     assert set(merged.upgrades) == {"upgrade_1", "upgrade_2"}
+
+
+def test_merge_clamps_upgrade_capacity():
+    t1 = Tower(0, 0, "Neural Processor")
+    t2 = Tower(0, 0, "Neural Processor")
+    t1.upgrades = ["switch_1", "charge_1", "wild_1"]
+    t2.upgrades = ["resist_1", "block_1", "filter_1"]
+    merged = Tower.merge_towers(t1, t2)
+    assert len(merged.upgrades) == Tower.UPGRADE_CAPACITY
+    assert merged.upgrades == ["switch_1", "charge_1", "wild_1"]
 
     # Check base type preserved
     assert merged.base_type == "Neural Processor"
@@ -71,11 +91,22 @@ def test_tower_stats_calculation():
     # Merge to create tier 1 tower
     t1 = Tower.merge_towers(t, Tower(0, 0, "Neural Processor"))
 
-    # Tier 1 should have boosted stats
+    # Live stats: merge boost, then pure lineage + exponential YAML bonuses
     boost = 1.0 + 1 * 0.3  # 1.3x
-    assert t1.dmg == int(base_dmg * boost)
-    assert t1.range == base_range + 1  # +1 per tier
-    assert t1.fire_rate == max(1, int(base_fire_rate / boost))
+    raw_dmg = int(base_dmg * boost)
+    raw_range = base_range + 1
+    raw_fire = max(1, int(base_fire_rate / boost))
+    expected = Tower(0, 0, "Neural Processor")
+    expected.merge_generation = 1
+    expected.parents = ["Neural Processor", "Neural Processor"]
+    expected.dmg = raw_dmg
+    expected.range = raw_range
+    expected.fire_rate = raw_fire
+    expected._apply_lineage_bonuses()
+    assert t1.dmg == expected.dmg
+    assert t1.range == expected.range
+    assert t1.fire_rate == expected.fire_rate
+    assert t1.dmg > raw_dmg
 
 
 def test_different_tower_types():
@@ -157,8 +188,8 @@ def test_upgrade_apply_dmg_and_range():
     t.upgrades.append("charge_1")
     t._calculate_stats()
 
-    # Should have base_range + 1 + synergy bonus (0.2 for Neural Processor + switch_1 synergy)
-    assert t.range == base_range + 1 + 0.2
+    # charge_1 is +1 range. switch_1 synergy adds +1 range on Neural Processor.
+    assert t.range == base_range + 1 + 1
 
 
 def test_upgrade_apply_synergy_bonus():
@@ -175,14 +206,14 @@ def test_upgrade_apply_synergy_bonus():
     neural._calculate_stats()
     plasma._calculate_stats()
 
-    # Neural should get synergy bonus (+10% dmg and +0.2 range), plasma should not
+    # Neural should get synergy bonus (+10% dmg and +1 range), plasma should not
     # Base dmg: Neural=6, Plasma=10
     # With switch_1 (+25%): Neural=int(6*1.25)=7, Plasma=int(10*1.25)=12
     # Neural synergy: int(7*1.1)=7, Plasma=12
 
     assert neural.dmg == 7  # No change due to rounding
     assert plasma.dmg == 12
-    assert neural.range == plasma.range + 0.2  # Neural gets range synergy bonus
+    assert neural.range == plasma.range + 1  # Neural gets range synergy bonus
 
 
 def test_stat_bonuses_per_tier():
@@ -197,16 +228,26 @@ def test_stat_bonuses_per_tier():
     assert t0.range == base_range
     assert t0.fire_rate == base_fire_rate
 
-    # Tier 1: boost = 1.0 + 1 * 0.3 = 1.3
-    t1 = Tower.merge_towers(Tower(0, 0, "Neural Processor"), Tower(0, 0, "Neural Processor"))
-    boost_1 = 1.3
-    assert t1.dmg == int(base_dmg * boost_1)
-    assert t1.range == base_range + 1
-    assert t1.fire_rate == max(1, int(base_fire_rate / boost_1))
+    def expected_pure(gen):
+        boost = 1.0 + gen * 0.3
+        tower = Tower(0, 0, "Neural Processor")
+        tower.merge_generation = gen
+        tower.parents = ["Neural Processor"] * (2 * gen)
+        tower.dmg = int(base_dmg * boost)
+        tower.range = base_range + gen
+        tower.fire_rate = max(1, int(base_fire_rate / boost) or 1)
+        tower._apply_lineage_bonuses()
+        return tower
 
-    # Tier 2: boost = 1.0 + 2 * 0.3 = 1.6
+    t1 = Tower.merge_towers(Tower(0, 0, "Neural Processor"), Tower(0, 0, "Neural Processor"))
+    exp1 = expected_pure(1)
+    assert t1.dmg == exp1.dmg
+    assert t1.range == exp1.range
+    assert t1.fire_rate == exp1.fire_rate
+
     t2 = Tower.merge_towers(t1, Tower.merge_towers(Tower(0, 0, "Neural Processor"), Tower(0, 0, "Neural Processor")))
-    boost_2 = 1.6
-    assert t2.dmg == int(base_dmg * boost_2)
-    assert t2.range == base_range + 2
-    assert t2.fire_rate == max(1, int(base_fire_rate / boost_2))
+    exp2 = expected_pure(2)
+    assert t2.dmg == exp2.dmg
+    assert t2.range == exp2.range
+    assert t2.fire_rate == exp2.fire_rate
+    assert t2.dmg > t1.dmg

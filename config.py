@@ -90,7 +90,7 @@ WAVE_CONFIG = {
 # Zoom / pan stay off — polish later.
 DISPLAY_CONFIG = {
     "fullscreen": True,
-    "min_tile": 16,
+    "min_tile": 16,              # comfort floor; TILE still shrinks further if the map would clip
     "max_tile": 56,
 }
 
@@ -136,7 +136,7 @@ ADAPTATION_CONFIG = {
 LATCH_CONFIG = {
     "enabled": True,           # scan adjacent towers / (future) walls
     "chance_base": 0.4,        # roll per assimilator per frame when a target exists
-    "scan_range": 5,
+    "scan_range": 5,           # parked wall search only; live tower latch is adjacent
     "fill_per_frame": 0.01,    # corruption per frame before stack mult
     "silence_frames": 90,      # tower skip-fire after a completed soak (~1.5s)
     "heat_on_corrupt": 3.0,    # extra heat applied with the silence

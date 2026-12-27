@@ -69,3 +69,18 @@ class DroneData:
             "value": self.value,
             "origin_wave": self.origin_wave,
         }
+
+    @classmethod
+    def from_dict(cls, blob) -> "DroneData":
+        data = blob or {}
+        enemy_type = data.get("type") or data.get("enemy_type") or "Drone"
+        traits = data.get("traits") or ()
+        return cls(
+            power=int(data.get("power", TYPE_POWER.get(enemy_type, 10))),
+            enemy_type=enemy_type if enemy_type in TYPE_POWER else "Drone",
+            speed=int(data.get("speed", TYPE_SPEED.get(enemy_type, 10))),
+            armor=int(data.get("armor", TYPE_ARMOR.get(enemy_type, 0))),
+            traits=tuple(traits),
+            value=int(data.get("value", 1) or 1),
+            origin_wave=int(data.get("origin_wave", 1) or 1),
+        )

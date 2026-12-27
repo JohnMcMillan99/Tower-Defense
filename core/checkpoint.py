@@ -62,6 +62,12 @@ def snapshot_run(game) -> Dict[str, Any]:
         "directive_hidden": bool(getattr(setup, "directive_hidden", False)) if setup else False,
         "modifier_ids": list(getattr(setup, "modifier_ids", []) or []) if setup else [],
         "waves_emitted": int(getattr(orch, "waves_emitted", 0) or 0),
+        "sort_remaining": (
+            [[d.to_dict() for d in wave] for wave in orch.remaining]
+            if orch is not None else None
+        ),
+        "width": int(game.width),
+        "height": int(game.height),
         "path": [list(p) for p in (getattr(game, "path", None) or [])],
         "grid": [list(row) for row in game.grid],
         "towers": [dump_tower(t) for t in game.towers],
@@ -108,6 +114,11 @@ def restore_run(game, snap: Dict[str, Any]) -> None:
 
     if snap.get("grid"):
         game.grid = [list(row) for row in snap["grid"]]
+        game.height = len(game.grid)
+        game.width = len(game.grid[0]) if game.grid and game.grid[0] else int(snap.get("width", game.width) or game.width)
+    elif snap.get("width") and snap.get("height"):
+        game.width = int(snap["width"])
+        game.height = int(snap["height"])
     if snap.get("path") is not None:
         game.path = [tuple(p) for p in snap["path"]]
         graph = PathGraph()
@@ -146,5 +157,14 @@ def restore_run(game, snap: Dict[str, Any]) -> None:
             run_setup=game.run_setup,
             web_mode=getattr(game, "web_mode", False),
         )
-        for _ in range(int(snap.get("waves_emitted", 0) or 0)):
-            game.sort_orchestrator.next_wave()
+        remaining = snap.get("sort_remaining")
+        if remaining is not None:
+            from models.drone_data import DroneData
+            game.sort_orchestrator.remaining = [
+                [DroneData.from_dict(d) for d in (wave or [])]
+                for wave in remaining
+            ]
+            game.sort_orchestrator.waves_emitted = int(snap.get("waves_emitted", 0) or 0)
+        else:
+            for _ in range(int(snap.get("waves_emitted", 0) or 0)):
+                game.sort_orchestrator.next_wave()

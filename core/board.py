@@ -40,21 +40,16 @@ class BoardManager:
             if tower and tower.can_be_latched():
                 return (x, y, 'tower')
 
-        # If no direct adjacency, use layered search
+        # Live tower latch is adjacent-only. Parked walls may still use layered search.
         target_pos = self.wall_manager.find_first_vulnerable(
-            assimilator_x, assimilator_y, self.latch_scan_range
+            assimilator_x, assimilator_y, self.latch_scan_range, walls_only=True
         )
 
         if target_pos:
             x, y = target_pos
-            # Determine if it's a wall or tower
             wall = self.wall_manager.get_wall(x, y)
             if wall and wall.is_vulnerable():
                 return (x, y, 'wall')
-
-            tower = self._get_tower_at(x, y)
-            if tower and tower.can_be_latched():
-                return (x, y, 'tower')
 
         return (None, None, None)
 

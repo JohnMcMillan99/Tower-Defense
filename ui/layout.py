@@ -72,7 +72,12 @@ class UILayout:
             tile_h = avail_h // max(1, int(game.height))
             lo = int(DISPLAY_CONFIG.get("min_tile", 16))
             hi = int(DISPLAY_CONFIG.get("max_tile", 56))
-            self.TILE = max(lo, min(hi, tile_w, tile_h))
+            fitted = min(tile_w, tile_h)
+            # Prefer the comfort floor, but keep shrinking so a grown map stays on screen.
+            if fitted >= lo:
+                self.TILE = max(lo, min(hi, fitted))
+            else:
+                self.TILE = max(1, fitted)
         else:
             self.TILE = type(self).TILE
             self.GRID_W = game.width * self.TILE

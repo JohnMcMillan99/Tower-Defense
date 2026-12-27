@@ -151,11 +151,15 @@ Use the project virtual environment on Windows PowerShell:
 
 For headless runs, set `SDL_VIDEODRIVER=dummy` and `SDL_AUDIODRIVER=dummy`. `App(headless=True, minimal_mode=True)` avoids writing user saves. `tools/sort_harness.py` is available for inspecting Sort Directives. Debug logging is controlled by `DEBUG` in `config.py`; the designer asked to keep logging available behind a toggle.
 
-On December 27, 2026, the test suite had **251 passed and 8 failed**:
+On December 27, 2026, after the stabilize bug pass, the test suite had **262 passed and 3 skipped**:
 
-- `tests/test_latch.py`: `test_stack_scaling`, `test_latch_progress`, and `test_integrity_drain` were previously identified as relying on parked wall behavior.
-- `tests/test_latch.py::test_kill_unlatches_tower` also failed because the Assimilator survived 10,000 damage. A wave 9 Assimilator now has 12,750 HP because of the increased enemy HP multiplier. This test covers live tower behavior and needs to be updated or fixed before it can verify that killing an Assimilator releases the tower.
-- `tests/test_tower.py`: `test_tower_stats_calculation`, `test_upgrade_apply_dmg_and_range`, `test_upgrade_apply_synergy_bonus`, and `test_stat_bonuses_per_tier` fail on stat expectations that were previously considered outdated.
+- `tests/test_latch.py`: `test_stack_scaling`, `test_latch_progress`, and `test_integrity_drain` are skipped because they cover parked wall behavior.
+- Live tower latch is adjacent-only. Killing an Assimilator with current HP unlatches the tower.
+- Tower stat tests follow the live merge + YAML lineage formulas, and synergy range is the integer `+1`.
+- Continue restore keeps expanded grid size and remaining Sort waves, including egrem noise.
+- Nanite Swarm spawners fire during combat only.
+
+A recorded visual full-run playtest of the 6× HP / 0.18 gold pass is still outstanding. Headless auto-buy probes are not a substitute for that playtest.
 
 `pytest.ini` excludes old manual scripts in `tests/` that open a display.
 

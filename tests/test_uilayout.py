@@ -142,6 +142,16 @@ def test_viewport_fit_keeps_board_on_screen():
     L2 = UILayout(tight, viewport=(1600, 900))
     assert L2.TILE >= L.TILE
 
+    huge = MagicMock()
+    huge.width = 80
+    huge.height = 60
+    huge.loot_bag = [None] * 4
+    huge.bench = [None] * 5
+    L3 = UILayout(huge, viewport=(1280, 720))
+    assert L3.TILE < 16
+    assert L3.grid_y + huge.height * L3.TILE <= L3.HEIGHT
+    assert huge.width * L3.TILE <= L3.GRID_W
+
 
 def test_game_inspector_aliases():
     from core.game import Game

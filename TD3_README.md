@@ -73,7 +73,7 @@ Defaults live in `BINDINGS_CONFIG`. **Settings** (main menu or pause) remaps the
 - **5-slot tower bench**. Collective "Aux Rack" adds a sixth on the next New Run.
 - **4-slot shared loot bag** — path tiles and upgrades compete. A full bag refuses the drop and records a miss (`loot_misses`). There is no displace UI.
 - New Run seeds one Straight tile. Mini-boss (every 5) and boss (every 20) grant a tile plus an upgrade. Egrem kills can drop a tile.
-- Starting gold 25, lives 20. Kill and wave gold are halved vs the old economy. Sell bench 50%; sell from grid 45%.
+- Starting gold 25, lives 20. Kill and wave gold use `kill_gold_mult` / `wave_bonus_mult` (currently 0.18). Sell bench 50%; sell from grid 45%.
 
 ### Towers
 
@@ -86,7 +86,7 @@ Defaults live in `BINDINGS_CONFIG`. **Settings** (main menu or pause) remaps the
 | Quantum Field Gen | Yellow | 2 | 99 | 10 | Overwatch | Global |
 | Nanite Swarm | Dark grey | 0 | 0 | 0 | Spawner | Wrong-tier egrem result |
 
-Merge same tier → one stronger tower (damage ×1.5, range +1, fire rate ×1.2 per generation, plus purity bonuses). Wrong-tier confirm is **egrem**: costs gold, leaves a Nanite Swarm, injects noise, and can type-swap the next wave.
+Merge same tier → one stronger tower (merge boost, then purity / hybrid YAML bonuses). Merged towers keep at most 3 upgrades. Wrong-tier confirm is **egrem**: costs gold, leaves a Nanite Swarm, injects noise, and can type-swap the next wave. Nanite Swarm spawners fire during combat only.
 
 Pure merge (same lineage) is latch-immune. Hybrid merge is stronger and gives the swarm resist + speed.
 
@@ -100,7 +100,7 @@ Pure merge (same lineage) is latch-immune. Hybrid merge is stronger and gives th
 | Adaptor | 20 | 8 | 7 | Mid |
 | Assimilator | 25 | 10 | 9 | Can latch adjacent base/hybrid towers |
 
-HP scales with wave: `HP = base × (1 + (wave-1) × hp_scale_per_wave × difficulty)`. Default `hp_scale_per_wave` is 3.5. Mini-boss / boss waves also apply HP and speed mults from `REWARD_CONFIG`.
+HP scales with wave: `HP = base × (1 + (wave-1) × hp_scale_per_wave × difficulty) × hp_mult`. Defaults: `hp_scale_per_wave` 3.5, `hp_mult` 6.0. Mini-boss / boss waves also apply HP and speed mults from `REWARD_CONFIG`.
 
 ### Sort Directives
 
@@ -121,8 +121,8 @@ Round Guide shows intel (Contact → Scan → Tap → Matrix). Egrem kills raise
 ### Combat depth (live)
 
 - **Adaptation** — each wave, the swarm resists the lineages and hybrid tags you stacked. Mono boards get eaten.
-- **Latch** — Assimilators stick to adjacent **towers** (not walls). Soak silences the tower and adds heat; killing the virus unlatches. Pure merges are immune.
-- **View** — fullscreen fitted board. Placing tiles shrinks TILE so the whole path stays on screen. No zoom or pan.
+- **Latch** — Assimilators stick to adjacent **towers** (not walls). Distant towers are not latch targets. Soak silences the tower and adds heat; killing the virus unlatches. Pure merges are immune.
+- **View** — fullscreen fitted board. Placing tiles shrinks TILE so the whole path stays on screen, including below the 16px comfort floor if needed. No zoom or pan.
 - **Path tiles** — placing a tile lengthens the track (more shots, more latch surface).
 - **Milestone spikes** — waves 5/10/15/20… hit harder and drop loot.
 
@@ -130,7 +130,7 @@ Round Guide shows intel (Contact → Scan → Tap → Matrix). Egrem kills raise
 
 - App stack: Main menu → Run select → In-run. Esc pause is an overlay.
 - Profile save (`saves/profiles.json`): Dilithium, Collective unlocks, WaveClear checkpoint.
-- Checkpoint is a **build** snapshot only (gold, path, towers, bench, shop, loot, Sort cursor). Combat is never saved. Mid-wave quit = forfeit.
+- Checkpoint is a **build** snapshot only (gold, path, expanded grid size, towers, bench, shop, loot, remaining Sort waves including egrem noise). Combat is never saved. Mid-wave quit = forfeit.
 - Collective (3 live patches, Dilithium): Aux Rack (+1 bench), Cache Flush (reroll costs 1), Seed Capacitor (+5 start gold). Applies on the next New Run.
 
 ### HUD

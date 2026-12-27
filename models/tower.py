@@ -261,7 +261,11 @@ class Tower:
         new_tower.merge_generation = tower1.merge_generation + 1
         new_tower.parents = tower1.parents + tower2.parents + [tower1.base_type, tower2.base_type]
         new_tower.gold_invested = tower1.gold_invested + tower2.gold_invested
-        new_tower.upgrades = list(set(tower1.upgrades + tower2.upgrades))
+        combined = []
+        for uid in list(tower1.upgrades or []) + list(tower2.upgrades or []):
+            if uid not in combined:
+                combined.append(uid)
+        new_tower.upgrades = combined[: new_tower.UPGRADE_CAPACITY]
         new_tower._calculate_stats()
         return new_tower
 

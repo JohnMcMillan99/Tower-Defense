@@ -94,13 +94,14 @@ class PathWallManager:
         if (x, y) in self.walls:
             del self.walls[(x, y)]
 
-    def find_first_vulnerable(self, start_x, start_y, max_depth=5):
+    def find_first_vulnerable(self, start_x, start_y, max_depth=5, walls_only=False):
         """
         Find the first vulnerable hybrid wall using layered search algorithm.
 
         Args:
             start_x, start_y: Starting position (typically assimilator position)
             max_depth: Maximum layers to search (prevents infinite search)
+            walls_only: When True, skip distant towers (live latch is adjacent-only)
 
         Returns:
             (x, y) of first vulnerable wall found, or None if none found
@@ -117,6 +118,9 @@ class PathWallManager:
                 wall = self.get_wall(x, y)
                 if wall and wall.is_vulnerable():
                     return (x, y)
+
+                if walls_only:
+                    continue
 
                 # Also check for towers at this position
                 tower = self._get_tower_at(x, y)
