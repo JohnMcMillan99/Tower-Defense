@@ -92,6 +92,7 @@ The next phase, as stated on December 27, 2026, is to "begin to agentify this th
 - Visual fidelity is lower priority than features and function for now. When a proposed roadmap leaned toward visual polish, the designer redirected it toward gameplay.
 - On December 27, 2026 the designer asked for HUD readability work: shop tower cards should explain what the tower does on hover, labels should fit inside their boxes instead of being sliced by character count, and HUD boxes should use rounded corners with thicker, darker borders. Pygame has no CSS flex layout, so the live approach is a shared chrome and text kit (`ui/chrome.py`, `ui/text.py`) rather than a full UI-framework rewrite.
 - Later the same day the designer said the HUD was still crowded: labels sat about a pixel from borders, the Loot title collided with bag cards, and menus/options overflowed their boxes. Panels now reserve a header row and flow cards, chips, and menu buttons through a small local flex/grid kit (`ui/flex.py`) with shared padding, instead of hardcoded offsets.
+- After the tower-identity pass, the designer rejected inspector truncation such as "T..." and "th...". Prefer widening the container or wrapping the full phrase over ellipsis. The right rail is wider so Tower / Enemy / Stats and the upgrade hint can be read in full.
 
 ## Playtest feedback on balance
 

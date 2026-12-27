@@ -119,6 +119,26 @@ def test_inspector_target_chips_sit_above_sell():
         assert rect.bottom <= sell.y
 
 
+def test_inspector_tabs_are_wide_enough_for_full_labels():
+    import pygame
+    from ui.layout import UILayout
+    from unittest.mock import MagicMock
+
+    pygame.font.init()
+    font_s = pygame.font.SysFont("consolas", 13, bold=True)
+    game = MagicMock()
+    game.width = 18
+    game.height = 14
+    game.minimal_mode = True
+    L = UILayout(game, viewport=(1280, 728))
+    tabs = L.inspector_tab_rects()
+    for name, label in (("tower", "Tower"), ("enemy", "Enemy"), ("stats", "Stats")):
+        assert tabs[name].w >= font_s.size(label)[0] + 8
+    content = L.inspector_content_rect()
+    assert content.w >= font_s.size("Bench upgrade, then click tower")[0]
+    assert content.w >= font_s.size("Hybrid · swarm adapts")[0]
+
+
 def test_inspector_tabs_cover_width():
     from ui.layout import UILayout
     from unittest.mock import MagicMock

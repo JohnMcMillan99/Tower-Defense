@@ -16,7 +16,7 @@ class UILayout:
     TILE = 40
     SHOP_H = 156
     BENCH_H = 128
-    PANEL_RIGHT_W = 196
+    PANEL_RIGHT_W = 280
 
     # Top-row column split (shop : map tiles)
     TOP_SHOP_RATIO = 5

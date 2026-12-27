@@ -998,7 +998,8 @@ class Renderer:
         for name, tab in tabs.items():
             active = mode == name
             label = {"tower": "Tower", "enemy": "Enemy", "stats": "Stats"}[name]
-            self._hud_button(tab, self.PANEL_BTN_SEL if active else self.PANEL_BTN, label)
+            draw_box(self.screen, tab, self.PANEL_BTN_SEL if active else self.PANEL_BTN, border=self.TEXT, width=BORDER, radius=6)
+            blit_in(self.screen, self.font_s, label, tab, self.TEXT, align="center", valign="middle", pad=4)
 
         if mode == "tower":
             self._draw_inspector_tower(content)
@@ -1009,6 +1010,19 @@ class Renderer:
 
         self._hud_button(close_r, self.PANEL_BTN, "Close")
 
+    def _inspector_line(self, content, y, text, color):
+        blit_wrapped(
+            self.screen,
+            self.font_s,
+            text,
+            pygame.Rect(content.x, y, content.w, 32),
+            color,
+            pad=0,
+            max_lines=2,
+        )
+        used = 16 if self.font_s.size(str(text))[0] <= content.w else 32
+        return y + used
+
     def _draw_inspector_tower(self, content):
         t = self.game.inspector_tower
         if t is None:
@@ -1017,15 +1031,11 @@ class Renderer:
 
         dname = t.get_display_name() if hasattr(t, "get_display_name") else t.base_type
         y = content.y
-        blit_in(self.screen, self.font_s, dname, pygame.Rect(content.x, y, content.w, 16), self.TEXT, pad=0)
-        y += 16
-        blit_in(self.screen, self.font_s, f"D:{t.dmg} R:{t.range} FR:{t.fire_rate}", pygame.Rect(content.x, y, content.w, 16), self.TEXT, pad=0)
-        y += 16
+        y = self._inspector_line(content, y, dname, self.TEXT)
+        y = self._inspector_line(content, y, f"D:{t.dmg} R:{t.range} FR:{t.fire_rate}", self.TEXT)
         cap_col = (180, 180, 200) if len(t.upgrades) < t.UPGRADE_CAPACITY else (255, 150, 150)
-        blit_in(self.screen, self.font_s, f"Upgrades {len(t.upgrades)}/{t.UPGRADE_CAPACITY}", pygame.Rect(content.x, y, content.w, 16), cap_col, pad=0)
-        y += 16
-        blit_in(self.screen, self.font_s, f"Heat {t.heat:.1f}/{t.max_heat}", pygame.Rect(content.x, y, content.w, 16), self.TEXT, pad=0)
-        y += 16
+        y = self._inspector_line(content, y, f"Upgrades {len(t.upgrades)}/{t.UPGRADE_CAPACITY}", cap_col)
+        y = self._inspector_line(content, y, f"Heat {t.heat:.1f}/{t.max_heat}", self.TEXT)
         mtype = t.get_merge_type() if hasattr(t, "get_merge_type") else "base"
         if mtype == "pure":
             latch_txt, latch_col = "Pure · latch immune", (200, 220, 200)
@@ -1033,15 +1043,24 @@ class Renderer:
             latch_txt, latch_col = "Hybrid · swarm adapts", (220, 150, 120)
         else:
             latch_txt, latch_col = "Latch vulnerable", (180, 180, 190)
-        blit_in(self.screen, self.font_s, latch_txt, pygame.Rect(content.x, y, content.w, 16), latch_col, pad=0)
-        y += 16
+        y = self._inspector_line(content, y, latch_txt, latch_col)
         action_top = content.bottom
         if t.fire_type in ("Track", "DirectionalBeam"):
             action_top = self.layout.inspector_action_band(22).y
         elif hasattr(t, "uses_target_mode") and t.uses_target_mode():
             action_top = self.layout.inspector_action_band(48).y
-        if y + 16 <= action_top - 4:
-            blit_in(self.screen, self.font_s, "Bench upgrade, then click tower", pygame.Rect(content.x, y, content.w, 16), (160, 160, 180), pad=0)
+        hint = "Bench upgrade, then click tower"
+        hint_h = 16 if self.font_s.size(hint)[0] <= content.w else 32
+        if y + hint_h <= action_top - 4:
+            blit_wrapped(
+                self.screen,
+                self.font_s,
+                hint,
+                pygame.Rect(content.x, y, content.w, hint_h),
+                (160, 160, 180),
+                pad=0,
+                max_lines=2,
+            )
 
         if t.fire_type in ("Track", "DirectionalBeam"):
             labels = ["W", "E", "N", "S"]
