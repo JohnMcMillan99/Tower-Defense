@@ -133,15 +133,18 @@ class Assimilator(Enemy):
         """Fill rate per frame; stacks speed the soak."""
         from config import LATCH_CONFIG
         from core.sort_directives import combat_hooks_from_game
-        base_rate = float(LATCH_CONFIG.get("fill_per_frame", 0.01))
+        frames = max(1, int(LATCH_CONFIG.get("conversion_frames", 360) or 360))
+        solo = 1.0 / float(frames)
         game = getattr(self, "game", None)
         if game is not None:
-            base_rate *= float(combat_hooks_from_game(game).get("fill_per_frame_mult", 1.0))
+            solo *= float(combat_hooks_from_game(game).get("fill_per_frame_mult", 1.0))
+        if self.stack_count <= 1:
+            return solo
         if self.stack_count <= 2:
-            return base_rate * 2.0
+            return solo * 2.0
         if self.stack_count <= 6:
-            return base_rate * 5.0
-        return base_rate * 10.0
+            return solo * 5.0
+        return solo * 10.0
 
     def _is_target_valid(self, wall_manager):
         """Check if current latch target is still valid."""
@@ -170,11 +173,15 @@ class Assimilator(Enemy):
             self.unlatch(wall_manager)
 
         elif self.latch_target_type == 'tower':
+            tower = None
             if self.latch_target:
                 tower = self._get_tower_at(self.latch_target[0], self.latch_target[1])
-                if tower and hasattr(tower, "apply_latch_payoff"):
-                    tower.apply_latch_payoff()
-            self.unlatch(wall_manager)
+            game = getattr(self, "game", None)
+            if tower is not None and game is not None:
+                from core.latch_convert import convert_tower_to_swarm
+                convert_tower_to_swarm(game, tower)
+            if self.is_latched:
+                self.unlatch(wall_manager)
 
     def move(self):
         """Override move to handle latched state."""

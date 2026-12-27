@@ -339,6 +339,12 @@ class Tower:
                 self.cooldown -= 1
             return None
 
+        from core.latch_convert import tower_is_soaking
+        if tower_is_soaking(game, self):
+            if self.cooldown > 0:
+                self.cooldown -= 1
+            return None
+
         if 'stun' in self.status_effects and self.status_effects['stun'] > 0:
             self.status_effects['stun'] -= 1
             return None
@@ -519,8 +525,8 @@ class Tower:
         return pick_target(self._enemies_in_range(game, self.range), getattr(self, "target_mode", "first"))
 
     def can_be_latched(self):
-        """Assimilators stick to base and hybrid. Pure merges are immune."""
-        return self.get_merge_type() != "pure"
+        """Assimilators stick to base and hybrid. Pure merges and egrems are immune."""
+        return self.get_merge_type() not in ("pure", "egrem")
 
     def apply_latch_payoff(self):
         """Silence + heat after a completed assimilator soak. Config owns duration."""

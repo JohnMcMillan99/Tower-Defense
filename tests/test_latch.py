@@ -272,9 +272,10 @@ def test_integrity_drain(game):
     assert abs((initial_integrity - final_integrity) - expected_decrease) < 0.01
 
 
-def test_tower_soak_silences_then_unlatches(game, board_manager):
+def test_tower_soak_converts_to_nanite_swarm(game, board_manager, monkeypatch):
     from config import LATCH_CONFIG
 
+    monkeypatch.setitem(LATCH_CONFIG, "conversion_frames", 20)
     hybrid = Tower.merge_towers(
         Tower(0, 0, "Neural Processor"),
         Tower(0, 0, "Plasma Capacitor"),
@@ -286,13 +287,18 @@ def test_tower_soak_silences_then_unlatches(game, board_manager):
     assim.set_game_reference(game)
     game.enemies.append(assim)
     assert assim.latch_to(6, 5, "tower", board_manager.wall_manager)
-    for _ in range(120):
+    hybrid.update([], 0, game)
+    assert hybrid.silence_frames == 0
+    for _ in range(40):
         assim.update_latch(board_manager.wall_manager)
         if not assim.is_latched:
             break
     assert assim.is_latched is False
-    assert hybrid.silence_frames == int(LATCH_CONFIG["silence_frames"])
-    assert hybrid.heat >= float(LATCH_CONFIG["heat_on_corrupt"])
+    assert len(game.towers) == 1
+    swarm = game.towers[0]
+    assert swarm.base_type == "Nanite Swarm"
+    assert swarm.x == 6 and swarm.y == 5
+    assert swarm.can_be_latched() is False
 
 
 def test_kill_unlatches_tower(game, board_manager):

@@ -145,9 +145,10 @@ LATCH_CONFIG = {
     "enabled": True,           # scan adjacent towers / (future) walls
     "chance_base": 0.4,        # roll per assimilator per frame when a target exists
     "scan_range": 5,           # parked wall search only; live tower latch is adjacent
-    "fill_per_frame": 0.01,    # corruption per frame before stack mult
-    "silence_frames": 90,      # tower skip-fire after a completed soak (~1.5s)
-    "heat_on_corrupt": 3.0,    # extra heat applied with the silence
+    "conversion_frames": 360,  # one Assimilator converts a tower in ~6s
+    "fill_per_frame": 0.01,    # legacy soak speed; conversion_frames owns the live timer
+    "silence_frames": 90,      # unused by conversion; kept for old Dev Tools presets
+    "heat_on_corrupt": 3.0,    # unused by conversion; kept for old Dev Tools presets
     # Dev: when True (or config.DEBUG), latch scan/stick/soak write debug.log
     "debug": False,
 }

@@ -366,7 +366,13 @@ def _build_tables() -> List[Table]:
         Table("shop", "Shop costs", "Buy prices in the shop.", unit_root),
         Table("enemies", "Enemies", "Base health / speed / difficulty / first_wave. New spawns only.", Enemy.TYPES),
         Table("adaptation", "Adaptation", "Hybrid flag + lineage resist. New waves only.", cfg.ADAPTATION_CONFIG),
-        Table("latch", "Latch", "Stick chance and soak payoff (silence / heat). Walls never spawn.", cfg.LATCH_CONFIG),
+        Table(
+            "latch",
+            "Latch",
+            "Stick chance and conversion soak length. Walls never spawn.",
+            cfg.LATCH_CONFIG,
+            skip_keys=SKIP_KEYS | {"fill_per_frame", "silence_frames", "heat_on_corrupt"},
+        ),
         Table("upgrades", "Firmware", "Upgrade numeric bonuses.", UPGRADE_DEFS),
         Table("egrem", "Egrem spawn", "Wrong-merge spawn cadence.", EGREM_SPAWN_CONFIG, enums={
             (name, "enemy_type"): ("Drone", "Scout", "Harvester", "Adaptor", "Assimilator")

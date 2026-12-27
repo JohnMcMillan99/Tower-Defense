@@ -124,7 +124,7 @@ Round Guide shows intel (Contact → Scan → Tap → Matrix). Egrem kills raise
 ### Combat depth (live)
 
 - **Adaptation** — each wave, the swarm resists the lineages and hybrid tags you stacked. Mono boards get eaten.
-- **Latch** — Assimilators stick to adjacent **towers** (not walls). Distant towers are not latch targets. Soak silences the tower and adds heat; killing the virus unlatches. Pure merges are immune. The board shows soak progress and silence on the tower, and a soak bar on a latched Assimilator. The inspector spells out soak percent, stack count, and remaining silence.
+- **Latch** — Assimilators stick to adjacent **towers** (not walls). Distant towers are not latch targets. During the soak the tower is suppressed. A completed soak replaces that tower with a Nanite Swarm. Killing the virus mid-soak unlatches and leaves the tower. Pure merges and egrems are immune. `conversion_frames` sets how long one Assimilator needs. The board and inspector show soak progress and stack count.
 - **View** — locked fitted board. Settings chooses fullscreen or a window size; placing tiles shrinks TILE so the whole path stays on screen, including below the 16px comfort floor if needed. No zoom or pan.
 - **Path tiles** — placing a tile lengthens the track (more shots, more latch surface).
 - **Milestone spikes** — waves 5/10/15/20… hit harder and drop loot.

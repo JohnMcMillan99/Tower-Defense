@@ -27,6 +27,7 @@ def tower_latch_state(game, tower) -> Dict[str, Any]:
         stack = max(stack, len(attached))
     return {
         "soaking": bool(attached),
+        "suppressed": bool(attached),
         "progress": max(0.0, min(1.0, progress)),
         "stack": stack,
         "silenced": silence > 0,
@@ -62,8 +63,8 @@ def tower_latch_lines(state: Dict[str, Any]) -> List[str]:
     if state.get("soaking"):
         pct = int(round(100 * float(state.get("progress", 0.0) or 0.0)))
         stack = int(state.get("stack", 1) or 1)
-        lines.append(f"Soak {pct}% · stack {stack}")
-    if state.get("silenced"):
+        lines.append(f"Suppressed · soak {pct}% · stack {stack}")
+    elif state.get("silenced"):
         frames = int(state.get("silence_frames", 0) or 0)
         lines.append(f"Silenced {frames} frames")
     return lines

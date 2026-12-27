@@ -52,7 +52,7 @@ def test_latched_stack_reports_progress_and_count():
     assert state["soaking"] is True
     assert state["stack"] == 2
     assert abs(state["progress"] - 0.42) < 0.001
-    assert tower_latch_lines(state) == ["Soak 42% · stack 2"]
+    assert tower_latch_lines(state) == ["Suppressed · soak 42% · stack 2"]
     assert soak_label(0.42, 2) == "Soak 42% x2"
 
     enemy = assimilator_latch_state(first, game)

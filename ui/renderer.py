@@ -437,7 +437,7 @@ class Renderer:
                 continue
             tx, ty = self.world_to_screen(tower.x, tower.y)
             cell = pygame.Rect(int(tx), int(ty), tile, tile)
-            if state["silenced"]:
+            if state["soaking"] or state["silenced"]:
                 veil = pygame.Surface((cell.w, cell.h), pygame.SRCALPHA)
                 veil.fill((12, 14, 22, 170))
                 self.screen.blit(veil, cell.topleft)
@@ -1086,6 +1086,8 @@ class Renderer:
         mtype = t.get_merge_type() if hasattr(t, "get_merge_type") else "base"
         if mtype == "pure":
             latch_txt, latch_col = "Pure · latch immune", (200, 220, 200)
+        elif mtype == "egrem":
+            latch_txt, latch_col = "Egrem · latch immune", (180, 220, 160)
         elif mtype == "hybrid":
             latch_txt, latch_col = "Hybrid · swarm adapts", (220, 150, 120)
         else:
@@ -1093,7 +1095,7 @@ class Renderer:
         y = self._inspector_line(content, y, latch_txt, latch_col)
         from core.latch_view import tower_latch_lines, tower_latch_state
         for line in tower_latch_lines(tower_latch_state(self.game, t)):
-            y = self._inspector_line(content, y, line, (230, 140, 255) if line.startswith("Soak") else (200, 210, 230))
+            y = self._inspector_line(content, y, line, (230, 140, 255) if "soak" in line.lower() else (200, 210, 230))
         action_top = content.bottom
         if t.fire_type in ("Track", "DirectionalBeam"):
             action_top = self.layout.inspector_action_band(22).y

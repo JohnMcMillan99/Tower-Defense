@@ -521,7 +521,7 @@ class WaveManager:
                 soaked = False
                 if target:
                     for t in self.game.towers:
-                        if (t.x, t.y) == tuple(target) and getattr(t, "silence_frames", 0) > 0:
+                        if (t.x, t.y) == tuple(target) and getattr(t, "base_type", "") == "Nanite Swarm":
                             soaked = True
                             break
                 if soaked or before >= 0.99:
