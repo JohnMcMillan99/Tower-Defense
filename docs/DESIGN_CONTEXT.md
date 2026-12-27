@@ -171,10 +171,10 @@ If latching seems absent during play, check whether the wave is 9 or later (when
 
 ## Starting points for feature exploration
 
-The following are options drawn from earlier discussions.
+The following are options drawn from earlier discussions. Tower identity is the active spike.
 
 1. **Automated playtesting:** Selected on December 27, 2026 as the first spike. `tools/playtest_harness.py` runs repeatable seeds, directives, and bot strategies and reports survival wave, duration, gold, leaks, merges, and latch events. Later spikes should compare against that baseline. A stronger bot can be added later; do not retune gold or HP to make the current bots survive.
-2. **Tower identity:** Give tower types more distinct roles, since the designer previously felt they played too similarly.
+2. **Tower identity:** Selected on December 27, 2026 as the next spike after the harness. Neural stays a ramping single-target beam. Plasma bursts a small pack. Thermal keeps the line pierce. Signal Router slows the aimed tile. Quantum chips every enemy on the map. Single-target towers use First / Last / Strongest / Assimilator. Default is First. Gold and HP stay frozen.
 3. **Sort Directive depth:** Add more directives, mid-run ways to alter upcoming waves, or persistent upgrades tied to a directive.
 4. **Latch readability and stacking:** Make the effect of a latch easier to notice and revisit how multiple Assimilators stack.
 5. **Display settings:** Add the resolution and aspect-ratio choices the designer mentioned.

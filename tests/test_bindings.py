@@ -17,6 +17,7 @@ def test_defaults_cover_all_actions():
     assert mapping["next_wave"] == "n"
     assert mapping["reroll"] == "r"
     assert mapping["loot_1"] == "1"
+    assert mapping["cycle_target"] == "f"
 
 
 def test_rebind_steals_duplicate_key():

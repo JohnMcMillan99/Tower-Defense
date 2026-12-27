@@ -362,6 +362,7 @@ def _build_tables() -> List[Table]:
         Table("bench", "Bench", "Tower holding slots.", cfg.BENCH_CONFIG),
         Table("intel", "Intel", "Scout fog-of-war. Nested tiers stay editable.", cfg.INTEL_CONFIG),
         Table("towers", "Towers", "Base dmg / range / fire rate. New towers only.", tower_root),
+        Table("tower_roles", "Tower roles", "Plasma burst count and Signal Router slow.", cfg.TOWER_CONFIG),
         Table("shop", "Shop costs", "Buy prices in the shop.", unit_root),
         Table("enemies", "Enemies", "Base health / speed / difficulty / first_wave. New spawns only.", Enemy.TYPES),
         Table("adaptation", "Adaptation", "Hybrid flag + lineage resist. New waves only.", cfg.ADAPTATION_CONFIG),

@@ -316,8 +316,15 @@ class UILayout:
         close = pygame.Rect(content.right - 72, y, 72, 24)
         return sell, close
 
-    def inspector_direction_rects(self):
+    def inspector_action_band(self, height=22):
         content = self.inspector_content_rect()
-        y = content.y + 118
-        band = pygame.Rect(content.x, y, content.w, 22)
-        return row(band, 4, gap=6)
+        sell, _close = self.inspector_sell_close_rects()
+        h = max(22, int(height))
+        y = max(content.y, sell.y - 6 - h)
+        return pygame.Rect(content.x, y, content.w, h)
+
+    def inspector_direction_rects(self):
+        return row(self.inspector_action_band(22), 4, gap=6)
+
+    def inspector_target_rects(self):
+        return grid(self.inspector_action_band(48), 2, 2, gap=6)

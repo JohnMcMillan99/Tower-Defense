@@ -99,6 +99,26 @@ def test_panel_buttons_stack():
     assert rail.contains(play) and rail.contains(auto)
 
 
+def test_inspector_target_chips_sit_above_sell():
+    from ui.layout import UILayout
+    from unittest.mock import MagicMock
+
+    game = MagicMock()
+    game.width = 18
+    game.height = 14
+    game.minimal_mode = True
+    L = UILayout(game, viewport=(1280, 728))
+    sell, _close = L.inspector_sell_close_rects()
+    content = L.inspector_content_rect()
+    for rect in L.inspector_target_rects():
+        assert content.contains(rect)
+        assert rect.bottom <= sell.y
+        assert rect.w >= 60
+    for rect in L.inspector_direction_rects():
+        assert content.contains(rect)
+        assert rect.bottom <= sell.y
+
+
 def test_inspector_tabs_cover_width():
     from ui.layout import UILayout
     from unittest.mock import MagicMock

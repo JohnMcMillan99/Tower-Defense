@@ -59,6 +59,10 @@ class EventHandler:
         elif action == "reroll":
             if self._rules().shop:
                 self.game.economy.reroll_shop()
+        elif action == "cycle_target":
+            tower = self.game.inspector_tower
+            if tower is not None and hasattr(tower, "cycle_target_mode") and tower.uses_target_mode():
+                tower.cycle_target_mode()
         elif action == "rotate_ccw":
             self._rotate_selected_tile(-1)
         elif action == "rotate_cw":
@@ -181,6 +185,12 @@ class EventHandler:
                 for d, r in enumerate(L.inspector_direction_rects()):
                     if r.collidepoint(mx, my):
                         t.track_direction = d
+                        return
+            elif hasattr(t, "uses_target_mode") and t.uses_target_mode():
+                from core.targeting import TARGET_MODES
+                for mode, r in zip(TARGET_MODES, L.inspector_target_rects()):
+                    if r.collidepoint(mx, my):
+                        t.target_mode = mode
                         return
             sell_r, _ = L.inspector_sell_close_rects()
             if sell_r.collidepoint(mx, my):

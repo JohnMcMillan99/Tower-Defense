@@ -50,6 +50,7 @@ Set `DEBUG = True` in `config.py` to write `debug.log`.
 | Input | Default | Action |
 |-------|---------|--------|
 | Hover shop / bench / loot card | | Tooltip with role, stats, and cost |
+| F / inspector chips | F | Cycle or set tower targeting: First, Last, Strong, Assim |
 | Click shop card | | Buy onto the tower bench |
 | R / reroll button | R | Refresh the tower shop (3 gold) |
 | Click bench tower, then grid | | Place |
@@ -81,11 +82,11 @@ Defaults live in `BINDINGS_CONFIG`. **Settings** (main menu or pause) remaps the
 
 | Tower | Color | DMG | Range | Fire rate | Fire type | Role |
 |-------|-------|-----|-------|-----------|-----------|------|
-| Neural Processor | Blue | 6 | 2 | 1 | TargetBeam | Balanced |
-| Plasma Capacitor | Green | 10 | 2 | 4 | Ball | Burst |
+| Neural Processor | Blue | 6 | 2 | 1 | TargetBeam | Single-target beam. Modes: First / Last / Strong / Assim |
+| Plasma Capacitor | Green | 10 | 2 | 4 | Ball | Burst. Hits `plasma_burst_count` ranked enemies |
 | Thermal Regulator | Orange | 4 | 3 | 2 | DirectionalBeam | Area denial |
-| Signal Router | Purple | 7 | 4 | 2 | Track | Path control |
-| Quantum Field Gen | Yellow | 2 | 99 | 10 | Overwatch | Global |
+| Signal Router | Purple | 7 | 4 | 2 | Track | Path control. Slows the aimed tile |
+| Quantum Field Gen | Yellow | 2 | 99 | 10 | Overwatch | Chips every enemy on the map |
 | Nanite Swarm | Dark grey | 0 | 0 | 0 | Spawner | Wrong-tier egrem result |
 
 Merge same tier → one stronger tower (merge boost, then purity / hybrid YAML bonuses). Merged towers keep at most 3 upgrades. Wrong-tier confirm is **egrem**: costs gold, leaves a Nanite Swarm, injects noise, and can type-swap the next wave. Nanite Swarm spawners fire during combat only.

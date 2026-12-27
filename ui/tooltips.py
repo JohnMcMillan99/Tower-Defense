@@ -5,19 +5,19 @@ from data.upgrades import UPGRADE_DEFS
 from models.tower import Tower
 
 FIRE_BLURBS = {
-    "TargetBeam": "Locks one target. Damage ramps while the beam stays on it.",
-    "Ball": "Fires a burst shot at the nearest enemy in range.",
+    "TargetBeam": "Locks one target by targeting mode. Damage ramps while the beam stays on it.",
+    "Ball": "Burst shot. Hits several ranked enemies in range.",
     "DirectionalBeam": "Hits every enemy along the aimed line out to max range.",
-    "Track": "Damages enemies on the adjacent path tile in the aimed direction.",
+    "Track": "Damages and slows enemies on the adjacent path tile.",
     "Overwatch": "Chips every enemy on the map. Slow fire rate.",
     "Spawner": "Wrong-tier egrem. Spawns swarm units during combat.",
 }
 
 ROLE_BLURBS = {
-    "Neural Processor": "Balanced beam tower.",
-    "Plasma Capacitor": "Slow, heavy burst shots.",
+    "Neural Processor": "Single-target beam. Default aim: First.",
+    "Plasma Capacitor": "Burst. Hits a small pack in range.",
     "Thermal Regulator": "Line clearer. Aim the beam.",
-    "Signal Router": "Path control on one adjacent tile.",
+    "Signal Router": "Path control. Slows the aimed tile.",
     "Quantum Field Gen": "Global chip damage.",
     "Nanite Swarm": "Egrem spawner. No direct fire.",
 }
@@ -39,6 +39,9 @@ def tower_tooltip_lines(tower_type: str, cost=None, tower=None) -> list[str]:
         f"DMG {dmg}   Range {rng}   Fire {fire_rate}",
         f"Type {fire_type}",
     ]
+    if fire_type in ("Beam", "TargetBeam", "Ball"):
+        mode = getattr(tower, "target_mode", "first") if tower is not None else "first"
+        lines.append(f"Target {mode}")
     if cost is not None:
         lines.append(f"Cost ${int(cost)}")
     if tower is not None:

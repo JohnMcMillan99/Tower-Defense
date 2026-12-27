@@ -20,6 +20,7 @@ ACTION_META: List[Tuple[str, str]] = [
     ("loot_2", "Loot slot 2"),
     ("loot_3", "Loot slot 3"),
     ("loot_4", "Loot slot 4"),
+    ("cycle_target", "Cycle tower targeting"),
 ]
 
 _ALIASES = {

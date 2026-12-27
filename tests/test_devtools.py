@@ -27,6 +27,7 @@ def test_catalog_walks_flow_and_economy():
     assert "enemies" in ids
     assert "directive_combat" in ids
     assert "display" in ids
+    assert "tower_roles" in ids
     keys = {lf.path[-1] for lf in cat.leaves("directive_combat")}
     assert "latch_chance_mult" in keys
     assert "lineage_factor_mult" in keys

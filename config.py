@@ -94,6 +94,13 @@ DISPLAY_CONFIG = {
     "max_tile": 56,
 }
 
+# Tower identity knobs. Dev Tools mutates this table. Gold / HP stay elsewhere.
+TOWER_CONFIG = {
+    "plasma_burst_count": 3,     # Plasma Ball hits this many ranked targets
+    "router_slow_pct": 30,       # Signal Router slow amount
+    "router_slow_frames": 45,    # Signal Router slow duration
+}
+
 # Swarm reads the board each wave and resists whatever you stacked.
 # Hybrid flag: resist hybrid shots + speed. Lineage tags: resist the
 # types you actually placed (neural / plasma / …). Latch soak silences.
@@ -271,6 +278,7 @@ BINDINGS_CONFIG = {
     "loot_2": "2",
     "loot_3": "3",
     "loot_4": "4",
+    "cycle_target": "f",
 }
 
 

@@ -1035,13 +1035,26 @@ class Renderer:
             latch_txt, latch_col = "Latch vulnerable", (180, 180, 190)
         blit_in(self.screen, self.font_s, latch_txt, pygame.Rect(content.x, y, content.w, 16), latch_col, pad=0)
         y += 16
-        blit_in(self.screen, self.font_s, "Bench upgrade then click tower", pygame.Rect(content.x, y, content.w, 16), (160, 160, 180), pad=0)
+        action_top = content.bottom
+        if t.fire_type in ("Track", "DirectionalBeam"):
+            action_top = self.layout.inspector_action_band(22).y
+        elif hasattr(t, "uses_target_mode") and t.uses_target_mode():
+            action_top = self.layout.inspector_action_band(48).y
+        if y + 16 <= action_top - 4:
+            blit_in(self.screen, self.font_s, "Bench upgrade, then click tower", pygame.Rect(content.x, y, content.w, 16), (160, 160, 180), pad=0)
 
         if t.fire_type in ("Track", "DirectionalBeam"):
             labels = ["W", "E", "N", "S"]
             for d, r in enumerate(self.layout.inspector_direction_rects()):
                 col = self.PANEL_BTN_SEL if t.track_direction == d else self.PANEL_BTN
                 self._hud_button(r, col, labels[d])
+        elif hasattr(t, "uses_target_mode") and t.uses_target_mode():
+            from core.targeting import TARGET_LABELS, TARGET_MODES
+            current = getattr(t, "target_mode", "first")
+            for mode, r in zip(TARGET_MODES, self.layout.inspector_target_rects()):
+                col = self.PANEL_BTN_SEL if current == mode else self.PANEL_BTN
+                draw_box(self.screen, r, col, border=self.TEXT, width=BORDER, radius=6)
+                blit_in(self.screen, self.font_s, TARGET_LABELS[mode], r, self.TEXT, align="center", valign="middle", pad=4)
 
         sell_r, _ = self.layout.inspector_sell_close_rects()
         self._hud_button(sell_r, (120, 80, 80), "Sell")

@@ -60,6 +60,7 @@ class Tower:
         # Fire type specific attributes
         self.beam_targets = {}      # For Beam: enemy_id: (damage_per_frame, frames_applied)
         self.track_direction = 0    # For Track: 0=N, 1=E, 2=S, 3=W
+        self.target_mode = "first"  # first | last | strongest | assimilator
 
         # Egrem spawning state (only set for Egrem towers)
         self.egrem_source_types = []  # List of base_type strings that created this egrem
@@ -266,6 +267,8 @@ class Tower:
             if uid not in combined:
                 combined.append(uid)
         new_tower.upgrades = combined[: new_tower.UPGRADE_CAPACITY]
+        new_tower.target_mode = getattr(tower1, "target_mode", "first")
+        new_tower.track_direction = getattr(tower1, "track_direction", 0)
         new_tower._calculate_stats()
         return new_tower
 
@@ -381,17 +384,21 @@ class Tower:
             return (None, killed_any) if killed_any else None
 
         elif self.fire_type == "Track":
-            # Damage enemies on path segments in the selected direction
+            # Path control: damage and slow enemies on the aimed adjacent tile.
+            from config import TOWER_CONFIG
             killed_any = False
             directions = [(-1, 0), (1, 0), (0, -1), (0, 1)]  # W, E, N, S
             dx, dy = directions[self.track_direction]
-            # Find path segments adjacent to tower in that direction
             adjacent_x = self.x + dx
             adjacent_y = self.y + dy
+            slow_pct = int(TOWER_CONFIG.get("router_slow_pct", 30) or 0)
+            slow_frames = int(TOWER_CONFIG.get("router_slow_frames", 45) or 0)
             if 0 <= adjacent_x < len(game.enemy_grid[0]) and 0 <= adjacent_y < len(game.enemy_grid):
                 for e in game.enemy_grid[adjacent_y][adjacent_x][:]:
                     if e.alive and not e.leaked:
                         killed = self._damage_enemy(e, self.dmg, attacker_tags)
+                        if slow_pct > 0 and slow_frames > 0 and hasattr(e, "apply_debuff"):
+                            e.apply_debuff("slow", slow_pct, slow_frames)
                         if killed:
                             killed_any = True
             self.cooldown = self.fire_rate
@@ -427,86 +434,89 @@ class Tower:
             return (None, killed_any) if (killed_any or hit_any) else None
 
         elif self.fire_type in ("Beam", "TargetBeam"):
-            # Find target, damage increases over time on same target
-            target = None
-            best_dist = float('inf')
-            enemy_count = 0
-            max_enemies = 10
-            for dy in range(-int(self.range), int(self.range) + 1):
-                for dx in range(-int(self.range), int(self.range) + 1):
-                    if abs(dx) + abs(dy) > self.range:
-                        continue
-                    nx, ny = self.x + dx, self.y + dy
-                    if 0 <= nx < len(game.enemy_grid[0]) and 0 <= ny < len(game.enemy_grid):
-                        for e in game.enemy_grid[ny][nx]:
-                            if enemy_count >= max_enemies:
-                                break
-                            if e.alive and not e.leaked:
-                                enemy_count += 1
-                                dist = abs(dx) + abs(dy)
-                                if dist < best_dist:
-                                    best_dist = dist
-                                    target = e
-                    if enemy_count >= max_enemies:
-                        break
-
+            target = self._pick_mode_target(game)
             if target:
                 enemy_id = id(target)
                 if enemy_id in self.beam_targets:
                     dmg_mult, frames = self.beam_targets[enemy_id]
-                    dmg_mult += 0.5  # increase damage over time
+                    dmg_mult += 0.5
                     frames += 1
                 else:
                     dmg_mult = 1.0
                     frames = 1
                 actual_dmg = int(self.dmg * dmg_mult)
                 killed = self._damage_enemy(target, actual_dmg, attacker_tags)
-                self.beam_targets[enemy_id] = (dmg_mult, frames)
+                self.beam_targets = {enemy_id: (dmg_mult, frames)}
                 self.cooldown = self.fire_rate
                 self.last_shot_target = target.get_position()
                 self.last_shot_frame = current_frame
                 self.last_shot_style = "beam"
                 return (target, killed)
-            else:
-                # Clear beam targets if no target
-                self.beam_targets.clear()
+            self.beam_targets.clear()
             return None
 
-        else:  # Ball or Overwatch (default)
-            # Standard projectile targeting - optimized using enemy grid
-            target = None
-            best_dist = float('inf')
-            enemy_count = 0
-            max_enemies = 10
-            effective_range = 99 if self.fire_type == "Overwatch" else self.range
+        elif self.fire_type == "Overwatch":
+            # Global chip: hit every living enemy on the map.
+            killed_any = False
+            hit_any = False
+            last = None
+            for e in list(getattr(game, "enemies", []) or []):
+                if e.alive and not e.leaked:
+                    hit_any = True
+                    last = e
+                    killed = self._damage_enemy(e, self.dmg, attacker_tags)
+                    if killed:
+                        killed_any = True
+            self.cooldown = self.fire_rate
+            if last is not None:
+                self.last_shot_target = last.get_position()
+                self.last_shot_frame = current_frame
+                self.last_shot_style = "beam"
+            return (last, killed_any) if hit_any else None
 
-            # Iterate over diamond-shaped area within range using grid
-            for dy in range(-int(effective_range), int(effective_range) + 1):
-                for dx in range(-int(effective_range), int(effective_range) + 1):
-                    if abs(dx) + abs(dy) > effective_range:
-                        continue
-                    nx, ny = self.x + dx, self.y + dy
-                    if 0 <= nx < len(game.enemy_grid[0]) and 0 <= ny < len(game.enemy_grid):
-                        for e in game.enemy_grid[ny][nx]:
-                            if enemy_count >= max_enemies:
-                                break
-                            if e.alive and not e.leaked:
-                                enemy_count += 1
-                                dist = abs(dx) + abs(dy)
-                                if dist < best_dist:
-                                    best_dist = dist
-                                    target = e
-                    if enemy_count >= max_enemies:
-                        break
-
-            if target:
+        else:  # Ball / Plasma burst
+            from config import TOWER_CONFIG
+            from core.targeting import pick_targets
+            burst = max(1, int(TOWER_CONFIG.get("plasma_burst_count", 3) or 1))
+            targets = pick_targets(self._enemies_in_range(game, self.range), self.target_mode, burst)
+            if not targets:
+                return None
+            killed_any = False
+            for target in targets:
                 killed = self._damage_enemy(target, self.dmg, attacker_tags)
-                self.cooldown = self.fire_rate
-                self.last_shot_target = target.get_position()
-                self.last_shot_frame = current_frame
-                self.last_shot_style = "beam"
-                return (target, killed)
-            return None
+                if killed:
+                    killed_any = True
+            self.cooldown = self.fire_rate
+            self.last_shot_target = targets[0].get_position()
+            self.last_shot_frame = current_frame
+            self.last_shot_style = "beam"
+            return (targets[0], killed_any)
+
+    def uses_target_mode(self) -> bool:
+        return self.fire_type in ("Beam", "TargetBeam", "Ball")
+
+    def cycle_target_mode(self) -> str:
+        from core.targeting import next_mode
+        self.target_mode = next_mode(getattr(self, "target_mode", "first"))
+        return self.target_mode
+
+    def _enemies_in_range(self, game, reach):
+        found = []
+        reach = max(0, int(reach))
+        for dy in range(-reach, reach + 1):
+            for dx in range(-reach, reach + 1):
+                if abs(dx) + abs(dy) > reach:
+                    continue
+                nx, ny = self.x + dx, self.y + dy
+                if 0 <= nx < len(game.enemy_grid[0]) and 0 <= ny < len(game.enemy_grid):
+                    for e in game.enemy_grid[ny][nx]:
+                        if e.alive and not e.leaked:
+                            found.append(e)
+        return found
+
+    def _pick_mode_target(self, game):
+        from core.targeting import pick_target
+        return pick_target(self._enemies_in_range(game, self.range), getattr(self, "target_mode", "first"))
 
     def can_be_latched(self):
         """Assimilators stick to base and hybrid. Pure merges are immune."""
