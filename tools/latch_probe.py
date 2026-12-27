@@ -5,7 +5,7 @@ Usage:
   .venv\\Scripts\\python.exe tools/latch_probe.py
   .venv\\Scripts\\python.exe tools/latch_probe.py --frames 600 --chance 1.0
 
-Prints latch_stats and whether a stick/soak happened. Writes debug.log when
+Prints latch_stats plus suppress and conversion. Writes debug.log when
 LATCH_CONFIG.debug is on (this script enables it).
 """
 from __future__ import annotations
@@ -22,6 +22,7 @@ if str(ROOT) not in sys.path:
 from config import LATCH_CONFIG, DEBUG
 import config as cfg
 from core.game import Game
+from core.latch_convert import tower_is_soaking
 from core.run_setup import RunSetup
 from models.assimilator import Assimilator
 from models.tower import Tower
@@ -52,8 +53,15 @@ def _place_hybrid_on_path(game: Game) -> Tower:
     raise RuntimeError("no free cell adjacent to path")
 
 
+def _tower_at(game: Game, x: int, y: int):
+    for tower in game.towers:
+        if tower.x == x and tower.y == y:
+            return tower
+    return None
+
+
 def main(argv=None):
-    p = argparse.ArgumentParser(description="Probe assimilator latch against a hybrid tower")
+    p = argparse.ArgumentParser(description="Probe assimilator latch, suppress, and conversion")
     p.add_argument("--frames", type=int, default=400)
     p.add_argument("--chance", type=float, default=1.0, help="Override LATCH_CONFIG.chance_base")
     p.add_argument("--log", action="store_true", help="Also set config.DEBUG")
@@ -67,37 +75,47 @@ def main(argv=None):
 
     g = Game(minimal_mode=True, run_setup=RunSetup(seed=1, directive_name="PowerSort"))
     hybrid = _place_hybrid_on_path(g)
+    tile = (hybrid.x, hybrid.y)
     print(f"hybrid at ({hybrid.x},{hybrid.y}) type={hybrid.get_merge_type()}")
 
-    # Drop assimilator at path start; walk until adjacent / latched
     assim = Assimilator(g.path, wave_num=9, web_mode=False)
     assim.set_game_reference(g)
+    assim.health = 10**9
+    assim.max_health = 10**9
     g.enemies = [assim]
     g.wave_active = True
     g.spawn_queue = []
 
+    suppressed = False
+    converted = False
+    walked_on = False
+    soak_progress = 0.0
     for frame in range(args.frames):
         g.current_frame = frame
-        # Rebuild enemy grid like a wave tick subset
-        for row in g.enemy_grid:
-            for cell in row:
-                cell.clear()
-        for e in g.enemies:
-            pos = e.get_position()
-            if pos:
-                g.enemy_grid[pos[1]][pos[0]].append(e)
         g.wave_manager.update_wave(frame)
-        if assim.is_latched:
+        current = _tower_at(g, tile[0], tile[1])
+        if current is not None and tower_is_soaking(g, current):
+            suppressed = True
+            soak_progress = max(soak_progress, float(assim.assimilate_progress or 0.0))
+        if current is not None and current.base_type == "Nanite Swarm":
+            converted = True
+            if not assim.is_latched:
+                walked_on = True
             break
         if not assim.alive or assim.leaked:
             break
 
+    current = _tower_at(g, tile[0], tile[1])
     stats = dict(g.latch_stats)
     report = {
-        "stuck": bool(assim.is_latched),
-        "progress": round(float(assim.assimilate_progress), 3),
-        "target": list(assim.latch_target) if assim.latch_target else None,
-        "tower_silence": int(getattr(hybrid, "silence_frames", 0) or 0),
+        "stuck": bool(stats.get("sticks", 0) > 0 or assim.is_latched or converted),
+        "suppressed": suppressed,
+        "converted": converted,
+        "walked_on": walked_on,
+        "progress": round(float(soak_progress or assim.assimilate_progress or 0.0), 3),
+        "target": list(tile),
+        "tower": getattr(current, "base_type", None),
+        "latched": bool(assim.is_latched),
         "pos": list(assim.get_position() or ()),
         "alive": assim.alive,
         "leaked": assim.leaked,
@@ -105,7 +123,7 @@ def main(argv=None):
         "debug_log": "debug.log" if (LATCH_CONFIG.get("debug") or DEBUG) else None,
     }
     print(json.dumps(report, indent=2))
-    return 0 if stats.get("sticks", 0) > 0 or assim.is_latched else 1
+    return 0 if report["stuck"] else 1
 
 
 if __name__ == "__main__":

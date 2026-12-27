@@ -28,6 +28,15 @@ def test_catalog_walks_flow_and_economy():
     assert "directive_combat" in ids
     assert "display" in ids
     assert "tower_roles" in ids
+    assert "latch" in ids
+    latch_keys = {lf.path[-1] for lf in cat.leaves("latch")}
+    assert "conversion_frames" in latch_keys
+    assert "fill_per_frame" not in latch_keys
+    assert "silence_frames" not in latch_keys
+    assert "heat_on_corrupt" not in latch_keys
+    conversion = next(lf for lf in cat.leaves("latch") if lf.path[-1] == "conversion_frames")
+    assert conversion.kind == "int"
+    assert conversion.value == 360
     keys = {lf.path[-1] for lf in cat.leaves("directive_combat")}
     assert "latch_chance_mult" in keys
     assert "lineage_factor_mult" in keys

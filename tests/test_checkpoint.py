@@ -46,6 +46,42 @@ def test_restore_keeps_egrem_sort_noise():
     assert restored.sort_orchestrator.waves_emitted == orch.waves_emitted
 
 
+def test_restore_keeps_converted_nanite_swarm():
+    from core.latch_convert import convert_tower_to_swarm
+    from core.run_setup import RunSetup
+    from data.loader import DataLoader
+
+    Tower.set_data_loader(DataLoader())
+    game = Game(minimal_mode=True, run_setup=RunSetup(seed=2, directive_name="PowerSort"))
+    hybrid = Tower.merge_towers(
+        Tower(0, 0, "Neural Processor"),
+        Tower(0, 0, "Plasma Capacitor"),
+    )
+    hybrid.x, hybrid.y = 3, 3
+    hybrid.game = game
+    hybrid.gold_invested = 7
+    game.towers.append(hybrid)
+    game.grid[3][3] = "C"
+    swarm = convert_tower_to_swarm(game, hybrid)
+    assert swarm.base_type == "Nanite Swarm"
+    gold = game.gold
+    noise = game.noise_injections
+
+    snap = snapshot_run(game)
+    restored = Game(minimal_mode=True, run_setup=RunSetup(seed=2, directive_name="PowerSort"))
+    restore_run(restored, snap)
+    restored_swarm = restored.towers[0]
+    assert restored_swarm.base_type == "Nanite Swarm"
+    assert restored_swarm.x == 3 and restored_swarm.y == 3
+    assert restored.grid[3][3] == "N"
+    assert restored_swarm.egrem_source_types == ["Neural Processor", "Plasma Capacitor"]
+    assert restored_swarm.egrem_spawn_interval > 0
+    assert restored_swarm.gold_invested == 7
+    assert restored.gold == gold
+    assert restored.noise_injections == noise
+    assert restored_swarm.can_be_latched() is False
+
+
 def test_continue_then_start_wave_uses_restored_grid():
     game = Game(minimal_mode=True)
     _expand_east(game)

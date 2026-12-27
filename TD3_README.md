@@ -160,6 +160,8 @@ Tower Defense/
 │   ├── save.py / checkpoint.py
 │   ├── display.py          # Saved fullscreen / window size
 │   ├── collective.py       # Three Dilithium patches
+│   ├── latch_view.py       # Soak / stack / suppress readouts
+│   ├── latch_convert.py    # Replace a soaked tower with a Nanite Swarm
 │   └── board.py            # Latch scan; walls exist in API only
 ├── models/                 # tower, enemy, assimilator, path_wall
 ├── ui/                     # layout, renderer, events, glyphs, chrome, flex, text, tooltips, swarm_fx, devtools

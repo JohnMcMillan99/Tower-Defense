@@ -53,7 +53,6 @@ class Tower:
         self.upgrades = []          # list of upgrade ids
         self.heat = 0.0             # NEW: heat buildup mechanic
         self.max_heat = 10.0
-        self.silence_frames = 0     # latch soak: skip fire while > 0
         self.status_effects = {}    # e.g. {'stun': 120 frames}
         self.buffs = {}             # buff_type: {'amount': val, 'frames_left': int}
 
@@ -333,12 +332,6 @@ class Tower:
         return killed
 
     def update(self, enemies, current_frame, game):
-        if getattr(self, "silence_frames", 0) > 0:
-            self.silence_frames -= 1
-            if self.cooldown > 0:
-                self.cooldown -= 1
-            return None
-
         from core.latch_convert import tower_is_soaking
         if tower_is_soaking(game, self):
             if self.cooldown > 0:
@@ -527,16 +520,6 @@ class Tower:
     def can_be_latched(self):
         """Assimilators stick to base and hybrid. Pure merges and egrems are immune."""
         return self.get_merge_type() not in ("pure", "egrem")
-
-    def apply_latch_payoff(self):
-        """Silence + heat after a completed assimilator soak. Config owns duration."""
-        from config import LATCH_CONFIG
-        frames = max(0, int(LATCH_CONFIG.get("silence_frames", 90)))
-        heat = float(LATCH_CONFIG.get("heat_on_corrupt", 3.0) or 0)
-        self.silence_frames = max(int(getattr(self, "silence_frames", 0) or 0), frames)
-        self.heat = min(self.max_heat, self.heat + heat)
-        if self.heat >= self.max_heat:
-            self.cooldown += 12
 
     def camouflage_repels(self):
         """

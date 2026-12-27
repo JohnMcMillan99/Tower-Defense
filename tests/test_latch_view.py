@@ -32,7 +32,7 @@ def test_idle_tower_has_no_latch_lines():
     game.towers.append(tower)
     state = tower_latch_state(game, tower)
     assert state["soaking"] is False
-    assert state["silenced"] is False
+    assert state["suppressed"] is False
     assert tower_latch_lines(state) == []
 
 
@@ -58,12 +58,3 @@ def test_latched_stack_reports_progress_and_count():
     enemy = assimilator_latch_state(first, game)
     assert enemy["latched"] is True
     assert enemy_latch_lines(enemy) == ["Latched at 2,2", "Soak 42% · stack 2"]
-
-
-def test_silence_line_after_soak():
-    game = Game(minimal_mode=True, run_setup=RunSetup(seed=2, directive_name="PowerSort"))
-    hybrid = _hybrid(game)
-    hybrid.silence_frames = 90
-    state = tower_latch_state(game, hybrid)
-    assert state["silenced"] is True
-    assert tower_latch_lines(state) == ["Silenced 90 frames"]

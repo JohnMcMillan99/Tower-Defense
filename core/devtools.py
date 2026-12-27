@@ -371,7 +371,6 @@ def _build_tables() -> List[Table]:
             "Latch",
             "Stick chance and conversion soak length. Walls never spawn.",
             cfg.LATCH_CONFIG,
-            skip_keys=SKIP_KEYS | {"fill_per_frame", "silence_frames", "heat_on_corrupt"},
         ),
         Table("upgrades", "Firmware", "Upgrade numeric bonuses.", UPGRADE_DEFS),
         Table("egrem", "Egrem spawn", "Wrong-merge spawn cadence.", EGREM_SPAWN_CONFIG, enums={

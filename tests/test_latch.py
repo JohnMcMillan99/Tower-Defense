@@ -288,7 +288,6 @@ def test_tower_soak_converts_to_nanite_swarm(game, board_manager, monkeypatch):
     game.enemies.append(assim)
     assert assim.latch_to(6, 5, "tower", board_manager.wall_manager)
     hybrid.update([], 0, game)
-    assert hybrid.silence_frames == 0
     for _ in range(40):
         assim.update_latch(board_manager.wall_manager)
         if not assim.is_latched:
@@ -327,12 +326,3 @@ def test_distant_tower_is_not_a_latch_target(game, board_manager):
     assert tx is None
     assert ty is None
     assert ttype is None
-
-
-def test_silenced_tower_skips_fire():
-    t = Tower(0, 0, "Neural Processor")
-    t.silence_frames = 3
-    t.heat = 0.0
-    t.update([], 0, None)
-    assert t.silence_frames == 2
-    assert t.heat == 0.0

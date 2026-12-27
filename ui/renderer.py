@@ -426,43 +426,41 @@ class Renderer:
         self.swarm_fx.draw(self.screen)
 
     def _draw_latch_status(self):
-        """Show soak progress, stack count, and silence on the board."""
+        """Show soak progress, stack count, and suppression on the board."""
         from core.latch_view import assimilator_latch_state, tower_latch_state
 
         z = self.zoom_level
         tile = max(1, int(self.TILE * z))
         for tower in self.game.towers:
             state = tower_latch_state(self.game, tower)
-            if not state["soaking"] and not state["silenced"]:
+            if not state["soaking"]:
                 continue
             tx, ty = self.world_to_screen(tower.x, tower.y)
             cell = pygame.Rect(int(tx), int(ty), tile, tile)
-            if state["soaking"] or state["silenced"]:
-                veil = pygame.Surface((cell.w, cell.h), pygame.SRCALPHA)
-                veil.fill((12, 14, 22, 170))
-                self.screen.blit(veil, cell.topleft)
-                pygame.draw.rect(self.screen, (170, 180, 210), cell.inflate(-2, -2), max(2, int(3 * z)))
-                pygame.draw.line(
-                    self.screen,
-                    (170, 180, 210),
-                    (cell.x + 4, cell.centery),
-                    (cell.right - 4, cell.centery),
-                    max(2, int(3 * z)),
-                )
-            if state["soaking"]:
-                pygame.draw.rect(self.screen, (210, 80, 255), cell.inflate(-2, -2), max(2, int(3 * z)))
-                bar_h = max(5, int(6 * z))
-                bar = pygame.Rect(cell.x + 3, cell.bottom - bar_h - 2, max(8, cell.w - 6), bar_h)
-                pygame.draw.rect(self.screen, (20, 12, 28), bar)
-                fill_w = max(0, int(bar.w * state["progress"]))
-                if fill_w:
-                    pygame.draw.rect(self.screen, (230, 90, 255), (bar.x, bar.y, fill_w, bar.h))
-                if state["stack"] > 1:
-                    badge = f"x{int(state['stack'])}"
-                    badge_w = max(14, self.font_s.size(badge)[0] + 4)
-                    badge_rect = pygame.Rect(cell.right - badge_w, cell.y, badge_w, 14)
-                    draw_box(self.screen, badge_rect, (28, 16, 36), border=(230, 90, 255), width=1, radius=3)
-                    blit_in(self.screen, self.font_s, badge, badge_rect, (240, 210, 255), align="center", pad=1)
+            veil = pygame.Surface((cell.w, cell.h), pygame.SRCALPHA)
+            veil.fill((12, 14, 22, 170))
+            self.screen.blit(veil, cell.topleft)
+            pygame.draw.rect(self.screen, (170, 180, 210), cell.inflate(-2, -2), max(2, int(3 * z)))
+            pygame.draw.line(
+                self.screen,
+                (170, 180, 210),
+                (cell.x + 4, cell.centery),
+                (cell.right - 4, cell.centery),
+                max(2, int(3 * z)),
+            )
+            pygame.draw.rect(self.screen, (210, 80, 255), cell.inflate(-2, -2), max(2, int(3 * z)))
+            bar_h = max(5, int(6 * z))
+            bar = pygame.Rect(cell.x + 3, cell.bottom - bar_h - 2, max(8, cell.w - 6), bar_h)
+            pygame.draw.rect(self.screen, (20, 12, 28), bar)
+            fill_w = max(0, int(bar.w * state["progress"]))
+            if fill_w:
+                pygame.draw.rect(self.screen, (230, 90, 255), (bar.x, bar.y, fill_w, bar.h))
+            if state["stack"] > 1:
+                badge = f"x{int(state['stack'])}"
+                badge_w = max(14, self.font_s.size(badge)[0] + 4)
+                badge_rect = pygame.Rect(cell.right - badge_w, cell.y, badge_w, 14)
+                draw_box(self.screen, badge_rect, (28, 16, 36), border=(230, 90, 255), width=1, radius=3)
+                blit_in(self.screen, self.font_s, badge, badge_rect, (240, 210, 255), align="center", pad=1)
 
         for enemy in self.game.enemies:
             state = assimilator_latch_state(enemy, self.game)

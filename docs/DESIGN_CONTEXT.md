@@ -2,7 +2,7 @@
 
 This document records the designer's intent, playtest feedback, and the reasons behind decisions, gathered from project conversations between February and December 2026. It supplements `TD3_README.md` (current controls, systems, and architecture) and the git history (what changed).
 
-Baseline: `main` at `bc5f7d1`, December 27, 2026. Latch readability is in progress on `cursor/latch-readability-c784`. When sources disagree, the designer's most recent decision wins, and the current code determines what the game actually does. Several early design documents were drafted by AI assistants and include ideas that were later simplified or parked.
+Baseline: `main` at `bc5f7d1`, December 27, 2026. Latch readability and conversion sit on `cursor/latch-readability-c784`. The designer chose to keep conversion of base and hybrid towers. When sources disagree, the designer's most recent decision wins, and the current code determines what the game actually does. Several early design documents were drafted by AI assistants and include ideas that were later simplified or parked.
 
 ## Where the project stands
 
@@ -27,7 +27,7 @@ The next phase, as stated on December 27, 2026, is to "begin to agentify this th
 | Pure | A tower merged from the same lineage. Pure merged towers are immune to latching. |
 | Hybrid | A tower merged from different compatible lineages. Stronger, but attracts enemy adaptation and can be latched. Only some combinations are compatible. |
 | Egrem | The result of confirming a wrong-tier merge. It costs gold, produces a Nanite Swarm, and disrupts the next wave. The designer sometimes writes "egram." Egrem kills also provide intel and can drop path tiles. |
-| Latch / soak | An Assimilator attaches to a tower and builds corruption. Completing it silences the tower and adds heat. Killing the Assimilator releases the tower. |
+| Latch / soak | An Assimilator attaches to a base or hybrid tower and builds corruption. During the soak the tower is suppressed. Completing it replaces that tower with a Nanite Swarm. Isolated base and hybrid towers can convert. Pure towers stay immune. Killing the Assimilator mid-soak leaves the original tower. |
 | Sort Directive / Compile | The algorithm-inspired rule chosen at the start of a run that orders and groups enemy waves. Compile is the selection screen. |
 | Loot bag | The limited shared inventory for path tiles and upgrades. |
 | Collective | Persistent upgrades purchased with Dilithium. |
@@ -71,7 +71,8 @@ The next phase, as stated on December 27, 2026, is to "begin to agentify this th
 - Early designs centered on Assimilators attacking hybrid walls, drilling through multiple layers, draining base integrity, or converting towers. The earlier live design used a temporary silence-and-heat soak.
 - Pure towers being immune is the intended counterplay.
 - Tower takeover and converting a corrupted tower into an egrem were set aside because conversion would overlap with the wrong-tier merge penalty. On December 27, 2026 the designer reopened conversion: a long tunable soak suppresses the tower, and a completed soak replaces it with a Nanite Swarm. Conversion does not spend gold or inject the usual egrem wave noise. Gold and HP stay unchanged.
-- On December 27, 2026 the designer chose latch readability as the next spike. The board and inspector show soak progress, stack count, and suppression.
+- Isolated base and hybrid towers next to the path can convert if nothing kills the latched Assimilator in time. Nearby towers can peel that Assimilator. Pure towers stay immune and can help peel.
+- Later on December 27, 2026 the designer reviewed that isolated-tower delete and chose to keep conversion of base and hybrid towers. The board and inspector show soak progress, stack count, and suppression.
 
 ### Controls and view
 
@@ -156,7 +157,7 @@ Use the project virtual environment on Windows PowerShell:
 
 For headless runs, set `SDL_VIDEODRIVER=dummy` and `SDL_AUDIODRIVER=dummy`. `App(headless=True, minimal_mode=True)` avoids writing user saves. `tools/sort_harness.py` is available for inspecting Sort Directives. `tools/playtest_harness.py` runs seeded `idle` / `greedy` / `merge` bots and reports wave, seconds, gold, leaks, merges, and latch events. Debug logging is controlled by `DEBUG` in `config.py`; the designer asked to keep logging available behind a toggle.
 
-On December 27, 2026, after the display-settings merge, the test suite had **295 passed and 3 skipped**. The latch conversion branch then had **302 passed and 3 skipped**:
+On December 27, 2026, after the display-settings merge, the test suite had **295 passed and 3 skipped**. The latch conversion branch then had **312 passed and 3 skipped**:
 
 - `tests/test_latch.py`: `test_stack_scaling`, `test_latch_progress`, and `test_integrity_drain` are skipped because they cover parked wall behavior.
 - Live tower latch is adjacent-only. Killing an Assimilator with current HP unlatches the tower.
@@ -174,12 +175,12 @@ If latching seems absent during play, check whether the wave is 9 or later (when
 
 ## Starting points for feature exploration
 
-The following are options drawn from earlier discussions. Latch readability is the active spike.
+The following are options drawn from earlier discussions. Latch conversion is the active spike, and the designer chose to keep it.
 
 1. **Automated playtesting:** Selected on December 27, 2026 as the first spike. `tools/playtest_harness.py` runs repeatable seeds, directives, and bot strategies and reports survival wave, duration, gold, leaks, merges, and latch events. Later spikes should compare against that baseline. A stronger bot can be added later; do not retune gold or HP to make the current bots survive.
 2. **Tower identity:** Selected on December 27, 2026 as the next spike after the harness, then merged to `main`. Neural stays a ramping single-target beam. Plasma bursts a small pack. Thermal keeps the line pierce. Signal Router slows the aimed tile. Quantum chips every enemy on the map. Single-target towers use First / Last / Strongest / Assimilator. Default is First. Gold and HP stay frozen.
 3. **Sort Directive depth:** Add more directives, mid-run ways to alter upcoming waves, or persistent upgrades tied to a directive.
-4. **Latch readability and stacking:** Selected on December 27, 2026. Readability landed first. The designer then chose conversion: a long soak suppresses the tower, and completion replaces it with a Nanite Swarm. `conversion_frames` is the tunable threshold.
+4. **Latch readability and stacking:** Selected on December 27, 2026. Readability landed first. The designer then chose conversion: a long soak suppresses the tower, and completion replaces it with a Nanite Swarm. Isolated base and hybrid towers can convert. Pure stays immune. Later the same day the designer kept that conversion. `conversion_frames` is the tunable threshold.
 5. **Display settings:** Merged to `main` on December 27, 2026. Settings saves Fullscreen or Desktop / 1280×720 / 1600×900 / 1920×1080. Menus and play share that mode.
 
 When proposing features, explain which player decision changes, how the feature interacts with merging, adaptation, inventory limits, and live combat, and which values should be exposed in Dev Tools.

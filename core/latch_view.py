@@ -15,8 +15,7 @@ def _living_latched(game) -> List[Any]:
 
 
 def tower_latch_state(game, tower) -> Dict[str, Any]:
-    """Soak / silence snapshot for one placed tower."""
-    silence = max(0, int(getattr(tower, "silence_frames", 0) or 0))
+    """Soak / suppress snapshot for one placed tower."""
     pos = (int(getattr(tower, "x", 0)), int(getattr(tower, "y", 0)))
     attached = [e for e in _living_latched(game) if tuple(getattr(e, "latch_target", ()) or ()) == pos]
     progress = 0.0
@@ -30,8 +29,6 @@ def tower_latch_state(game, tower) -> Dict[str, Any]:
         "suppressed": bool(attached),
         "progress": max(0.0, min(1.0, progress)),
         "stack": stack,
-        "silenced": silence > 0,
-        "silence_frames": silence,
         "vulnerable": bool(getattr(tower, "can_be_latched", lambda: False)()),
     }
 
@@ -64,9 +61,6 @@ def tower_latch_lines(state: Dict[str, Any]) -> List[str]:
         pct = int(round(100 * float(state.get("progress", 0.0) or 0.0)))
         stack = int(state.get("stack", 1) or 1)
         lines.append(f"Suppressed · soak {pct}% · stack {stack}")
-    elif state.get("silenced"):
-        frames = int(state.get("silence_frames", 0) or 0)
-        lines.append(f"Silenced {frames} frames")
     return lines
 
 
