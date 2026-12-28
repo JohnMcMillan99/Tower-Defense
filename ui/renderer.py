@@ -974,10 +974,14 @@ class Renderer:
             blit_in(self.screen, self.font_s, mod_txt, pygame.Rect(x, y, max_w, 14), (180, 160, 220), pad=0)
             y += 13
 
+        tell_col = (220, 150, 120)
         tell = preview.get("adaptation_tell") or ""
-        if tell and y <= rect.bottom - 14:
-            blit_in(self.screen, self.font_s, tell, pygame.Rect(x, y, max_w, 14), (220, 150, 120), pad=0)
-            y += 13
+        if tell:
+            y = self._draw_guide_tell(x, y, max_w, tell, tell_col, rect)
+        if "adaptation_tell_next" in preview:
+            nxt = preview.get("adaptation_tell_next") or ""
+            next_line = f"Next: {nxt}" if nxt else "Next: no adapt"
+            y = self._draw_guide_tell(x, y, max_w, next_line, tell_col, rect)
 
         for i, entry in enumerate(preview.get("waves", [])[:3]):
             stamp = L.GUIDE_NEXT_STAMP if i == 0 else L.GUIDE_PIP_STAMP
@@ -1036,6 +1040,28 @@ class Renderer:
         fill = int(bar_w * min(1.0, intel / intel_max))
         pygame.draw.rect(self.screen, (80, 180, 220), (x, y, fill, bar_h))
         pygame.draw.rect(self.screen, self.TEXT, (x, y, bar_w, bar_h), 1)
+
+    def _draw_guide_tell(self, x, y, max_w, text, color, rect):
+        """Wrap the adaptation tell in Round Guide. Returns the y after the last line."""
+        line_h = 13
+        max_lines = 4
+        lines = wrap_lines(self.font_s, text, max_w, max_lines=max_lines)
+        if not lines:
+            return y
+        block_h = line_h * len(lines)
+        if y + block_h > rect.bottom - 26:
+            return y
+        blit_wrapped(
+            self.screen,
+            self.font_s,
+            text,
+            pygame.Rect(x, y, max_w, block_h),
+            color,
+            pad=0,
+            line_h=line_h,
+            max_lines=max_lines,
+        )
+        return y + block_h
 
     def _blit_wrapped(self, text, font, color, x, y, max_width, line_h=13, max_lines=2):
         for line in wrap_lines(font, text, max_width, max_lines=max_lines):

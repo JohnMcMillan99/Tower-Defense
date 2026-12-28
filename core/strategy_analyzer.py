@@ -95,7 +95,7 @@ def lineage_factor(score, cfg=None, hooks=None):
 
 
 def tell_from_profile(profile) -> str:
-    """One HUD line matching adapt_to_profile math. Empty if the swarm has nothing to answer."""
+    """HUD tell matching adapt_to_profile math. Empty if the swarm has nothing to answer."""
     if not profile:
         return ""
     from config import ADAPTATION_CONFIG
@@ -103,16 +103,20 @@ def tell_from_profile(profile) -> str:
     pure = float(profile.get("_pure_exposure", 0) or 0)
     lin_cfg = ADAPTATION_CONFIG.get("lineage") or {}
     hooks = (profile or {}).get("_combat_hooks") or {}
-    best_tag = None
-    best_score = 0.0
+    adapted = []
     for tag, score in lineage_scores(profile).items():
-        if score > best_score:
-            best_tag, best_score = tag, score
-    lin_factor = lineage_factor(best_score, lin_cfg, hooks) if best_tag else 0.0
+        factor = lineage_factor(score, lin_cfg, hooks)
+        if factor > 0:
+            adapted.append((score, tag, factor))
+    adapted.sort(key=lambda item: (-item[0], item[1]))
 
     parts = []
-    if lin_factor > 0 and best_tag:
-        parts.append(f"Adapted: {best_tag} -{int(round(lin_factor * 100))}%")
+    for i, (_score, tag, factor) in enumerate(adapted):
+        pct = int(round(factor * 100))
+        if i == 0:
+            parts.append(f"Adapted: {tag} -{pct}%")
+        else:
+            parts.append(f"{tag} -{pct}%")
     if hybrid > 0:
         cfg = ADAPTATION_CONFIG.get("hybrid_exposure") or {}
         factor = min(hybrid * float(cfg.get("factor_per_point", 0.05)), float(cfg.get("max_factor", 0.5)))

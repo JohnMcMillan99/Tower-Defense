@@ -185,6 +185,38 @@ def test_tell_names_lineage():
     assert "-" in text
 
 
+def test_tell_names_every_lineage_over_min_score():
+    from core.strategy_analyzer import tell_from_profile
+    text = tell_from_profile({
+        "neural": 4.0,
+        "plasma": 3.0,
+        "thermal": 1.0,  # below min_score 1.5
+        "_hybrid_exposure": 0.0,
+        "_pure_exposure": 0.0,
+    })
+    lower = text.lower()
+    assert "neural" in lower
+    assert "plasma" in lower
+    assert "thermal" not in lower
+    assert text.startswith("Adapted: neural")
+    assert "plasma -" in lower
+
+
+def test_tell_keeps_hybrid_resist_and_speed_with_lineages():
+    from core.strategy_analyzer import tell_from_profile
+    text = tell_from_profile({
+        "neural": 2.0,
+        "plasma": 2.0,
+        "_hybrid_exposure": 4.0,
+        "_pure_exposure": 0.0,
+    })
+    lower = text.lower()
+    assert "neural" in lower
+    assert "plasma" in lower
+    assert "hybrids -20%" in lower
+    assert "+8% spd" in lower
+
+
 def _pure_at_gen(gen, name="Neural Processor"):
     layer = [Tower(0, 0, name) for _ in range(2 ** gen)]
     while len(layer) > 1:

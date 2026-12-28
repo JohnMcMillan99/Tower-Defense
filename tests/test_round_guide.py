@@ -129,8 +129,46 @@ def test_preview_names_hybrid_adaptation():
     g.towers.append(hybrid)
     preview = g.wave_manager.preview_upcoming()
     tell = preview.get("adaptation_tell") or ""
-    assert "hybrid" in tell.lower()
+    lower = tell.lower()
+    assert "hybrid" in lower
+    assert "neural" in lower
+    assert "plasma" in lower
     assert preview["hybrid_exposure"] > 0
+    assert "adaptation_tell_next" not in preview
+
+
+def test_preview_names_every_adapted_lineage():
+    from models.tower import Tower
+
+    g = Game(minimal_mode=True)
+    g.towers.extend([
+        Tower(0, 0, "Neural Processor"),
+        Tower(1, 0, "Neural Processor"),
+        Tower(2, 0, "Plasma Capacitor"),
+        Tower(3, 0, "Plasma Capacitor"),
+    ])
+    tell = (g.wave_manager.preview_upcoming().get("adaptation_tell") or "").lower()
+    assert "neural" in tell
+    assert "plasma" in tell
+
+
+def test_round_guide_tell_wraps_instead_of_ellipsizing():
+    import pygame
+    from ui.layout import UILayout
+    from ui.text import wrap_lines
+
+    pygame.font.init()
+    font_s = pygame.font.SysFont("consolas", 13, bold=True)
+    g = Game(minimal_mode=True)
+    L = UILayout(g)
+    inner_w = L.round_guide_rect(show_spl=False).w - 16
+    tell = "Adapted: neural -45% · plasma -45% · thermal -45% · signal -45% · quantum -45% · hybrids -50% · +40% spd"
+    lines = wrap_lines(font_s, tell, inner_w, max_lines=4)
+    assert len(lines) > 1
+    assert all(not line.endswith("...") for line in lines)
+    joined = " ".join(lines)
+    for token in ("neural", "plasma", "thermal", "signal", "quantum", "hybrids", "spd"):
+        assert token in joined
 
 
 def test_wave_start_toasts_adaptation():
@@ -149,4 +187,23 @@ def test_wave_start_toasts_adaptation():
     g.towers.append(hybrid)
     mid = g.wave_manager.preview_upcoming()
     assert mid["adaptation_tell"] == g.adaptation_tell
+    next_tell = (mid.get("adaptation_tell_next") or "").lower()
+    assert "hybrid" in next_tell
+    assert mid["adaptation_tell_next"] != mid["adaptation_tell"]
+
+
+def test_combat_next_tell_clears_when_grid_empties():
+    from models.tower import Tower
+
+    g = Game(minimal_mode=True)
+    hybrid = Tower.merge_towers(
+        Tower(0, 0, "Neural Processor"),
+        Tower(0, 0, "Plasma Capacitor"),
+    )
+    g.towers.append(hybrid)
+    g.wave_manager.start_next_wave(frame=10, forced=True)
+    g.towers.clear()
+    mid = g.wave_manager.preview_upcoming()
+    assert mid["adaptation_tell"] == g.adaptation_tell
+    assert mid.get("adaptation_tell_next") == ""
 
