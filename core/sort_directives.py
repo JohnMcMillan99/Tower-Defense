@@ -54,6 +54,31 @@ class PowerSortDirective:
         return chunk_by_sizes(sorted(raw_pool), wave_sizes)
 
 
+def cap_opening_assimilators(waves, cap, cap_waves):
+    """Keep early chunks at `cap` Assimilators by swapping extras later.
+
+    Wave sizes stay the same. The run pool stays the same multiset. Later
+    waves past `cap_waves` stay uncapped.
+    """
+    capped = [list(wave) for wave in waves]
+    cap = max(0, int(cap))
+    cap_waves = max(0, int(cap_waves))
+    for wi in range(min(cap_waves, len(capped))):
+        chunk = capped[wi]
+        assim_idxs = [i for i, drone in enumerate(chunk) if drone.enemy_type == "Assimilator"]
+        for idx in assim_idxs[cap:]:
+            swapped = False
+            for wj in range(wi + 1, len(capped)):
+                for j, other in enumerate(capped[wj]):
+                    if other.enemy_type != "Assimilator":
+                        chunk[idx], capped[wj][j] = capped[wj][j], chunk[idx]
+                        swapped = True
+                        break
+                if swapped:
+                    break
+    return capped
+
+
 class DescendingSpikeDirective:
     """Strong-first pressure: reverse power sort. Scout tell: early waves hard."""
 
@@ -62,7 +87,13 @@ class DescendingSpikeDirective:
 
     def restructure(self, raw_pool, wave_sizes, seed):
         _ = seed
-        return chunk_by_sizes(sorted(raw_pool, reverse=True), wave_sizes)
+        from config import SORT_CONFIG
+        waves = chunk_by_sizes(sorted(raw_pool, reverse=True), wave_sizes)
+        return cap_opening_assimilators(
+            waves,
+            SORT_CONFIG.get("spike_assim_cap", 2),
+            SORT_CONFIG.get("spike_assim_cap_waves", 8),
+        )
 
 
 class DroneBubbleDirective:

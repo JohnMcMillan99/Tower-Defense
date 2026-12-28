@@ -352,7 +352,7 @@ def _build_tables() -> List[Table]:
             ("mode",): ("live_always", "tft_timer", "auto_chain"),
         }),
         Table("waves", "Waves", "How many enemies spawn and how fast HP grows.", cfg.WAVE_CONFIG),
-        Table("sort", "Sort", "Directive pool and planned wave count.", cfg.SORT_CONFIG, enums={
+        Table("sort", "Sort", "Directive pool, planned waves, and Descending Spike Assimilator cap.", cfg.SORT_CONFIG, enums={
             ("default_directive",): tuple(list_directives()),
         }),
         Table("directive_combat", "Sort combat", "Per-directive latch / adapt / speed hooks.", cfg.DIRECTIVE_COMBAT),

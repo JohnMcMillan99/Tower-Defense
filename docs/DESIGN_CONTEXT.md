@@ -2,7 +2,7 @@
 
 This document records the designer's intent, playtest feedback, and the reasons behind decisions, gathered from project conversations between February and December 2026. It supplements `TD3_README.md` (current controls, systems, and architecture) and the git history (what changed).
 
-Baseline: `main` at `67ab001`, December 27, 2026. Latch readability, conversion, and the milestone 1-of-3 draft are on `main`. Heat cleanup with real EMP / EMI stun is the active spike on `cursor/heat-cleanup-d31b`. When sources disagree, the designer's most recent decision wins, and the current code determines what the game actually does. Several early design documents were drafted by AI assistants and include ideas that were later simplified or parked.
+Baseline: `main` at `a9f0112`, December 27, 2026. Latch readability, conversion, the milestone 1-of-3 draft, and heat cleanup with real EMP / EMI stun are on `main`. The Descending Spike opening Assimilator cap is the active spike on `cursor/spike-assim-cap-d31b`. When sources disagree, the designer's most recent decision wins, and the current code determines what the game actually does. Several early design documents were drafted by AI assistants and include ideas that were later simplified or parked.
 
 ## Where the project stands
 
@@ -51,12 +51,14 @@ The next phase, as stated on December 27, 2026, is to "begin to agentify this th
 - Loot goes directly into inventory. The designer considered dropping items onto the map for the player to pick up and said they did not love that idea.
 - On December 27, 2026 the designer approved a milestone 1-of-3 draft. Mini-boss and boss WaveClear now offer one path tile and two unique upgrades; the player keeps exactly one. There is no skip and no reroll. Auto waits for the pick. A full bag skips the draft and records one miss. Egrem tile drops still go straight into the bag. Gold and HP stay frozen.
 - Later on December 27, 2026 the designer approved heat cleanup and chose to make stun real. Towers heat only on actual shots, heat cools, overheat cooldown is not wiped, and upgrade `heat_delta` applies. Cooling Heatsink cools nearby towers. Fire-rate upgrades divide cooldown so +fire rate shoots faster. EMP Discharge stuns enemies in Plasma burst range. EMI Filter stuns fast enemies on hit. Inductive Trap, Laser Diode Focus, Rectifier Shield, and Nanite Antivirus no longer advertise pull, pierce, debuff block, or +1 gold. Pull, extra pierce, and kill gold stay unimplemented. Bag apply stays free; loot tooltips hide apply cost. Gold and HP stay frozen. Sort disruption stays parked as a later run modifier.
+- Later the same day the designer said Descending Spike was too hard because the reverse sort dumped a full wave of Assimilators onto a board with too few towers to occupy them. They approved an opening cap: after reverse-sort and chunk, Descending Spike waves 1–8 may contain at most 2 Assimilators. Extra Assimilators swap with the nearest later non-Assimilator. Wave size and the run pool stay the same. Waves 9+ stay uncapped. Other directives, gold, HP, and latch stay unchanged. `spike_assim_cap` and `spike_assim_cap_waves` are the tunables.
 - The designer has twice reported that the game gives far too much gold, in July and October 2026. In between, they said gold and Dilithium balancing could wait while features were being built. Treat current economy values as provisional.
 
 ### Sort Directives and intel
 
 - Every run draws from a common pool of enemies, and each Sort Directive approaches that pool differently. Pre-run modifiers change the pool. The designer sees this as a foundation for many additional layers, including abilities and persistent upgrades.
 - Each directive should create a distinct pattern based on how its algorithm behaves, rather than simply sorting enemies by power.
+- Descending Spike still reverse-sorts by power, but the opening is no longer an Assimilator wall. Waves 1–8 keep at most `spike_assim_cap` Assimilators (default 2) so early towers can occupy the latch threats. Other strong enemies fill the rest of those waves.
 - The designer wants intel to progressively reveal upcoming waves, somewhat like seeing the next pieces in Tetris, or to show likelihoods because the ordering can change. They specifically suggested tying intel to egrems.
 - The original Sort Directive proposal also included mid-run items that disrupt or reorder waves, hidden directives with higher risk and reward, and directive-specific unlocks. These are exploration ideas, not committed features.
 
@@ -159,7 +161,7 @@ Use the project virtual environment on Windows PowerShell:
 
 For headless runs, set `SDL_VIDEODRIVER=dummy` and `SDL_AUDIODRIVER=dummy`. `App(headless=True, minimal_mode=True)` avoids writing user saves. `tools/sort_harness.py` is available for inspecting Sort Directives. `tools/playtest_harness.py` runs seeded `idle` / `greedy` / `merge` bots and reports wave, seconds, gold, leaks, merges, and latch events. Debug logging is controlled by `DEBUG` in `config.py`; the designer asked to keep logging available behind a toggle.
 
-On December 27, 2026, after the display-settings merge, the test suite had **295 passed and 3 skipped**. The latch conversion branch then had **312 passed and 3 skipped**. The milestone 1-of-3 draft on `main` has **323 passed and 3 skipped**. The heat-cleanup branch has **337 passed and 3 skipped**:
+On December 27, 2026, after the display-settings merge, the test suite had **295 passed and 3 skipped**. The latch conversion branch then had **312 passed and 3 skipped**. The milestone 1-of-3 draft on `main` has **323 passed and 3 skipped**. Heat cleanup on `main` has **337 passed and 3 skipped**. The Descending Spike Assimilator-cap branch has **345 passed and 3 skipped**:
 
 - `tests/test_latch.py`: `test_stack_scaling`, `test_latch_progress`, and `test_integrity_drain` are skipped because they cover parked wall behavior.
 - Live tower latch is adjacent-only. Killing an Assimilator with current HP unlatches the tower.
@@ -173,11 +175,11 @@ First harness baseline the same day, PowerSort, seeds 1/7/42, current gold and H
 
 `pytest.ini` excludes old manual scripts in `tests/` that open a display.
 
-If latching seems absent during play, check whether the wave is 9 or later (when Assimilators first appear) and whether base or hybrid towers are near the path. Pure merged towers are immune by design. Enable `LATCH_CONFIG["debug"]` or inspect `game.latch_stats`. After the September rendering fix, the designer said latching worked "to an extent."
+If latching seems absent during play, check the directive and whether base or hybrid towers are near the path. Power Sort usually waits until later waves. Descending Spike can show Assimilators in wave 1, capped at 2 through wave 8. Pool generation still unlocks Assimilators at origin wave 9. Pure merged towers are immune by design. Enable `LATCH_CONFIG["debug"]` or inspect `game.latch_stats`. After the September rendering fix, the designer said latching worked "to an extent."
 
 ## Starting points for feature exploration
 
-The following are options drawn from earlier discussions. Latch conversion and the milestone 1-of-3 draft landed on `main`. Heat cleanup with real stun is the active spike. Sort disruption stays parked as a later run modifier.
+The following are options drawn from earlier discussions. Latch conversion, the milestone 1-of-3 draft, and heat cleanup landed on `main`. The Descending Spike opening Assimilator cap is the active spike. Sort disruption stays parked as a later run modifier.
 
 1. **Automated playtesting:** Selected on December 27, 2026 as the first spike. `tools/playtest_harness.py` runs repeatable seeds, directives, and bot strategies and reports survival wave, duration, gold, leaks, merges, and latch events. Later spikes should compare against that baseline. A stronger bot can be added later; do not retune gold or HP to make the current bots survive.
 2. **Tower identity:** Selected on December 27, 2026 as the next spike after the harness, then merged to `main`. Neural stays a ramping single-target beam. Plasma bursts a small pack. Thermal keeps the line pierce. Signal Router slows the aimed tile. Quantum chips every enemy on the map. Single-target towers use First / Last / Strongest / Assimilator. Default is First. Gold and HP stay frozen.
@@ -185,7 +187,8 @@ The following are options drawn from earlier discussions. Latch conversion and t
 4. **Latch readability and stacking:** Selected on December 27, 2026. Readability landed first. The designer then chose conversion: a long soak suppresses the tower, and completion replaces it with a Nanite Swarm. Isolated base and hybrid towers can convert. Pure stays immune. Later the same day the designer kept that conversion. `conversion_frames` is the tunable threshold.
 5. **Display settings:** Merged to `main` on December 27, 2026. Settings saves Fullscreen or Desktop / 1280×720 / 1600×900 / 1920×1080. Menus and play share that mode.
 6. **Milestone 1-of-3 draft:** Merged to `main` on December 27, 2026. Mini-boss and boss clears offer one path tile and two unique upgrades. The player keeps one. Gold and HP stay frozen.
-7. **Heat cleanup:** Selected on December 27, 2026 after the draft landed. Heat and overheat become real, fire-rate upgrades shoot faster, EMP / EMI stun is live, and leftover card text is rewritten. Pull, extra pierce, and kill gold stay out. Gold and HP stay frozen.
+7. **Heat cleanup:** Merged to `main` on December 27, 2026. Heat and overheat become real, fire-rate upgrades shoot faster, EMP / EMI stun is live, and leftover card text is rewritten. Pull, extra pierce, and kill gold stay out. Gold and HP stay frozen.
+8. **Descending Spike Assimilator cap:** Selected on December 27, 2026 after heat landed. Opening waves 1–8 keep at most 2 Assimilators. Other directives, gold, HP, and latch stay unchanged.
 
 When proposing features, explain which player decision changes, how the feature interacts with merging, adaptation, inventory limits, and live combat, and which values should be exposed in Dev Tools.
 

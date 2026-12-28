@@ -114,7 +114,7 @@ Compile picks the run's wave order **and** a combat hook (`DIRECTIVE_COMBAT` in 
 | Directive | Wave shape | Combat hook |
 |-----------|------------|-------------|
 | Power Sort | Weak → strong | Slightly less lineage resist |
-| Descending Spike | Hard open | Lineage adapt starts sooner |
+| Descending Spike | Hard open. Waves 1–8 keep at most 2 Assimilators | Lineage adapt starts sooner |
 | Drone Bubble | Local shuffles | Lower latch chance |
 | Assimilation Merge | Mono runs, then mash | Higher latch chance |
 | Pivot Partition | Tease, elite, high side | Faster latch fill |

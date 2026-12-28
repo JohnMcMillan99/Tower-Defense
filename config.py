@@ -282,6 +282,9 @@ SORT_CONFIG = {
     "force_directive": None,
     "force_modifiers": None,
     "force_hidden": None,
+    # Descending Spike only: opening waves keep at most this many Assimilators.
+    "spike_assim_cap": 2,
+    "spike_assim_cap_waves": 8,
 }
 
 # Remappable actions. Values are pygame.key.name() strings (escape, return, n).
