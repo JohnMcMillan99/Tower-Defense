@@ -121,11 +121,11 @@ Compile picks the run's wave order **and** a combat hook (`DIRECTIVE_COMBAT` in 
 | Priority Extract | Clumps then a pop | Hybrid speed up |
 | Resistance Bucket | Type-tagged stretches | Stronger lineage resist |
 
-Round Guide shows intel (Contact → Scan → Tap → Matrix). Egrem kills raise intel and can scramble the next forecast.
+Round Guide shows intel (Contact → Scan → Tap → Matrix) and the swarm tell: every lineage over the adapt threshold, plus hybrid resist and speed. The tell wraps in the strip. During combat it keeps this wave's frozen tell and adds a live `Next:` tell from the current grid. Egrem kills raise intel and can scramble the next forecast.
 
 ### Combat depth (live)
 
-- **Adaptation** — each wave, the swarm resists the lineages and hybrid tags you stacked. Mono boards get eaten.
+- **Adaptation** — each wave, the swarm resists the lineages and hybrid tags you stacked. Mono boards get eaten. Round Guide lists every resisted lineage and, during combat, the live next-wave tell.
 - **Latch** — Assimilators stick to adjacent **towers** (not walls). Distant towers are not latch targets. During the soak the tower is suppressed. A completed soak replaces that tower with a Nanite Swarm. Killing the virus mid-soak unlatches and leaves the tower. Pure merges and egrems are immune. `conversion_frames` sets how long one Assimilator needs. The board and inspector show soak progress and stack count.
 - **View** — locked fitted board. Settings chooses fullscreen or a window size; placing tiles shrinks TILE so the whole path stays on screen, including below the 16px comfort floor if needed. No zoom or pan.
 - **Path tiles** — placing a tile lengthens the track (more shots, more latch surface).

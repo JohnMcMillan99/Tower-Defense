@@ -52,7 +52,7 @@ class UILayout:
     BTN_H = 28
     MERGE_PAD = (13, 8)
     GUIDE_W = 180
-    GUIDE_H = 188
+    GUIDE_H = 262
     GUIDE_NEXT_STAMP = 26
     GUIDE_PIP_STAMP = 14
 

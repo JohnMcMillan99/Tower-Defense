@@ -210,13 +210,17 @@ class WaveManager:
                 result["modifier_labels"] = [
                     MODIFIER_DEFS[m]["name"] for m in setup.modifier_ids if m in MODIFIER_DEFS
                 ]
+        live_profile = attach_combat_hooks(
+            self.game, self.strategy_analyzer.analyze(self.game, force=True)
+        )
         if self.game.wave_active and self._strategy_profile:
             profile = self._strategy_profile
+            result["adaptation_tell"] = tell_from_profile(profile)
+            # Live grid snapshot for the wave that has not started yet.
+            result["adaptation_tell_next"] = tell_from_profile(live_profile)
         else:
-            profile = attach_combat_hooks(
-                self.game, self.strategy_analyzer.analyze(self.game, force=True)
-            )
-        result["adaptation_tell"] = tell_from_profile(profile)
+            profile = live_profile
+            result["adaptation_tell"] = tell_from_profile(profile)
         result["hybrid_exposure"] = float(profile.get("_hybrid_exposure", 0) or 0)
         return result
 
