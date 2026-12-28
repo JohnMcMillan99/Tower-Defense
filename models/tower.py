@@ -12,6 +12,7 @@ def _type_to_slug(name):
 class Tower:
     UPGRADE_CAPACITY = 3
     _data_loader = None  # set once by Game.__init__
+    default_target_mode = "first"
 
     BASE_TYPES = {
         "Neural Processor": {"dmg": 6,  "range": 2, "fire_rate": 1, "display": "Neural Processor", "fire_type": "TargetBeam"},
@@ -60,7 +61,8 @@ class Tower:
         # Fire type specific attributes
         self.beam_targets = {}      # For Beam: enemy_id: (damage_per_frame, frames_applied)
         self.track_direction = 0    # For Track: 0=N, 1=E, 2=S, 3=W
-        self.target_mode = "first"  # first | last | strongest | assimilator
+        mode = getattr(Tower, "default_target_mode", "first") or "first"
+        self.target_mode = mode if self.uses_target_mode() else "first"  # first | last | strongest | assimilator
 
         # Egrem spawning state (only set for Egrem towers)
         self.egrem_source_types = []  # List of base_type strings that created this egrem

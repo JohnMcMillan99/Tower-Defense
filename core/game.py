@@ -70,6 +70,24 @@ class Game:
         self.selected_loot = None  # index into loot_bag (tile or upgrade)
         log_debug("Shop and bench initialized", location="game.py")
         self.selected_tile_rotation = 0  # 0, 90, 180, 270 degrees
+        self.collective_ids = set()
+        self.conversion_frames = None
+        self.hold_card = False
+        self.shop_locked = [False] * 5
+        self.tile_facing = False
+        self.last_tile_rotation = 0
+        self.merge_caption = False
+        self.draft_traits = False
+        self.peel_mark = False
+        self.curve_bias = False
+        self.clear_stamp = False
+        self.egrem_spark = False
+        self.egrem_spark_used = False
+        self.egrem_intel_gain = None
+        self.deep_contact = False
+        self.hidden_scan = False
+        self.compile_reroll = False
+        Tower.default_target_mode = "first"
         self.run_over_reason = None  # None | defeat | forfeit | victory
         self.on_wave_cleared = None
         self.on_run_over = None
@@ -276,6 +294,9 @@ class Game:
         for tier in tiers:
             if self.intel >= tier.get("min", 0):
                 chosen = tier
+        if getattr(self, "deep_contact", False) and int(chosen.get("min", 0) or 0) == 0:
+            chosen = dict(chosen)
+            chosen["horizon"] = 2
         return chosen
 
     # Backward-compatible aliases used during UI migration
@@ -494,7 +515,23 @@ class Game:
         # Order tile cells from entry to exit via BFS within the tile
         from collections import deque
         ordered = []
-        if entry is not None:
+        if not tile_endpoints and entry is not None:
+            # Loop: walk every path cell so the appended polyline matches the tile.
+            ordered = [entry]
+            unused = set(tile_cells) - {entry}
+            while unused:
+                cur = ordered[-1]
+                nxt = None
+                for dx, dy in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+                    nb = (cur[0] + dx, cur[1] + dy)
+                    if nb in unused:
+                        nxt = nb
+                        break
+                if nxt is None:
+                    break
+                ordered.append(nxt)
+                unused.remove(nxt)
+        elif entry is not None:
             queue = deque([entry])
             visited = {entry}
             came_from = {entry: None}

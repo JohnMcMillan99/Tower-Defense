@@ -460,6 +460,9 @@ class Renderer:
                 max(2, int(3 * z)),
             )
             pygame.draw.rect(self.screen, (210, 80, 255), cell.inflate(-2, -2), max(2, int(3 * z)))
+            if getattr(self.game, "peel_mark", False):
+                pulse = 2 + int(2 * abs(((self.game.current_frame // 8) % 6) - 3))
+                pygame.draw.rect(self.screen, (255, 220, 90), cell.inflate(pulse, pulse), max(2, int(2 * z)))
             bar_h = max(5, int(6 * z))
             bar = pygame.Rect(cell.x + 3, cell.bottom - bar_h - 2, max(8, cell.w - 6), bar_h)
             pygame.draw.rect(self.screen, (20, 12, 28), bar)
@@ -561,6 +564,9 @@ class Renderer:
             if card:
                 _inner, glyph, name, cost = self._card_slots(r)
                 blit_glyph(self.screen, card["type"], glyph, pad=2)
+                locked = list(getattr(self.game, "shop_locked", None) or [])
+                if i < len(locked) and locked[i]:
+                    blit_in(self.screen, self.font_s, "LOCK", pygame.Rect(r.x, r.y, r.w, 14), (230, 200, 90), align="right", pad=4)
                 blit_wrapped(
                     self.screen,
                     getattr(self, "font_title", self.font_s),
@@ -1549,11 +1555,17 @@ class Renderer:
             tag_col = (40, 70, 90) if isinstance(item, dict) else (70, 50, 90)
             pygame.draw.rect(self.screen, tag_col, (inner.x, inner.y, inner.w, tag_h), border_radius=3)
             blit_in(self.screen, self.font_s, f"{i + 1}  {tag}", pygame.Rect(inner.x, inner.y, inner.w, tag_h), (220, 220, 240), pad=CARD_PAD)
+            label = offer_label(item)
+            if getattr(self.game, "draft_traits", False) and isinstance(item, str):
+                from data.upgrades import UPGRADE_DEFS
+                traits = (UPGRADE_DEFS.get(item) or {}).get("traits") or []
+                if traits:
+                    label = f"{label} · {', '.join(traits)}"
             name_rect = pygame.Rect(inner.x, inner.y + tag_h + 6, inner.w, max(18, inner.bottom - inner.y - tag_h - 8))
             blit_wrapped(
                 self.screen,
                 getattr(self, "font_title", self.font_s),
-                offer_label(item),
+                label,
                 name_rect,
                 self.TEXT,
                 pad=4,

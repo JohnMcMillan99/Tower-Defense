@@ -214,13 +214,22 @@ class SortOffer:
         self.modifier_ids = [m for m in (modifier_ids or []) if m in MODIFIER_DEFS]
 
     @classmethod
-    def roll(cls, seed: Optional[int] = None, meta: Optional[dict] = None) -> "SortOffer":
+    def roll(
+        cls,
+        seed: Optional[int] = None,
+        meta: Optional[dict] = None,
+        offer_count: int = 3,
+        include_power_sort: bool = False,
+    ) -> "SortOffer":
         meta = meta or META_UNLOCK_STUBS
         seed = int(seed if seed is not None else random.randint(0, 2**31 - 1))
         rng = random.Random(seed ^ 0x50B7)
         names = list(unlocked_directives(meta))
         rng.shuffle(names)
-        picks = names[:3] if len(names) >= 3 else names
+        count = max(1, min(int(offer_count or 3), len(names) or 1))
+        picks = names[:count] if names else ["PowerSort"]
+        if include_power_sort and "PowerSort" in names and "PowerSort" not in picks:
+            picks[-1] = "PowerSort"
         mods_pool = unlocked_modifiers(meta)
         n = rng.randint(0, min(2, len(mods_pool))) if mods_pool else 0
         mods = rng.sample(mods_pool, n) if n else []

@@ -1,6 +1,14 @@
 """Collective: Dilithium spends, unlocks install on New Run, profile can persist."""
 from core.app import App, SCREEN_RUN_SELECT
-from core.collective import try_buy, stubs, apply_to_run, CURRENCY
+from core.collective import (
+    try_buy,
+    stubs,
+    apply_to_run,
+    CURRENCY,
+    ensure_shop,
+    shop_offerings,
+    card_by_id,
+)
 from core.save import MemorySaveStore
 from config import HUD_CONFIG, ECONOMY_CONFIG, BENCH_CONFIG
 
@@ -9,17 +17,19 @@ def test_collective_buy_requires_dilithium():
     app = App(headless=True, minimal_mode=True)
     app.select_slot(0)
     p = app.save_store.profile(0)
+    ensure_shop(p)
     assert p.dilithium == 0
-    msg = try_buy(p, "bench_slot_1")
+    first = shop_offerings(p)[0]
+    msg = try_buy(p, first["id"], slot=0)
     assert CURRENCY in msg
     assert "Insufficient" in msg
     assert p.unlock_ids == []
-    p.dilithium = 100
-    msg = try_buy(p, "bench_slot_1")
+    p.dilithium = first["cost"]
+    msg = try_buy(p, first["id"], slot=0)
     assert "installed" in msg
-    assert "bench_slot_1" in p.unlock_ids
+    assert first["id"] in p.unlock_ids
     assert p.dilithium == 0
-    assert try_buy(p, "bench_slot_1").startswith("Aux Rack")
+    assert try_buy(p, first["id"], slot=0).startswith(first["name"]) or "Sold out" in try_buy(p, first["id"], slot=0)
 
 
 def test_unlocks_apply_on_new_run():
@@ -78,6 +88,14 @@ def test_hud_toggles_flip_shared_config():
     HUD_CONFIG["enemy_names"] = True
 
 
-def test_stub_ids_match_yaml_l4_slice():
+def test_catalog_has_thirty_live_patches():
     ids = {c["id"] for c in stubs()}
-    assert ids == {"bench_slot_1", "reroll_cheap", "start_gold_1"}
+    assert len(ids) == 30
+    assert {"bench_slot_1", "reroll_cheap", "start_gold_1"} <= ids
+    assert card_by_id("bench_slot_1")["cost"] == 330
+    assert card_by_id("bench_slot_2")["cost"] == 350
+    costs = [c["cost"] for c in stubs()]
+    assert costs == sorted(costs)
+    high = max(c["cost"] for c in stubs() if c["id"] not in ("bench_slot_1", "bench_slot_2") and c["cost"] <= 280)
+    assert card_by_id("bench_slot_1")["cost"] > high
+    assert card_by_id("bench_slot_2")["cost"] > card_by_id("bench_slot_1")["cost"]
