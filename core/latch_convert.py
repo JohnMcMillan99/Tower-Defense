@@ -37,9 +37,10 @@ def convert_tower_to_swarm(game, tower) -> Optional[object]:
     from models.tower import Tower
 
     swarm = Tower(int(tower.x), int(tower.y), "Nanite Swarm")
+    swarm.merge_generation = int(getattr(tower, "merge_generation", 0) or 0)
     swarm.egrem_source_types = egrem_source_types(tower)
-    swarm._configure_egrem_spawning()
     swarm.game = game
+    swarm._configure_egrem_spawning()
     swarm.gold_invested = int(getattr(tower, "gold_invested", 0) or 0)
     towers[towers.index(tower)] = swarm
     grid = getattr(game, "grid", None)

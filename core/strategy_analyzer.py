@@ -94,49 +94,116 @@ def lineage_factor(score, cfg=None, hooks=None):
     return min(factor, float(cfg.get("max_factor", 0.45)))
 
 
+def assimilators_adapt() -> bool:
+    """True when adaptation belongs to Assimilators, False for the whole-swarm rule."""
+    from config import ADAPTATION_CONFIG
+    return ADAPTATION_CONFIG.get("mode", "assimilator") != "swarm"
+
+
+def adaptation_toast() -> bool:
+    """Mid-screen wave-start popup. Off by default; Round Guide still shows the tell."""
+    from config import ADAPTATION_CONFIG
+    return bool(ADAPTATION_CONFIG.get("toast", False))
+
+
+def others_share() -> float:
+    """Share of the swarm-wide resist and speed that ordinary enemies use."""
+    from config import ADAPTATION_CONFIG
+    if not assimilators_adapt():
+        return 1.0
+    return max(0.0, float(ADAPTATION_CONFIG.get("others_share", 0.75)))
+
+
+def weakness_mult() -> float:
+    from config import ADAPTATION_CONFIG
+    cfg = ADAPTATION_CONFIG.get("assimilator") or {}
+    return float(cfg.get("weakness_mult", 1.5))
+
+
+def tuning_from_profile(profile):
+    """(lineage, resist) an Assimilator spawns with. (None, 0.0) if the board is too small to read."""
+    scores = lineage_scores(profile)
+    if not scores:
+        return None, 0.0
+    tag, score = min(scores.items(), key=lambda item: (-item[1], item[0]))
+    factor = lineage_factor(score, hooks=(profile or {}).get("_combat_hooks"))
+    return (tag, factor) if factor > 0 else (None, 0.0)
+
+
+def hybrid_exposure_factors(profile):
+    """(resist, speed bonus) from hybrid exposure at wave start."""
+    from config import ADAPTATION_CONFIG
+    cfg = ADAPTATION_CONFIG.get("hybrid_exposure") or {}
+    hybrid = float((profile or {}).get("_hybrid_exposure", 0) or 0)
+    hooks = (profile or {}).get("_combat_hooks") or {}
+    resist = min(hybrid * float(cfg.get("factor_per_point", 0.05)), float(cfg.get("max_factor", 0.5)))
+    speed = min(
+        hybrid * float(cfg.get("speed_boost_per_point", 0.02)) * float(hooks.get("hybrid_speed_mult", 1.0)),
+        float(cfg.get("max_speed_boost", 0.4)),
+    )
+    return resist, speed
+
+
 def tell_from_profile(profile) -> str:
     """HUD tell matching adapt_to_profile math. Empty if the swarm has nothing to answer."""
     if not profile:
         return ""
+    if assimilators_adapt():
+        return _assimilator_tell(profile)
+    return _swarm_tell(profile)
+
+
+def _assimilator_tell(profile) -> str:
+    tag, factor = tuning_from_profile(profile)
+    parts = []
+    if tag:
+        parts.append(f"Assimilators: tuned {tag} -{int(round(factor * 100))}%")
+        bonus = int(round((weakness_mult() - 1.0) * 100))
+        if bonus > 0:
+            parts.append(f"other lines +{bonus}%")
+    resist, speed = hybrid_exposure_factors(profile)
+    if resist > 0:
+        parts.append(f"hybrids -{int(round(resist * 100))}%" if parts else f"Assimilators: hybrids -{int(round(resist * 100))}%")
+    if speed > 0:
+        parts.append(f"+{int(round(speed * 100))}% spd")
+    share = others_share()
+    others = _resist_tell(profile, "Others", share) if share > 0 else ""
+    if others:
+        parts.append(others)
+    if parts:
+        return " · ".join(parts)
+    if float(profile.get("_pure_exposure", 0) or 0) > 0:
+        return "Pure lines latch-safe"
+    return ""
+
+
+def _swarm_tell(profile) -> str:
+    text = _resist_tell(profile, "Adapted", 1.0)
+    if text:
+        return text
+    if float(profile.get("_pure_exposure", 0) or 0) > 0:
+        return "Pure lines latch-safe"
+    return ""
+
+
+def _resist_tell(profile, label, share) -> str:
+    """Every resisted lineage plus hybrid resist and speed, scaled like Enemy.adapt_to_profile."""
     from config import ADAPTATION_CONFIG
-    hybrid = float(profile.get("_hybrid_exposure", 0) or 0)
-    pure = float(profile.get("_pure_exposure", 0) or 0)
     lin_cfg = ADAPTATION_CONFIG.get("lineage") or {}
     hooks = (profile or {}).get("_combat_hooks") or {}
     adapted = []
     for tag, score in lineage_scores(profile).items():
-        factor = lineage_factor(score, lin_cfg, hooks)
+        factor = lineage_factor(score, lin_cfg, hooks) * share
         if factor > 0:
             adapted.append((score, tag, factor))
     adapted.sort(key=lambda item: (-item[0], item[1]))
 
-    parts = []
-    for i, (_score, tag, factor) in enumerate(adapted):
-        pct = int(round(factor * 100))
-        if i == 0:
-            parts.append(f"Adapted: {tag} -{pct}%")
-        else:
-            parts.append(f"{tag} -{pct}%")
-    if hybrid > 0:
-        cfg = ADAPTATION_CONFIG.get("hybrid_exposure") or {}
-        factor = min(hybrid * float(cfg.get("factor_per_point", 0.05)), float(cfg.get("max_factor", 0.5)))
-        speed = min(
-            hybrid * float(cfg.get("speed_boost_per_point", 0.02)) * float(hooks.get("hybrid_speed_mult", 1.0)),
-            float(cfg.get("max_speed_boost", 0.4)),
-        )
-        resist_pct = int(round(factor * 100))
-        speed_pct = int(round(speed * 100))
-        if resist_pct > 0 or speed_pct > 0:
-            if parts:
-                if resist_pct > 0:
-                    parts.append(f"hybrids -{resist_pct}%")
-            else:
-                parts.append(f"Adapted: hybrids -{resist_pct}%")
-            if speed_pct > 0:
-                parts.append(f"+{speed_pct}% spd")
-    if parts:
-        return " · ".join(parts)
-    if pure > 0:
-        return "Pure lines latch-safe"
-    return ""
-
+    parts = [f"{tag} -{int(round(factor * 100))}%" for _score, tag, factor in adapted]
+    resist, speed = hybrid_exposure_factors(profile)
+    resist_pct = int(round(resist * share * 100))
+    speed_pct = int(round(speed * share * 100))
+    if resist_pct > 0:
+        parts.append(f"hybrids -{resist_pct}%")
+    if speed_pct > 0:
+        parts.append(f"+{speed_pct}% spd")
+    return f"{label}: " + " · ".join(parts) if parts else ""

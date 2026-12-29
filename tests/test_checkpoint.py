@@ -75,6 +75,8 @@ def test_restore_keeps_converted_nanite_swarm():
     assert restored_swarm.x == 3 and restored_swarm.y == 3
     assert restored.grid[3][3] == "N"
     assert restored_swarm.egrem_source_types == ["Neural Processor", "Plasma Capacitor"]
+    assert restored_swarm.egrem_lineages == ["Neural Processor", "Plasma Capacitor"]
+    assert restored_swarm.merge_generation == 1
     assert restored_swarm.egrem_spawn_interval > 0
     assert restored_swarm.gold_invested == 7
     assert restored.gold == gold

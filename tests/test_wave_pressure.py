@@ -29,6 +29,7 @@ def test_unlocks_read_live_types(monkeypatch):
 
 
 def test_adapt_uses_adaptation_config(monkeypatch):
+    monkeypatch.setitem(ADAPTATION_CONFIG, "mode", "swarm")
     monkeypatch.setitem(ADAPTATION_CONFIG["hybrid_exposure"], "factor_per_point", 0.1)
     monkeypatch.setitem(ADAPTATION_CONFIG["hybrid_exposure"], "max_factor", 0.5)
     e = Enemy([(0, 0), (1, 0)], "Drone", 1)

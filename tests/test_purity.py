@@ -120,6 +120,12 @@ def test_can_merge_different_tier():
     assert Tower.can_merge(t0, t1) is False
 
 
+def test_cannot_merge_nanite_swarms():
+    a = Tower(0, 0, "Nanite Swarm")
+    b = Tower(1, 0, "Nanite Swarm")
+    assert Tower.can_merge(a, b) is False
+
+
 def test_get_display_name_pure_gen1():
     """Pure gen1 -> '{base_type} Enhanced'."""
     t1 = Tower(0, 0, "Neural Processor")

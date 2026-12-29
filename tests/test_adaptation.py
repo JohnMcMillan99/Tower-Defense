@@ -1,6 +1,7 @@
 import pytest
 from models.tower import Tower
 from models.enemy import Enemy
+from config import ADAPTATION_CONFIG
 from core.strategy_analyzer import StrategyAnalyzer
 from data.loader import DataLoader
 
@@ -11,6 +12,12 @@ def setup_loader():
     Tower.set_data_loader(loader)
     yield
     Tower._data_loader = None
+
+
+@pytest.fixture
+def swarm_mode(monkeypatch):
+    """Whole-wave adaptation, as it worked before Assimilators took it over."""
+    monkeypatch.setitem(ADAPTATION_CONFIG, "mode", "swarm")
 
 
 class MockGame:
@@ -61,7 +68,7 @@ def test_analyzer_pure_exposure():
     assert profile["_hybrid_exposure"] == 0.0
 
 
-def test_adapt_to_profile_sets_resistances():
+def test_adapt_to_profile_sets_resistances(swarm_mode):
     """adapt_to_profile with hybrid exposure sets resistance entries."""
     e = Enemy([(0, 0), (1, 0)], "Drone", 1)
     profile = {"_hybrid_exposure": 5.0}
@@ -105,7 +112,7 @@ def test_get_resistance_no_match():
     assert e.health == base_hp - 10
 
 
-def test_speed_mult_after_adaptation():
+def test_speed_mult_after_adaptation(swarm_mode):
     """Adapted enemies get speed_mult > 1.0 based on hybrid exposure."""
     e = Enemy([(0, 0), (1, 0)], "Drone", 1)
     profile = {"_hybrid_exposure": 10.0}
@@ -160,7 +167,7 @@ def test_one_tower_does_not_trigger_lineage_adapt():
     assert e.get_resistance(["neural"]) == 1.0
 
 
-def test_mono_neural_resists_neural_not_plasma():
+def test_mono_neural_resists_neural_not_plasma(swarm_mode):
     game = MockGame([Tower(0, 0, "Neural Processor"), Tower(1, 0, "Neural Processor")])
     game.round_num = 1
     profile = StrategyAnalyzer().analyze(game, force=True)
@@ -185,7 +192,7 @@ def test_tell_names_lineage():
     assert "-" in text
 
 
-def test_tell_names_every_lineage_over_min_score():
+def test_tell_names_every_lineage_over_min_score(swarm_mode):
     from core.strategy_analyzer import tell_from_profile
     text = tell_from_profile({
         "neural": 4.0,
@@ -202,7 +209,7 @@ def test_tell_names_every_lineage_over_min_score():
     assert "plasma -" in lower
 
 
-def test_tell_keeps_hybrid_resist_and_speed_with_lineages():
+def test_tell_keeps_hybrid_resist_and_speed_with_lineages(swarm_mode):
     from core.strategy_analyzer import tell_from_profile
     text = tell_from_profile({
         "neural": 2.0,
@@ -226,7 +233,7 @@ def _pure_at_gen(gen, name="Neural Processor"):
     return t
 
 
-def test_apex_one_line_resists_harder_than_mixed_gen1():
+def test_apex_one_line_resists_harder_than_mixed_gen1(swarm_mode):
     from core.strategy_analyzer import lineage_factor
 
     apex = [_pure_at_gen(3) for _ in range(3)]

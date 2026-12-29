@@ -21,6 +21,7 @@ def dump_tower(tower) -> Optional[dict]:
         "track_direction": int(getattr(tower, "track_direction", 0) or 0),
         "target_mode": str(getattr(tower, "target_mode", "first") or "first"),
         "egrem_source_types": list(getattr(tower, "egrem_source_types", None) or []),
+        "egrem_lineages": list(getattr(tower, "egrem_lineages", None) or []),
     }
 
 
@@ -42,6 +43,7 @@ def load_tower(blob, game):
     from core.targeting import normalize_mode
     tower.target_mode = normalize_mode(blob.get("target_mode", "first"))
     tower.egrem_source_types = list(blob.get("egrem_source_types") or [])
+    tower.egrem_lineages = list(blob.get("egrem_lineages") or [])
     tower.game = game
     tower._calculate_stats()
     if tower.base_type == "Nanite Swarm":

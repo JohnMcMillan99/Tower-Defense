@@ -1,8 +1,7 @@
 # ==============================
 # TOWER (Hardware + Software Upgrades)
 # ==============================
-import random
-from data.upgrades import UPGRADE_DEFS, EGREM_SPAWN_CONFIG
+from data.upgrades import UPGRADE_DEFS
 from data.units import TOWER_TRAITS
 
 def _type_to_slug(name):
@@ -66,8 +65,11 @@ class Tower:
 
         # Egrem spawning state (only set for Egrem towers)
         self.egrem_source_types = []  # List of base_type strings that created this egrem
+        self.egrem_lineages = []      # Shop lineages after hybrid names are resolved
         self.egrem_spawn_timer = 0    # Frames until next spawn
         self.egrem_spawn_interval = 0 # Interval between spawns
+        self.egrem_spawn_budget = 0
+        self.egrem_spawned_this_wave = 0
 
         self.damage_dealt_this_wave = 0
         self.damage_dealt_last_wave = 0
@@ -279,6 +281,8 @@ class Tower:
     @staticmethod
     def can_merge(tower1, tower2):
         """Check if two towers can merge (same tier + same type or hybrid tree match)."""
+        if tower1.base_type == "Nanite Swarm" or tower2.base_type == "Nanite Swarm":
+            return False
         if tower1.get_merge_tier() != tower2.get_merge_tier():
             return False
         if tower1.base_type == tower2.base_type:
@@ -293,26 +297,8 @@ class Tower:
         return False
 
     def _configure_egrem_spawning(self):
-        """Configure egrem spawning based on source tower types."""
-        if not self.egrem_source_types or len(self.egrem_source_types) < 2:
-            return
-
-        # Average spawn parameters from both source towers
-        total_spawn_count = 0
-        total_spawn_interval = 0
-        enemy_types = []
-
-        for tower_type in self.egrem_source_types:
-            config = EGREM_SPAWN_CONFIG.get(tower_type, {})
-            total_spawn_count += config.get("base_spawn", 1)
-            total_spawn_interval += config.get("spawn_interval", 90)
-            enemy_types.append(config.get("enemy_type", "Drone"))
-
-        # Average the values
-        self.egrem_spawn_count = max(1, total_spawn_count // 2)
-        self.egrem_spawn_interval = max(30, total_spawn_interval // 2)
-        self.egrem_enemy_types = enemy_types  # Can spawn mixed types
-        self.egrem_spawn_timer = 0  # Spawn immediately on first frame of wave
+        from core.swarm_spawn import configure_swarm
+        configure_swarm(self)
 
     def _damage_enemy(self, enemy, raw_dmg, attacker_tags=None):
         """Apply damage; count effective HP removed and kills for per-wave stats."""
@@ -331,6 +317,7 @@ class Tower:
                         "y": pos[1],
                         "dmg": int(dealt),
                         "kill": bool(killed),
+                        "weak": bool(getattr(enemy, "last_hit_weak", False)),
                     })
         if killed:
             self.kills_this_wave += 1
@@ -406,15 +393,16 @@ class Tower:
         attacker_tags = self.get_effective_traits() if hasattr(self, "get_effective_traits") else self.get_traits()
 
         if self.fire_type == "Spawner":
-            # Egrem towers spawn enemies on timer
-            if hasattr(self, 'egrem_spawn_interval') and self.egrem_spawn_interval > 0:
+            remaining = int(getattr(self, "egrem_spawn_budget", 0) or 0) - int(getattr(self, "egrem_spawned_this_wave", 0) or 0)
+            if remaining > 0 and getattr(self, "egrem_spawn_interval", 0) > 0:
                 self.egrem_spawn_timer -= 1
                 if self.egrem_spawn_timer <= 0:
+                    from core.swarm_spawn import pick_enemy_type
                     self.egrem_spawn_timer = self.egrem_spawn_interval
-                    for _ in range(self.egrem_spawn_count):
-                        enemy_type = random.choice(self.egrem_enemy_types)
-                        game.spawn_enemy_at_position(enemy_type, self.x, self.y, game.round_num)
-            return None  # Spawner towers don't attack
+                    enemy_type = pick_enemy_type(getattr(self, "egrem_lineages", None), self.merge_generation)
+                    game.spawn_enemy_at_position(enemy_type, self.x, self.y, game.round_num)
+                    self.egrem_spawned_this_wave = int(getattr(self, "egrem_spawned_this_wave", 0) or 0) + 1
+            return None
 
         elif self.fire_type == "Radius":
             # Damage all enemies in range each frame

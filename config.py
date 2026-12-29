@@ -122,6 +122,15 @@ STUN_CONFIG = {
 # Hybrid flag: resist hybrid shots + speed. Lineage tags: resist the
 # types you actually placed (neural / plasma / …). Latch soak silences.
 ADAPTATION_CONFIG = {
+    # "assimilator": Assimilators own adaptation (tuned lineage + weakness).
+    # "swarm": every enemy resists every stacked lineage (behavior before Dec 29, 2026).
+    "mode": "assimilator",
+    "toast": False,              # mid-screen wave-start popup; Round Guide still shows the tell
+    "assimilator": {
+        "weakness_mult": 1.5,    # damage from lineages the shield is not tuned to
+        "retune_lead": 0.10,     # another lineage must out-damage the tuned one by this share of max HP
+    },
+    "others_share": 0.75,        # assimilator mode: share of swarm-mode resist/speed other enemies keep
     "recompute_every_n_waves": 1,  # 1 = snapshot placed towers at every wave start
     "hybrid_exposure": {
         "factor_per_point": 0.05,
@@ -164,6 +173,25 @@ LATCH_CONFIG = {
     "conversion_frames": 360,  # one Assimilator converts a tower in ~6s
     # Dev: when True (or config.DEBUG), latch scan/stick/soak write debug.log
     "debug": False,
+}
+
+# Nanite Swarm / egrem: per-wave body budget from stored swarm tier.
+# Ceiling lists stay out of Dev Tools (walker skips string lists).
+SWARM_SPAWN_CONFIG = {
+    "interval": 60,              # one body every N frames
+    "wave_step": 10,             # extra body each time (wave-1) crosses this
+    "base_count": {              # tier 3+ uses "3"
+        "0": 2,
+        "1": 3,
+        "2": 4,
+        "3": 5,
+    },
+    "ceiling": {
+        "0": ["Drone", "Scout"],
+        "1": ["Drone", "Scout", "Harvester"],
+        "2": ["Harvester", "Adaptor"],
+        "3": ["Adaptor"],
+    },
 }
 
 # ---------------------------------------------------------------------------

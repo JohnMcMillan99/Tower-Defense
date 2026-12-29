@@ -89,11 +89,11 @@ Defaults live in `BINDINGS_CONFIG`. **Settings** (main menu or pause) remaps key
 | Quantum Field Gen | Yellow | 2 | 99 | 10 | Overwatch | Chips every enemy on the map |
 | Nanite Swarm | Dark grey | 0 | 0 | 0 | Spawner | Wrong-tier egrem result |
 
-Merge same tier → one stronger tower (merge boost, then purity / hybrid YAML bonuses). Merged towers keep at most 3 upgrades. Wrong-tier confirm is **egrem**: costs gold, leaves a Nanite Swarm, injects noise, and can type-swap the next wave. Nanite Swarm spawners fire during combat only.
+Merge same tier → one stronger tower (merge boost, then purity / hybrid YAML bonuses). Merged towers keep at most 3 upgrades. Wrong-tier confirm is **egrem**: costs gold, leaves a Nanite Swarm, injects noise, and can type-swap the next wave. Nanite Swarm spawners fire a per-wave budget during combat, then idle.
 
 Towers heat only when they actually fire, then cool each combat frame. Hitting max heat adds `overheat_cooldown` on top of fire rate. Upgrade `heat_delta` changes heat per shot. Cooling Heatsink cools nearby towers. `fire_rate` is cooldown frames: +fire rate upgrades divide it, so the tower shoots faster. EMP Discharge stuns enemies in Plasma burst range. EMI Filter stuns fast enemies on hit. Pull, extra pierce, debuff block, and kill-gold upgrades are not live.
 
-Pure merge (same lineage) is latch-immune. Hybrid merge is stronger and gives the swarm resist + speed.
+Pure merge (same lineage) is latch-immune. Hybrid merge is stronger and gives enemies hybrid resist + speed.
 
 ### Enemies
 
@@ -103,7 +103,7 @@ Pure merge (same lineage) is latch-immune. Hybrid merge is stronger and gives th
 | Scout | 8 | 6 | 3 | Fast |
 | Harvester | 15 | 12 | 5 | Tanky |
 | Adaptor | 20 | 8 | 7 | Mid |
-| Assimilator | 25 | 10 | 9 | Can latch adjacent base/hybrid towers |
+| Assimilator | 25 | 10 | 9 | Tunes its shield to your top lineage. Can latch adjacent base/hybrid towers |
 
 HP scales with wave: `HP = base × (1 + (wave-1) × hp_scale_per_wave × difficulty) × hp_mult`. Defaults: `hp_scale_per_wave` 3.5, `hp_mult` 6.0. Mini-boss / boss waves also apply HP and speed mults from `REWARD_CONFIG`.
 
@@ -121,12 +121,14 @@ Compile picks the run's wave order **and** a combat hook (`DIRECTIVE_COMBAT` in 
 | Priority Extract | Clumps then a pop | Hybrid speed up |
 | Resistance Bucket | Type-tagged stretches | Stronger lineage resist |
 
-Round Guide shows intel (Contact → Scan → Tap → Matrix) and the swarm tell: every lineage over the adapt threshold, plus hybrid resist and speed. The tell wraps in the strip. During combat it keeps this wave's frozen tell and adds a live `Next:` tell from the current grid. Egrem kills raise intel and can scramble the next forecast.
+Round Guide shows intel (Contact → Scan → Tap → Matrix) and the adaptation tell: the lineage Assimilators will be tuned to, their bonus damage from other lines, and what every other enemy resists. The tell wraps in the strip. During combat it keeps this wave's frozen tell and adds a live `Next:` tell for Assimilators from the current grid (`Next: same` if nothing changed). Egrem kills raise intel and can scramble the next forecast.
 
 ### Combat depth (live)
 
-- **Adaptation** — each wave, the swarm resists the lineages and hybrid tags you stacked. Mono boards get eaten. Round Guide lists every resisted lineage and, during combat, the live next-wave tell.
+- **Adaptation** — Assimilators spawn tuned to your board's top lineage. They resist it and take 50% more damage from the other lines; a hybrid that carries the tuned line deals normal damage. When another line has hurt one more than the tuned line by 10% of its max HP, it retunes. The ring shows the tuned line's tower color, a retune sends out a pulse, and weakness hits show pale numbers with `!`. A one-tower board leaves them untuned. Other enemies resist every lineage and hybrid tag you stacked at 75% of full strength.
+- **Adaptation switch** — Dev Tools → Adaptation → `mode`: `assimilator` is the rule above, `swarm` is the older rule where every enemy resists at full strength and Assimilators have no weakness. `toast` is the mid-screen wave-start popup (off by default). Round Guide still shows the tell. `weakness_mult`, `retune_lead`, and `others_share` tune the new rule.
 - **Latch** — Assimilators stick to adjacent **towers** (not walls). Distant towers are not latch targets. During the soak the tower is suppressed. A completed soak replaces that tower with a Nanite Swarm. Killing the virus mid-soak unlatches and leaves the tower. Pure merges and egrems are immune. `conversion_frames` sets how long one Assimilator needs. The board and inspector show soak progress and stack count.
+- **Nanite Swarm** — converted tiles and wrong-tier egrems spawn a per-wave budget from their stored tier, one body every 60 frames, then idle until the next wave. T0 is 2 bodies, T1 3, T2 4, T3+ 5, plus one extra every 10 waves. T0 spawns Drone or Scout, T1 adds Harvester, T2 Harvester or Adaptor, T3+ Adaptor. Two swarms cannot merge. The inspector shows `Egrem T1 · spawned 4/4` and idle when the budget is spent.
 - **View** — locked fitted board. Settings chooses fullscreen or a window size; placing tiles shrinks TILE so the whole path stays on screen, including below the 16px comfort floor if needed. No zoom or pan.
 - **Path tiles** — placing a tile lengthens the track (more shots, more latch surface).
 - **Milestone spikes** — waves 5/10/15/20… hit harder and open a 1-of-3 loot draft.
