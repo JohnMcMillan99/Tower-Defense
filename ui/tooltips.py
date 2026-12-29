@@ -10,7 +10,7 @@ FIRE_BLURBS = {
     "DirectionalBeam": "Hits every enemy along the aimed line out to max range.",
     "Track": "Damages and slows enemies on the adjacent path tile.",
     "Overwatch": "Chips every enemy on the map. Slow fire rate.",
-    "Spawner": "Wrong-tier egrem. Spawns swarm units during combat.",
+    "Spawner": "Wrong-tier egrem. Spawns a per-wave budget, then idles.",
 }
 
 ROLE_BLURBS = {
@@ -19,7 +19,7 @@ ROLE_BLURBS = {
     "Thermal Regulator": "Line clearer. Aim the beam.",
     "Signal Router": "Path control. Slows the aimed tile.",
     "Quantum Field Gen": "Global chip damage.",
-    "Nanite Swarm": "Egrem spawner. No direct fire.",
+    "Nanite Swarm": "Egrem spawner. Per-wave budget from its tier. No direct fire.",
 }
 
 

@@ -320,6 +320,8 @@ class WaveManager:
             self._spawn_normal_wave(rt)
 
         self._apply_milestone_scale()
+        from core.swarm_spawn import refill_placed_swarms
+        refill_placed_swarms(self.game)
         # Assimilator tuning only matters on waves that bring Assimilators.
         if (
             adaptation_toast()

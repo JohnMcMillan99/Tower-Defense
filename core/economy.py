@@ -451,6 +451,12 @@ class EconomyManager:
             self.game.egrem_preview = False
             self.reset_egrem_consecutive()
             return True
+        if t1.base_type == "Nanite Swarm" and t2.base_type == "Nanite Swarm":
+            self.game.incompatible_preview = True
+            self.game.incompatible_show_until = frame + 120
+            self.game.merge_preview = None
+            self.game.egrem_preview = False
+            return True
         if tier1 != tier2:
             return self._try_egrem(frame)
         # Same tier but no hybrid match - show "Incompatible" for ~2 seconds
@@ -467,6 +473,8 @@ class EconomyManager:
         t1 = self.game.bench[self.game.merge_tower_1]
         t2 = self.game.bench[self.game.merge_tower_2]
         if t1 is None or t2 is None:
+            return False
+        if t1.base_type == "Nanite Swarm" and t2.base_type == "Nanite Swarm":
             return False
         combo = tuple(sorted([t1.base_type, t2.base_type]))
         if combo != self.game.egrem_combo:
@@ -506,6 +514,7 @@ class EconomyManager:
         egrem = self._bind_tower(Tower(0, 0, tower_type="Nanite Swarm"))
         egrem.gold_invested = (t1.gold_invested if t1 else 0) + (t2.gold_invested if t2 else 0) + cost
 
+        egrem.merge_generation = max(t1.get_merge_tier(), t2.get_merge_tier())
         egrem.egrem_source_types = [t1.base_type, t2.base_type]
         egrem._configure_egrem_spawning()
 
@@ -616,6 +625,9 @@ class EconomyManager:
         tower.y = gy
         self.game.towers.append(tower)
         self.game.grid[gy][gx] = tower.base_type[0]
+        if tower.base_type == "Nanite Swarm" and getattr(self.game, "wave_active", False):
+            from core.swarm_spawn import refill_swarm
+            refill_swarm(tower, getattr(self.game, "round_num", 1))
         self.game.bench[bench_idx] = None
         self.game.selected_tower = None
         self.game.merge_tower_1 = self.game.merge_tower_2 = self.game.merge_preview = None

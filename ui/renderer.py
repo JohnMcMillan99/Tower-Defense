@@ -1145,6 +1145,10 @@ class Renderer:
         else:
             latch_txt, latch_col = "Latch vulnerable", (180, 180, 190)
         y = self._inspector_line(content, y, latch_txt, latch_col)
+        if mtype == "egrem":
+            from core.swarm_spawn import inspector_lines
+            for line in inspector_lines(t):
+                y = self._inspector_line(content, y, line, (180, 220, 160))
         from core.latch_view import tower_latch_lines, tower_latch_state
         for line in tower_latch_lines(tower_latch_state(self.game, t)):
             y = self._inspector_line(content, y, line, (230, 140, 255) if "soak" in line.lower() else (200, 210, 230))

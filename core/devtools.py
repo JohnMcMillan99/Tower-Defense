@@ -377,7 +377,8 @@ def _build_tables() -> List[Table]:
             cfg.LATCH_CONFIG,
         ),
         Table("upgrades", "Firmware", "Upgrade numeric bonuses.", UPGRADE_DEFS),
-        Table("egrem", "Egrem spawn", "Wrong-merge spawn cadence.", EGREM_SPAWN_CONFIG, enums={
+        Table("swarm", "Swarm spawn", "Nanite Swarm per-wave budget by tier. Interval and extra body every wave_step waves.", cfg.SWARM_SPAWN_CONFIG),
+        Table("egrem", "Egrem spawn", "Lineage to enemy type. Count and interval live on Swarm spawn.", EGREM_SPAWN_CONFIG, enums={
             (name, "enemy_type"): ("Drone", "Scout", "Harvester", "Adaptor", "Assimilator")
             for name in EGREM_SPAWN_CONFIG
         }),

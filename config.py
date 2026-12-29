@@ -175,6 +175,25 @@ LATCH_CONFIG = {
     "debug": False,
 }
 
+# Nanite Swarm / egrem: per-wave body budget from stored swarm tier.
+# Ceiling lists stay out of Dev Tools (walker skips string lists).
+SWARM_SPAWN_CONFIG = {
+    "interval": 60,              # one body every N frames
+    "wave_step": 10,             # extra body each time (wave-1) crosses this
+    "base_count": {              # tier 3+ uses "3"
+        "0": 2,
+        "1": 3,
+        "2": 4,
+        "3": 5,
+    },
+    "ceiling": {
+        "0": ["Drone", "Scout"],
+        "1": ["Drone", "Scout", "Harvester"],
+        "2": ["Harvester", "Adaptor"],
+        "3": ["Adaptor"],
+    },
+}
+
 # ---------------------------------------------------------------------------
 # Scout / Sort Directive intel (Round Guide fog-of-war)
 # ---------------------------------------------------------------------------

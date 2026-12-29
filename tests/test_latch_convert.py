@@ -290,6 +290,7 @@ def test_replacement_swarm_is_configured_and_can_spawn(monkeypatch):
     assert converted_at is not None
     swarm = _tower_on_tile(game, placed.x, placed.y)
     assert swarm.egrem_source_types == ["Neural Processor", "Plasma Capacitor"]
+    assert swarm.merge_generation == 1
     assert swarm.egrem_spawn_interval > 0
     spawned = False
     for frame in range(converted_at + 1, converted_at + 8):
