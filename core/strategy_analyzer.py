@@ -105,13 +105,13 @@ def others_share() -> float:
     from config import ADAPTATION_CONFIG
     if not assimilators_adapt():
         return 1.0
-    return max(0.0, float(ADAPTATION_CONFIG.get("others_share", 0.0) or 0.0))
+    return max(0.0, float(ADAPTATION_CONFIG.get("others_share", 0.75)))
 
 
 def weakness_mult() -> float:
     from config import ADAPTATION_CONFIG
     cfg = ADAPTATION_CONFIG.get("assimilator") or {}
-    return float(cfg.get("weakness_mult", 1.0) or 1.0)
+    return float(cfg.get("weakness_mult", 1.5))
 
 
 def tuning_from_profile(profile):

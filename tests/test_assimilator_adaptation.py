@@ -5,7 +5,7 @@ from config import ADAPTATION_CONFIG
 from core.game import Game
 from core.latch_view import assimilator_shield_lines
 from core.run_setup import RunSetup
-from core.strategy_analyzer import StrategyAnalyzer, tell_from_profile, tuning_from_profile
+from core.strategy_analyzer import StrategyAnalyzer, others_share, tell_from_profile, tuning_from_profile, weakness_mult
 from models.assimilator import Assimilator
 from models.enemy import Enemy
 from models.tower import Tower
@@ -13,6 +13,7 @@ from models.tower import Tower
 PATH = [(0, 0), (1, 0), (2, 0)]
 NEURAL = ["neural"]
 PLASMA = ["plasma"]
+SHIPPED = (ADAPTATION_CONFIG["others_share"], ADAPTATION_CONFIG["assimilator"]["weakness_mult"])
 HYBRID = ["neural", "plasma", "hybrid"]
 
 
@@ -163,12 +164,11 @@ def test_missing_config_keys_fall_back(monkeypatch):
     """Dev Tools presets saved before this rule drop keys they do not know."""
     for key in ("mode", "assimilator", "others_share"):
         monkeypatch.delitem(ADAPTATION_CONFIG, key)
+    assert (others_share(), weakness_mult()) == SHIPPED
     a = _tuned()
     _hit(a, 500, PLASMA)
     assert a.attuned is True
-    drone = Enemy(PATH, "Drone", 9)
-    drone.adapt_to_profile({"neural": 5.0})
-    assert tell_from_profile({"neural": 5.0})
+    assert a.tuned_tag == "plasma"
 
 
 def test_tell_speaks_about_assimilators(monkeypatch):
