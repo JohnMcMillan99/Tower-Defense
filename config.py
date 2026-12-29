@@ -125,6 +125,7 @@ ADAPTATION_CONFIG = {
     # "assimilator": Assimilators own adaptation (tuned lineage + weakness).
     # "swarm": every enemy resists every stacked lineage (behavior before Dec 29, 2026).
     "mode": "assimilator",
+    "toast": False,              # mid-screen wave-start popup; Round Guide still shows the tell
     "assimilator": {
         "weakness_mult": 1.5,    # damage from lineages the shield is not tuned to
         "retune_lead": 0.10,     # another lineage must out-damage the tuned one by this share of max HP

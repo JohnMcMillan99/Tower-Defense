@@ -1,7 +1,9 @@
 import random
 from models.enemy import Enemy
 from models.assimilator import Assimilator
-from core.strategy_analyzer import StrategyAnalyzer, assimilators_adapt, others_share, tell_from_profile
+from core.strategy_analyzer import (
+    StrategyAnalyzer, adaptation_toast, assimilators_adapt, others_share, tell_from_profile,
+)
 from core.sort_directives import combat_hooks_from_game, attach_combat_hooks
 from core.sort_orchestrator import unlocked_types_for_wave, default_wave_size
 from config import (
@@ -319,7 +321,11 @@ class WaveManager:
 
         self._apply_milestone_scale()
         # Assimilator tuning only matters on waves that bring Assimilators.
-        if tell and (others_share() > 0 or any(isinstance(e, Assimilator) for e in self.game.spawn_queue)):
+        if (
+            adaptation_toast()
+            and tell
+            and (others_share() > 0 or any(isinstance(e, Assimilator) for e in self.game.spawn_queue))
+        ):
             self.game.adaptation_toast_until = f + 360
         # Nanite Swarm spawners fire during combat via Tower.update.
         # Do not also queue extra Assimilators at wave start.

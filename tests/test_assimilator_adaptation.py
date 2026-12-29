@@ -5,7 +5,9 @@ from config import ADAPTATION_CONFIG
 from core.game import Game
 from core.latch_view import assimilator_shield_lines
 from core.run_setup import RunSetup
-from core.strategy_analyzer import StrategyAnalyzer, others_share, tell_from_profile, tuning_from_profile, weakness_mult
+from core.strategy_analyzer import (
+    StrategyAnalyzer, others_share, tell_from_profile, tuning_from_profile, weakness_mult,
+)
 from models.assimilator import Assimilator
 from models.enemy import Enemy
 from models.tower import Tower
@@ -181,7 +183,17 @@ def test_tell_speaks_about_assimilators(monkeypatch):
     assert tell_from_profile({"_hybrid_exposure": 4.0}).startswith("Assimilators: hybrids -20%")
 
 
+def test_toast_is_off_by_default():
+    g = _board("Neural Processor", "Neural Processor", "Neural Processor")
+    g.round_num = 10
+    g.wave_manager.start_next_wave(frame=10, forced=True)
+    assert g.adaptation_tell
+    assert any(isinstance(e, Assimilator) for e in g.spawn_queue)
+    assert not getattr(g, "adaptation_toast_until", 0)
+
+
 def test_toast_waits_for_a_wave_that_adapts(monkeypatch):
+    monkeypatch.setitem(ADAPTATION_CONFIG, "toast", True)
     g = _board("Neural Processor", "Neural Processor", "Neural Processor")
     g.wave_manager.start_next_wave(frame=10, forced=True)
     assert g.adaptation_tell
@@ -233,4 +245,12 @@ def test_devtools_switches_between_both_rules():
     leaf = next(lf for lf in cat.leaves("adaptation") if lf.path == ("mode",))
     assert leaf.kind == "enum"
     assert tuple(leaf.choices) == ("assimilator", "swarm")
+    toast = next(lf for lf in cat.leaves("adaptation") if lf.path == ("toast",))
+    assert toast.kind == "bool"
+    assert toast.value is False
+    cat.set("adaptation", ("toast",), True)
+    from config import ADAPTATION_CONFIG
+    assert ADAPTATION_CONFIG["toast"] is True
+    cat.reset_all()
+    assert ADAPTATION_CONFIG["toast"] is False
     reset_catalog_for_tests()

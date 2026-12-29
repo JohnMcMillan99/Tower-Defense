@@ -100,6 +100,12 @@ def assimilators_adapt() -> bool:
     return ADAPTATION_CONFIG.get("mode", "assimilator") != "swarm"
 
 
+def adaptation_toast() -> bool:
+    """Mid-screen wave-start popup. Off by default; Round Guide still shows the tell."""
+    from config import ADAPTATION_CONFIG
+    return bool(ADAPTATION_CONFIG.get("toast", False))
+
+
 def others_share() -> float:
     """Share of the swarm-wide resist and speed that ordinary enemies use."""
     from config import ADAPTATION_CONFIG

@@ -177,6 +177,7 @@ def test_wave_start_toasts_adaptation(monkeypatch):
     from models.tower import Tower
 
     monkeypatch.setitem(ADAPTATION_CONFIG, "mode", "swarm")
+    monkeypatch.setitem(ADAPTATION_CONFIG, "toast", True)
     g = Game(minimal_mode=True)
     hybrid = Tower.merge_towers(
         Tower(0, 0, "Neural Processor"),

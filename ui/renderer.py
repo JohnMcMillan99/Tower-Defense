@@ -1588,7 +1588,12 @@ class Renderer:
         lines = []
         if frame < getattr(self.game, "wave_bonus_show_until", 0) and getattr(self.game, "wave_bonus_text", ""):
             lines.append(self.game.wave_bonus_text)
-        if frame < getattr(self.game, "adaptation_toast_until", 0) and getattr(self.game, "adaptation_tell", ""):
+        from core.strategy_analyzer import adaptation_toast
+        if (
+            adaptation_toast()
+            and frame < getattr(self.game, "adaptation_toast_until", 0)
+            and getattr(self.game, "adaptation_tell", "")
+        ):
             lines.append(self.game.adaptation_tell)
         if getattr(self.game, "reward_toast_until", 0) > frame and getattr(self.game, "reward_toast_text", ""):
             lines.append(self.game.reward_toast_text)

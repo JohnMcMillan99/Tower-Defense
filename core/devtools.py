@@ -367,7 +367,7 @@ def _build_tables() -> List[Table]:
         Table("stun", "Stun", "EMP / EMI stun duration and fast-enemy cutoff.", cfg.STUN_CONFIG),
         Table("shop", "Shop costs", "Buy prices in the shop.", unit_root),
         Table("enemies", "Enemies", "Base health / speed / difficulty / first_wave. New spawns only.", Enemy.TYPES),
-        Table("adaptation", "Adaptation", "Mode: assimilator = they tune, swarm = the old whole-wave resist. New waves only.", cfg.ADAPTATION_CONFIG, enums={
+        Table("adaptation", "Adaptation", "Mode: assimilator = they tune, swarm = the old whole-wave resist. Toast is the mid-screen popup; Round Guide always shows the tell. New waves only.", cfg.ADAPTATION_CONFIG, enums={
             ("mode",): ("assimilator", "swarm"),
         }),
         Table(
