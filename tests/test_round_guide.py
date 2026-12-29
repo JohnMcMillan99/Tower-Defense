@@ -1,5 +1,5 @@
 """Round Guide preview + intel fog-of-war."""
-from config import INTEL_CONFIG, REWARD_CONFIG
+from config import ADAPTATION_CONFIG, INTEL_CONFIG, REWARD_CONFIG
 from core.game import Game
 from core.wave_manager import WaveManager
 
@@ -118,9 +118,10 @@ def test_preview_pure_merge_is_latch_safe():
     assert pure.can_be_latched() is False
 
 
-def test_preview_names_hybrid_adaptation():
+def test_preview_names_hybrid_adaptation(monkeypatch):
     from models.tower import Tower
 
+    monkeypatch.setitem(ADAPTATION_CONFIG, "mode", "swarm")
     g = Game(minimal_mode=True)
     hybrid = Tower.merge_towers(
         Tower(0, 0, "Neural Processor"),
@@ -137,9 +138,10 @@ def test_preview_names_hybrid_adaptation():
     assert "adaptation_tell_next" not in preview
 
 
-def test_preview_names_every_adapted_lineage():
+def test_preview_names_every_adapted_lineage(monkeypatch):
     from models.tower import Tower
 
+    monkeypatch.setitem(ADAPTATION_CONFIG, "mode", "swarm")
     g = Game(minimal_mode=True)
     g.towers.extend([
         Tower(0, 0, "Neural Processor"),
@@ -171,9 +173,10 @@ def test_round_guide_tell_wraps_instead_of_ellipsizing():
         assert token in joined
 
 
-def test_wave_start_toasts_adaptation():
+def test_wave_start_toasts_adaptation(monkeypatch):
     from models.tower import Tower
 
+    monkeypatch.setitem(ADAPTATION_CONFIG, "mode", "swarm")
     g = Game(minimal_mode=True)
     hybrid = Tower.merge_towers(
         Tower(0, 0, "Neural Processor"),

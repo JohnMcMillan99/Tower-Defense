@@ -24,6 +24,15 @@ class Assimilator(Enemy):
         # Movement state when latched
         self.was_moving = True  # Track if we were moving before latching
 
+        # Shield tuning (ADAPTATION_CONFIG mode "assimilator")
+        self.attuned = False        # True once this spawn uses the tuning rule
+        self.tuned_tag = None       # lineage the shield resists; None = too little board to read
+        self.tuned_resist = 0.0
+        self.lineage_damage = {}    # lineage -> HP removed from this Assimilator
+        self.retune_count = 0
+        self.retuned_frame = None
+        self.last_hit_weak = False
+
     def latch_to(self, target_x, target_y, target_type, wall_manager):
         """
         Attempt to latch to a wall or tower at the specified position.
@@ -196,8 +205,54 @@ class Assimilator(Enemy):
         # Normal movement when not latched
         super().move()
 
+    def adapt_to_profile(self, profile, resistance_tables=None):
+        from core.strategy_analyzer import assimilators_adapt, hybrid_exposure_factors, tuning_from_profile
+        self.attuned = assimilators_adapt()
+        if not self.attuned:
+            super().adapt_to_profile(profile, resistance_tables)
+            return
+        self.tuned_tag, self.tuned_resist = tuning_from_profile(profile)
+        resist, speed = hybrid_exposure_factors(profile)
+        self.resistances = {"hybrid": 1.0 - resist} if resist > 0 else {}
+        self.speed_mult = 1.0 + speed
+
+    def shield_mult(self, attacker_tags):
+        """Tuned lineage resists, other lineages hit the weakness, a hybrid carrying the tuned line is even."""
+        from core.strategy_analyzer import lineage_tag_map, weakness_mult
+        lineages = set(lineage_tag_map().values()).intersection(attacker_tags or ())
+        if not self.tuned_tag or not lineages:
+            return 1.0
+        if self.tuned_tag not in lineages:
+            return weakness_mult()
+        return 1.0 - self.tuned_resist if len(lineages) == 1 else 1.0
+
+    def get_resistance(self, attacker_tags):
+        mult = super().get_resistance(attacker_tags)
+        return mult * self.shield_mult(attacker_tags) if self.attuned else mult
+
+    def _record_lineage_damage(self, attacker_tags, dealt):
+        """Credit damage to its lineages and retune once another one leads by retune_lead."""
+        from config import ADAPTATION_CONFIG
+        from core.strategy_analyzer import lineage_tag_map
+        lineages = set(lineage_tag_map().values()).intersection(attacker_tags or ())
+        if dealt <= 0 or not lineages or not self.tuned_tag:
+            return
+        for tag in lineages:
+            self.lineage_damage[tag] = self.lineage_damage.get(tag, 0.0) + dealt / len(lineages)
+        top = min(self.lineage_damage, key=lambda tag: (-self.lineage_damage[tag], tag))
+        lead = self.lineage_damage[top] - self.lineage_damage.get(self.tuned_tag, 0.0)
+        need = float((ADAPTATION_CONFIG.get("assimilator") or {}).get("retune_lead", 0.10)) * self.max_health
+        if top != self.tuned_tag and lead >= need:
+            self.tuned_tag = top
+            self.retune_count += 1
+            self.retuned_frame = int(getattr(getattr(self, "game", None), "current_frame", 0) or 0)
+
     def take_damage(self, dmg, attacker_tags=None):
+        hp_before = max(0, self.health)
+        self.last_hit_weak = self.attuned and self.shield_mult(attacker_tags) > 1.0
         killed = super().take_damage(dmg, attacker_tags)
+        if self.attuned and not killed:
+            self._record_lineage_damage(attacker_tags, hp_before - max(0, self.health))
         if killed and self.is_latched:
             wm = None
             game = getattr(self, "game", None)

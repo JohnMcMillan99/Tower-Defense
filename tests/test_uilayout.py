@@ -137,6 +137,8 @@ def test_inspector_tabs_are_wide_enough_for_full_labels():
     content = L.inspector_content_rect()
     assert content.w >= font_s.size("Bench upgrade, then click tower")[0]
     assert content.w >= font_s.size("Hybrid · swarm adapts")[0]
+    assert content.w >= font_s.size("Hybrid · Assims adapt")[0]
+    assert content.w >= font_s.size("Weak: other lines +100%")[0]
 
 
 def test_inspector_tabs_cover_width():

@@ -212,8 +212,10 @@ class TraceGlow:
 class DamageNumber:
     """Floating damage numbers for visual feedback."""
 
-    def __init__(self, pos, value, lifetime=60, color=(255, 100, 100)):
+    def __init__(self, pos, value, lifetime=60, color=(255, 100, 100), size=14, suffix=""):
         self.pos = list(pos)
+        self.size = size
+        self.suffix = suffix
         self.value = value
         self.lifetime = lifetime
         self.max_lifetime = lifetime
@@ -231,9 +233,10 @@ class DamageNumber:
         if self.lifetime <= 0:
             return
         alpha = max(0, min(255, int(255 * (self.lifetime / self.max_lifetime))))
-        font = pygame.font.Font(None, 18) if sys.platform == "emscripten" else pygame.font.SysFont("consolas", 14, bold=True)
-        text = font.render(str(int(self.value)), True, self.color[:3])
-        shadow = font.render(str(int(self.value)), True, (0, 0, 0))
+        font = pygame.font.Font(None, self.size + 4) if sys.platform == "emscripten" else pygame.font.SysFont("consolas", self.size, bold=True)
+        label = f"{int(self.value)}{self.suffix}"
+        text = font.render(label, True, self.color[:3])
+        shadow = font.render(label, True, (0, 0, 0))
         text.set_alpha(alpha)
         shadow.set_alpha(alpha // 2)
         surface.blit(shadow, (self.pos[0] + 1, self.pos[1] + 1))
@@ -278,10 +281,10 @@ class SwarmFXManager:
         emitter = ParticleEmitter(pos, color, 15, 45, (30, 70))
         self.particle_emitters.append(emitter)
 
-    def add_damage_number(self, pos, damage, kill=False):
+    def add_damage_number(self, pos, damage, kill=False, weak=False):
         """Add floating damage number. Caps live count so Overwatch cannot flood the HUD."""
-        color = (255, 220, 80) if kill else (255, 120, 100)
-        number = DamageNumber(pos, int(damage), color=color)
+        color = (255, 220, 80) if kill else (235, 250, 255) if weak else (255, 120, 100)
+        number = DamageNumber(pos, int(damage), color=color, size=16 if weak else 14, suffix="!" if weak else "")
         self.damage_numbers.append(number)
         overflow = len(self.damage_numbers) - 48
         if overflow > 0:

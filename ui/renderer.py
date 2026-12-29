@@ -16,6 +16,8 @@ from config import log_debug, HUD_CONFIG
 
 
 class Renderer:
+    RETUNE_CUE_FRAMES = 60
+
     def __init__(self, game):
         log_debug("Renderer.__init__ start", location="renderer.py")
         self.game = game
@@ -980,7 +982,9 @@ class Renderer:
             y = self._draw_guide_tell(x, y, max_w, tell, tell_col, rect)
         if "adaptation_tell_next" in preview:
             nxt = preview.get("adaptation_tell_next") or ""
-            next_line = f"Next: {nxt}" if nxt else "Next: no adapt"
+            # The strip has no room for two full tells, so Next keeps the Assimilator half.
+            brief = nxt.split(" · Others:")[0]
+            next_line = "Next: no adapt" if not nxt else "Next: same" if nxt == tell else f"Next: {brief}"
             y = self._draw_guide_tell(x, y, max_w, next_line, tell_col, rect)
 
         for i, entry in enumerate(preview.get("waves", [])[:3]):
@@ -1043,8 +1047,9 @@ class Renderer:
 
     def _draw_guide_tell(self, x, y, max_w, text, color, rect):
         """Wrap the adaptation tell in Round Guide. Returns the y after the last line."""
-        line_h = 13
-        max_lines = 4
+        # A line shorter than the glyphs makes blit_wrapped drop the last line.
+        line_h = max(13, self.font_s.get_height())
+        max_lines = 7
         lines = wrap_lines(self.font_s, text, max_w, max_lines=max_lines)
         if not lines:
             return y
@@ -1133,7 +1138,10 @@ class Renderer:
         elif mtype == "egrem":
             latch_txt, latch_col = "Egrem · latch immune", (180, 220, 160)
         elif mtype == "hybrid":
-            latch_txt, latch_col = "Hybrid · swarm adapts", (220, 150, 120)
+            from core.strategy_analyzer import others_share
+            # Keep both short enough for the rail (tests/test_uilayout.py measures them).
+            latch_txt = "Hybrid · swarm adapts" if others_share() > 0 else "Hybrid · Assims adapt"
+            latch_col = (220, 150, 120)
         else:
             latch_txt, latch_col = "Latch vulnerable", (180, 180, 190)
         y = self._inspector_line(content, y, latch_txt, latch_col)
@@ -1191,18 +1199,25 @@ class Renderer:
         y = content.y
         blit_in(self.screen, self.font, e.display_name, pygame.Rect(content.x, y, content.w, 20), self.TEXT, pad=0)
         y += 22
+        blit_in(self.screen, self.font_s, f"HP: {e.health}/{e.max_health}", pygame.Rect(content.x, y, content.w, 16), self.TEXT, pad=0)
+        y += 16
+        # Latch and shield come first: the rail is short on small windows.
+        from core.latch_view import assimilator_latch_state, assimilator_shield_lines, enemy_latch_lines
+        for line in assimilator_shield_lines(e):
+            y = self._inspector_line(content, y, line, self.lineage_color(e.tuned_tag))
+        for line in enemy_latch_lines(assimilator_latch_state(e, self.game)):
+            y = self._inspector_line(content, y, line, (230, 140, 255))
+        bottom = self.layout.inspector_close_rect().y
         for line in (
-            f"HP: {e.health}/{e.max_health}",
             f"Speed: {e.move_speed}",
             f"Difficulty: {e.difficulty}",
             f"Wave: {e.wave_num}",
             f"Pos idx: {e.position_index}",
         ):
+            if y + 16 > bottom:
+                break
             blit_in(self.screen, self.font_s, line, pygame.Rect(content.x, y, content.w, 16), self.TEXT, pad=0)
             y += 16
-        from core.latch_view import assimilator_latch_state, enemy_latch_lines
-        for line in enemy_latch_lines(assimilator_latch_state(e, self.game)):
-            y = self._inspector_line(content, y, line, (230, 140, 255))
 
     def _draw_inspector_stats(self, content):
         max_s = self.tower_stats_max_scroll()
@@ -1468,6 +1483,39 @@ class Renderer:
                 pygame.draw.circle(s, (255, 150, 80, 150), (rad+2, rad+2), rad, 2)
                 self.screen.blit(s, (cx-rad-2, cy-rad-2))
 
+    def lineage_color(self, tag):
+        """Tower color for a lineage tag. Grey when the shield has no lineage."""
+        from core.strategy_analyzer import lineage_tag_map
+        for tower_type, lineage in lineage_tag_map().items():
+            if lineage == tag:
+                return self.tower_colors.get(tower_type, (200, 205, 215))
+        return (150, 155, 165)
+
+    def _draw_shield_ring(self, enemy, center, size):
+        """Ring in the tuned lineage's color; a retune sends out a fading pulse and names the new line."""
+        z = self.zoom_level
+        cx, cy = int(center[0]), int(center[1])
+        color = self.lineage_color(enemy.tuned_tag)
+        radius = max(8, int(size * 0.62))
+        width = max(2, int(3 * z)) if enemy.tuned_tag else 1
+        pygame.draw.circle(self.screen, (10, 10, 14), (cx, cy), radius + 1, width + 2)
+        pygame.draw.circle(self.screen, color, (cx, cy), radius, width)
+        if enemy.retuned_frame is None:
+            return
+        age = int(self.game.current_frame) - int(enemy.retuned_frame)
+        if not 0 <= age < self.RETUNE_CUE_FRAMES:
+            return
+        t = age / self.RETUNE_CUE_FRAMES
+        pulse = radius + int(size * 0.9 * t)
+        layer = pygame.Surface((pulse * 2 + 8, pulse * 2 + 8), pygame.SRCALPHA)
+        pygame.draw.circle(layer, (*color, int(230 * (1.0 - t))), (pulse + 4, pulse + 4), pulse, max(2, int(4 * z)))
+        self.screen.blit(layer, (cx - pulse - 4, cy - pulse - 4))
+        label = f"RETUNED: {enemy.tuned_tag}"
+        w = self.font_s.size(label)[0] + 10
+        box = pygame.Rect(cx - w // 2, cy + radius + int(4 * z), w, 16)
+        draw_box(self.screen, box, (14, 16, 22), border=color, width=1, radius=3)
+        blit_in(self.screen, self.font_s, label, box, color, align="center", valign="middle", pad=2)
+
     def _draw_enemies(self):
         """Draw enemies as virus glyphs with optional nameplates / health bars."""
         show_bars = bool(HUD_CONFIG.get("enemy_health_bars", True))
@@ -1488,6 +1536,9 @@ class Renderer:
             blit_glyph(self.screen, getattr(e, "enemy_type", "Drone"), stamp, pad=0, valign="center")
             if egrem:
                 pygame.draw.circle(self.screen, accent, (int(c[0]), int(c[1])), max(7, size // 2), max(1, int(2 * self.zoom_level)))
+
+            if getattr(e, "attuned", False):
+                self._draw_shield_ring(e, c, size)
 
             z = self.zoom_level
             radius = size // 2
@@ -1520,16 +1571,17 @@ class Renderer:
         merged = {}
         for pop in batch:
             key = (pop.get("x"), pop.get("y"))
-            slot = merged.setdefault(key, {"dmg": 0, "kill": False})
+            slot = merged.setdefault(key, {"dmg": 0, "kill": False, "weak": 0})
             slot["dmg"] += int(pop.get("dmg", 0) or 0)
             slot["kill"] = slot["kill"] or bool(pop.get("kill"))
+            slot["weak"] += int(pop.get("dmg", 0) or 0) if pop.get("weak") else 0
         z = self.zoom_level
         for (gx, gy), slot in merged.items():
             if slot["dmg"] <= 0:
                 continue
             sx, sy = self.world_to_screen(gx, gy)
             pos = (sx + 12 * z, sy - 8 * z)
-            self.swarm_fx.add_damage_number(pos, slot["dmg"], kill=slot["kill"])
+            self.swarm_fx.add_damage_number(pos, slot["dmg"], kill=slot["kill"], weak=slot["weak"] * 2 > slot["dmg"])
 
     def _draw_wave_bonus(self, frame):
         """Draw wave-clear and loot toasts (stacked, not mutually exclusive)."""

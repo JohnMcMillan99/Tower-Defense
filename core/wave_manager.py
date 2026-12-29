@@ -1,7 +1,7 @@
 import random
 from models.enemy import Enemy
 from models.assimilator import Assimilator
-from core.strategy_analyzer import StrategyAnalyzer, tell_from_profile
+from core.strategy_analyzer import StrategyAnalyzer, assimilators_adapt, others_share, tell_from_profile
 from core.sort_directives import combat_hooks_from_game, attach_combat_hooks
 from core.sort_orchestrator import unlocked_types_for_wave, default_wave_size
 from config import (
@@ -290,8 +290,6 @@ class WaveManager:
         rt = dict(ADAPTATION_CONFIG)
         tell = tell_from_profile(self._strategy_profile)
         self.game.adaptation_tell = tell
-        if tell:
-            self.game.adaptation_toast_until = f + 360
 
         log_debug("wave_strategy_profile", {
             "wave": self.game.round_num,
@@ -320,6 +318,9 @@ class WaveManager:
             self._spawn_normal_wave(rt)
 
         self._apply_milestone_scale()
+        # Assimilator tuning only matters on waves that bring Assimilators.
+        if tell and (others_share() > 0 or any(isinstance(e, Assimilator) for e in self.game.spawn_queue)):
+            self.game.adaptation_toast_until = f + 360
         # Nanite Swarm spawners fire during combat via Tower.update.
         # Do not also queue extra Assimilators at wave start.
         self.game.spawn_timer = 0
@@ -681,6 +682,8 @@ class WaveManager:
                 enemy = Assimilator(self.game.path, wave_num, is_egrem_spawned=True, web_mode=self.game.web_mode)
                 enemy.position_index = closest_idx
                 enemy.set_game_reference(self.game)
+                if assimilators_adapt():
+                    enemy.adapt_to_profile(self._strategy_profile)
             else:
                 enemy = Enemy(self.game.path, enemy_type, wave_num, is_egrem_spawned=True, web_mode=self.game.web_mode)
                 enemy.position_index = closest_idx

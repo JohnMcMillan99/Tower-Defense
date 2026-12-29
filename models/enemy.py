@@ -101,6 +101,12 @@ class Enemy:
         if not profile:
             return
         from config import ADAPTATION_CONFIG
+        from core.strategy_analyzer import others_share
+        share = others_share()
+        if share <= 0:
+            self.resistances = {}
+            self.speed_mult = 1.0
+            return
         rt = resistance_tables if resistance_tables is not None else ADAPTATION_CONFIG
         hybrid_cfg = rt.get("hybrid_exposure") or ADAPTATION_CONFIG.get("hybrid_exposure", {})
         factor_per_pt = hybrid_cfg.get("factor_per_point", 0.05)
@@ -109,7 +115,7 @@ class Enemy:
 
         hybrid_exp = profile.get("_hybrid_exposure", 0.0)
         hooks = profile.get("_combat_hooks") or {}
-        factor = min(hybrid_exp * factor_per_pt, max_factor)
+        factor = min(hybrid_exp * factor_per_pt, max_factor) * share
 
         for tag in target_tags:
             self.resistances[tag] = max(0.3, 1.0 - factor)
@@ -117,14 +123,14 @@ class Enemy:
         speed_boost = hybrid_cfg.get("speed_boost_per_point", 0.02)
         max_speed_boost = hybrid_cfg.get("max_speed_boost", 0.4)
         speed_mult = float(hooks.get("hybrid_speed_mult", 1.0))
-        self.speed_mult = 1.0 + min(hybrid_exp * speed_boost * speed_mult, max_speed_boost)
+        self.speed_mult = 1.0 + min(hybrid_exp * speed_boost * speed_mult, max_speed_boost) * share
 
         from core.strategy_analyzer import lineage_scores, lineage_factor
         lin_cfg = rt.get("lineage")
         if lin_cfg is None:
             lin_cfg = ADAPTATION_CONFIG.get("lineage") or {}
         for tag, score in lineage_scores(profile).items():
-            lin_factor = lineage_factor(score, lin_cfg, hooks)
+            lin_factor = lineage_factor(score, lin_cfg, hooks) * share
             if lin_factor > 0:
                 self.resistances[tag] = max(0.3, 1.0 - lin_factor)
 

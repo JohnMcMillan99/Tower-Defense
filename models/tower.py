@@ -331,6 +331,7 @@ class Tower:
                         "y": pos[1],
                         "dmg": int(dealt),
                         "kill": bool(killed),
+                        "weak": bool(getattr(enemy, "last_hit_weak", False)),
                     })
         if killed:
             self.kills_this_wave += 1

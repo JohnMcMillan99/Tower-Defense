@@ -122,6 +122,14 @@ STUN_CONFIG = {
 # Hybrid flag: resist hybrid shots + speed. Lineage tags: resist the
 # types you actually placed (neural / plasma / …). Latch soak silences.
 ADAPTATION_CONFIG = {
+    # "assimilator": Assimilators own adaptation (tuned lineage + weakness).
+    # "swarm": every enemy resists every stacked lineage (behavior before Dec 29, 2026).
+    "mode": "assimilator",
+    "assimilator": {
+        "weakness_mult": 1.5,    # damage from lineages the shield is not tuned to
+        "retune_lead": 0.10,     # another lineage must out-damage the tuned one by this share of max HP
+    },
+    "others_share": 0.75,        # assimilator mode: share of swarm-mode resist/speed other enemies keep
     "recompute_every_n_waves": 1,  # 1 = snapshot placed towers at every wave start
     "hybrid_exposure": {
         "factor_per_point": 0.05,
