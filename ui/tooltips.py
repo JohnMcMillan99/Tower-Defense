@@ -20,7 +20,68 @@ ROLE_BLURBS = {
     "Signal Router": "Path control. Slows the aimed tile.",
     "Quantum Field Gen": "Global chip damage.",
     "Nanite Swarm": "Egrem spawner. Per-wave budget from its tier. No direct fire.",
+    "Thermal Plasma Core": "Plasma burst. Hits a small pack in range.",
+    "Cortex Assimilator": "Neural lock. Ramps on one target.",
+    "Thermal Router": "Thermal line. Aim the beam.",
+    "Quantum Burst Engine": "Quantum chip. Hits every enemy on the map.",
+    "Neural Field Generator": "Neural lock at long range. Ramps on one target.",
 }
+
+INSPECTOR_JOBS = {
+    "Neural Processor": "lock beam",
+    "Plasma Capacitor": "burst pack",
+    "Thermal Regulator": "aimed line",
+    "Signal Router": "slow tile",
+    "Quantum Field Gen": "map chip",
+    "Nanite Swarm": "swarm spawn",
+    "Thermal Plasma Core": "plasma burst",
+    "Cortex Assimilator": "neural lock",
+    "Thermal Router": "thermal line",
+    "Quantum Burst Engine": "map chip",
+    "Neural Field Generator": "neural lock",
+}
+
+FIRE_JOBS = {
+    "TargetBeam": "lock beam",
+    "Ball": "burst pack",
+    "DirectionalBeam": "aimed line",
+    "Track": "slow tile",
+    "Overwatch": "map chip",
+    "Spawner": "swarm spawn",
+}
+
+
+def job_sentence(tower_type: str, fire_type=None, tower=None) -> str:
+    """Name the live job. Hybrids use the fire type they actually fire."""
+    if tower is not None:
+        tower_type = getattr(tower, "base_type", tower_type)
+        fire_type = getattr(tower, "fire_type", fire_type)
+    if tower_type in ROLE_BLURBS:
+        return ROLE_BLURBS[tower_type]
+    if fire_type in FIRE_BLURBS:
+        return FIRE_BLURBS[fire_type]
+    return FIRE_BLURBS.get(fire_type or "", "Tower job.")
+
+
+def inspector_job(tower) -> str:
+    """Short job label that fits the inspector rail."""
+    name = getattr(tower, "base_type", "")
+    fire_type = getattr(tower, "fire_type", None)
+    if name in INSPECTOR_JOBS:
+        return INSPECTOR_JOBS[name]
+    return FIRE_JOBS.get(fire_type or "", "tower")
+
+
+def listed_range(tower=None, tower_type=None, rng=None, fire_type=None):
+    if tower is not None:
+        fire_type = getattr(tower, "fire_type", fire_type)
+        rng = getattr(tower, "range", rng)
+        tower_type = getattr(tower, "base_type", tower_type)
+    if fire_type == "Overwatch" or (rng is not None and rng >= 90):
+        return "Glbl"
+    if fire_type == "Track" or tower_type == "Signal Router":
+        return "1"
+    return str(rng if rng is not None else 0)
 
 
 def tower_tooltip_lines(tower_type: str, cost=None, tower=None) -> list[str]:
@@ -34,9 +95,9 @@ def tower_tooltip_lines(tower_type: str, cost=None, tower=None) -> list[str]:
     fire_rate = getattr(tower, "fire_rate", base.get("fire_rate", 0))
     lines = [
         str(name),
-        ROLE_BLURBS.get(tower_type, "Hardware tower."),
+        job_sentence(tower_type, fire_type=fire_type, tower=tower),
         FIRE_BLURBS.get(fire_type, fire_type),
-        f"DMG {dmg}   Range {rng}   Fire {fire_rate}",
+        f"DMG {dmg}   Range {listed_range(tower=tower, tower_type=tower_type, rng=rng, fire_type=fire_type)}   Fire {fire_rate}",
         f"Type {fire_type}",
     ]
     if fire_type in ("Beam", "TargetBeam", "Ball"):

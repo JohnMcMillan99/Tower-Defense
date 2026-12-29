@@ -17,7 +17,7 @@ class Tower:
         "Neural Processor": {"dmg": 6,  "range": 2, "fire_rate": 1, "display": "Neural Processor", "fire_type": "TargetBeam"},
         "Plasma Capacitor":  {"dmg": 10, "range": 2, "fire_rate": 4, "display": "Plasma Capacitor", "fire_type": "Ball"},
         "Thermal Regulator":   {"dmg": 4,  "range": 3, "fire_rate": 2, "display": "Thermal Regulator", "fire_type": "DirectionalBeam"},
-        "Signal Router":      {"dmg": 7,  "range": 4, "fire_rate": 2, "display": "Signal Router", "fire_type": "Track"},
+        "Signal Router":      {"dmg": 7,  "range": 1, "fire_rate": 2, "display": "Signal Router", "fire_type": "Track"},
         "Quantum Field Gen":   {"dmg": 2,  "range": 99, "fire_rate": 10, "display": "Quantum Field Gen", "fire_type": "Overwatch"},
         "Nanite Swarm":      {"dmg": 0,  "range": 0, "fire_rate": 0, "display": "Nanite Swarm", "fire_type": "Spawner"},
     }
@@ -47,8 +47,10 @@ class Tower:
         self.merge_generation = 0  # Track tier: 0=T0, 1=T1, 2=T2, etc.
         self.cooldown = 0
         self.last_shot_target = None
+        self.last_shot_targets = []
         self.last_shot_frame = 0
-        self.last_shot_style = None  # None | "flame_beam" | "beam"
+        self.last_shot_style = None  # None | "flame_beam" | "lock_beam" | "burst" | "tile_pulse" | "map_pulse"
+        self.last_shot_ramp = 1
         self.gold_invested = 0
         self.upgrades = []          # list of upgrade ids
         from config import HEAT_CONFIG
@@ -239,6 +241,9 @@ class Tower:
                 self.dmg = int(self.dmg * 1.10)
                 self.range += 1
         self.range = max(0, int(self.range))
+        # Track hits only the aimed adjacent tile. Listed range matches that reach.
+        if self.fire_type == "Track":
+            self.range = 1
 
     def get_merge_tier(self):
         return self.merge_generation
@@ -450,6 +455,10 @@ class Tower:
                 self._apply_stun_upgrades(hit, game)
             else:
                 self.cooldown = self.fire_rate
+            self.last_shot_target = (adjacent_x, adjacent_y)
+            self.last_shot_targets = [(adjacent_x, adjacent_y)]
+            self.last_shot_frame = current_frame
+            self.last_shot_style = "tile_pulse"
             return (None, killed_any) if killed_any else None
 
         elif self.fire_type == "DirectionalBeam":
@@ -483,6 +492,7 @@ class Tower:
             end_x = self.x + dx * beam_range
             end_y = self.y + dy * beam_range
             self.last_shot_target = (end_x, end_y)
+            self.last_shot_targets = [(end_x, end_y)]
             self.last_shot_frame = current_frame
             self.last_shot_style = "flame_beam"
             return (None, killed_any) if (killed_any or hit_any) else None
@@ -504,8 +514,10 @@ class Tower:
                 self._commit_shot()
                 self._apply_stun_upgrades([target], game)
                 self.last_shot_target = target.get_position()
+                self.last_shot_targets = [target.get_position()]
                 self.last_shot_frame = current_frame
-                self.last_shot_style = "beam"
+                self.last_shot_style = "lock_beam"
+                self.last_shot_ramp = frames
                 return (target, killed)
             self.beam_targets.clear()
             return None
@@ -529,10 +541,11 @@ class Tower:
                 self._apply_stun_upgrades(hit, game)
             else:
                 self.cooldown = self.fire_rate
-            if last is not None:
-                self.last_shot_target = last.get_position()
+            if hit_any:
+                self.last_shot_target = None
+                self.last_shot_targets = [e.get_position() for e in hit if e.get_position()]
                 self.last_shot_frame = current_frame
-                self.last_shot_style = "beam"
+                self.last_shot_style = "map_pulse"
             return (last, killed_any) if hit_any else None
 
         else:  # Ball / Plasma burst
@@ -550,12 +563,60 @@ class Tower:
             self._commit_shot()
             self._apply_stun_upgrades(targets, game)
             self.last_shot_target = targets[0].get_position()
+            self.last_shot_targets = [tgt.get_position() for tgt in targets if tgt.get_position()]
             self.last_shot_frame = current_frame
-            self.last_shot_style = "beam"
+            self.last_shot_style = "burst"
             return (targets[0], killed_any)
 
     def uses_target_mode(self) -> bool:
         return self.fire_type in ("Beam", "TargetBeam", "Ball")
+
+    AIM_DELTAS = ((-1, 0), (1, 0), (0, -1), (0, 1))  # W, E, N, S
+
+    def aim_delta(self):
+        idx = int(getattr(self, "track_direction", 0) or 0) % 4
+        return self.AIM_DELTAS[idx]
+
+    def hit_shape_kind(self):
+        """Live overlay family: diamond | line | tile | none."""
+        if self.fire_type in ("Overwatch", "Spawner"):
+            return "none"
+        if self.fire_type == "Track":
+            return "tile"
+        if self.fire_type == "DirectionalBeam":
+            return "line"
+        return "diamond"
+
+    def hit_tiles(self, width, height, origin=None):
+        """Tiles the live shot can hit from origin (defaults to this tower)."""
+        ox, oy = origin if origin is not None else (self.x, self.y)
+        kind = self.hit_shape_kind()
+        if kind == "none":
+            return []
+        tiles = []
+        if kind == "tile":
+            dx, dy = self.aim_delta()
+            nx, ny = ox + dx, oy + dy
+            if 0 <= nx < width and 0 <= ny < height:
+                tiles.append((nx, ny))
+            return tiles
+        if kind == "line":
+            dx, dy = self.aim_delta()
+            for dist in range(1, max(1, int(self.range)) + 1):
+                nx, ny = ox + dx * dist, oy + dy * dist
+                if not (0 <= nx < width and 0 <= ny < height):
+                    break
+                tiles.append((nx, ny))
+            return tiles
+        reach = max(0, int(self.range))
+        for dy in range(-reach, reach + 1):
+            for dx in range(-reach, reach + 1):
+                if abs(dx) + abs(dy) > reach:
+                    continue
+                nx, ny = ox + dx, oy + dy
+                if 0 <= nx < width and 0 <= ny < height:
+                    tiles.append((nx, ny))
+        return tiles
 
     def cycle_target_mode(self) -> str:
         from core.targeting import next_mode
