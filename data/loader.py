@@ -128,7 +128,7 @@ class DataLoader:
                 "traits": ["resist", "heat"], "base_cost": 3
             },
             "Signal Router": {
-                "dmg": 7, "range": 4, "fire_rate": 2, "fire_type": "Track",
+                "dmg": 7, "range": 1, "fire_rate": 2, "fire_type": "Track",
                 "traits": ["block", "flow"], "base_cost": 4
             },
             "Quantum Field Gen": {

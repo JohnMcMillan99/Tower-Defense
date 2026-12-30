@@ -10,7 +10,7 @@ from ui.glyphs import blit_glyph, ordered_composition_names
 from ui.chrome import BORDER, BORDER_COLOR, RADIUS, draw_box, draw_card
 from ui.flex import CARD_PAD, TEXT_PAD, header_and_body, inset
 from ui.text import blit_in, blit_wrapped, ellipsize, wrap_lines
-from ui.tooltips import loot_tooltip_lines, tower_tooltip_lines
+from ui.tooltips import inspector_job, listed_range, loot_tooltip_lines, tower_tooltip_lines
 from core.milestone_draft import draft_is_open, offer_label
 from config import log_debug, HUD_CONFIG
 
@@ -319,6 +319,8 @@ class Renderer:
         self._draw_right_panel()
         self._draw_inspector()
         self._draw_grid()
+        self._draw_aim_marks()
+        self._draw_inspect_overlay()
         self._draw_range_preview()
         self._draw_tile_preview()
         self._draw_attack_beams(frame)
@@ -485,9 +487,7 @@ class Renderer:
             pos = enemy.get_position()
             if not pos:
                 continue
-            exx, eyy = self.world_to_screen(pos[0], pos[1])
-            cx = exx + 20 * z
-            cy = eyy + 20 * z
+            cx, cy = self._tile_center(*pos)
             bar_w = max(16, int(40 * z))
             bar_h = max(3, int(5 * z))
             bar = pygame.Rect(int(cx - bar_w / 2), int(cy + 16 * z), bar_w, bar_h)
@@ -865,7 +865,7 @@ class Renderer:
         dname = t.get_display_name() if hasattr(t, "get_display_name") else t.base_type
         lines.append(f"{dname} @({t.x},{t.y})")
         lines.append(f"{t.base_type} | {t.fire_type}")
-        rng = "Glbl" if (t.fire_type == "Overwatch" or t.range >= 90) else str(t.range)
+        rng = listed_range(tower=t)
         lines.append(f"D:{t.dmg} R:{rng} FR:{t.fire_rate}")
         lines.append(f"Heat {t.heat:.1f}/{t.max_heat:.0f}  CD:{t.cooldown}")
         purity_s = f"{t.calculate_purity()}%" if t.merge_generation >= 1 else "-"
@@ -943,6 +943,13 @@ class Renderer:
         self._hud_button(next_rect, self.PANEL_BTN, "Next Wave")
         col_auto = self.PANEL_BTN_SEL if self.game.auto_mode else self.PANEL_BTN
         self._hud_button(auto_rect, col_auto, "Auto " + ("ON" if self.game.auto_mode else "OFF"))
+
+        show_spl = L.show_spl(self.game)
+        radius_on = bool(getattr(self.game, "show_tower_radius", False))
+        self._hud_chip(L.radius_toggle_rect(show_spl=show_spl), "Show tower radius", on=radius_on)
+        speed = float(getattr(self.game, "sim_speed", 1.0) or 1.0)
+        for label, rect, choice in zip(("0.5x", "1x", "1.5x"), L.speed_button_rects(show_spl=show_spl), (0.5, 1.0, 1.5)):
+            self._hud_chip(rect, label, on=abs(speed - choice) < 0.01)
 
         self._draw_round_guide()
 
@@ -1123,15 +1130,28 @@ class Renderer:
             return
 
         dname = t.get_display_name() if hasattr(t, "get_display_name") else t.base_type
+        sell_r, _ = self.layout.inspector_sell_close_rects()
+        action_top = sell_r.y
         y = content.y
-        y = self._inspector_line(content, y, dname, self.TEXT)
-        y = self._inspector_line(content, y, f"D:{t.dmg} R:{t.range} FR:{t.fire_rate}", self.TEXT)
+
+        def add_line(text, color):
+            nonlocal y
+            if y >= action_top:
+                return False
+            y = self._inspector_line(content, y, text, color)
+            return True
+
+        add_line(dname, self.TEXT)
+        add_line(
+            f"{inspector_job(t)} · D:{t.dmg} R:{listed_range(tower=t)} FR:{t.fire_rate}",
+            (170, 200, 230),
+        )
         cap_col = (180, 180, 200) if len(t.upgrades) < t.UPGRADE_CAPACITY else (255, 150, 150)
-        y = self._inspector_line(content, y, f"Upgrades {len(t.upgrades)}/{t.UPGRADE_CAPACITY}", cap_col)
+        add_line(f"Upgrades {len(t.upgrades)}/{t.UPGRADE_CAPACITY}", cap_col)
         heat_line = f"Heat {t.heat:.1f}/{t.max_heat}"
         if float(getattr(t, "heat", 0) or 0) >= float(getattr(t, "max_heat", 10) or 10):
             heat_line += " · overheat"
-        y = self._inspector_line(content, y, heat_line, self.TEXT)
+        add_line(heat_line, self.TEXT)
         mtype = t.get_merge_type() if hasattr(t, "get_merge_type") else "base"
         if mtype == "pure":
             latch_txt, latch_col = "Pure · latch immune", (200, 220, 200)
@@ -1144,19 +1164,14 @@ class Renderer:
             latch_col = (220, 150, 120)
         else:
             latch_txt, latch_col = "Latch vulnerable", (180, 180, 190)
-        y = self._inspector_line(content, y, latch_txt, latch_col)
+        add_line(latch_txt, latch_col)
         if mtype == "egrem":
             from core.swarm_spawn import inspector_lines
             for line in inspector_lines(t):
-                y = self._inspector_line(content, y, line, (180, 220, 160))
+                add_line(line, (180, 220, 160))
         from core.latch_view import tower_latch_lines, tower_latch_state
         for line in tower_latch_lines(tower_latch_state(self.game, t)):
-            y = self._inspector_line(content, y, line, (230, 140, 255) if "soak" in line.lower() else (200, 210, 230))
-        action_top = content.bottom
-        if t.fire_type in ("Track", "DirectionalBeam"):
-            action_top = self.layout.inspector_action_band(22).y
-        elif hasattr(t, "uses_target_mode") and t.uses_target_mode():
-            action_top = self.layout.inspector_action_band(48).y
+            add_line(line, (230, 140, 255) if "soak" in line.lower() else (200, 210, 230))
         hint = "Bench upgrade, then click tower"
         hint_h = 16 if self.font_s.size(hint)[0] <= content.w else 32
         if y + hint_h <= action_top - 4:
@@ -1185,15 +1200,6 @@ class Renderer:
 
         sell_r, _ = self.layout.inspector_sell_close_rects()
         self._hud_button(sell_r, (120, 80, 80), "Sell")
-
-        if t.fire_type != "Overwatch":
-            cx = t.x * self.TILE + 20
-            cy = self.grid_y + t.y * self.TILE + 20
-            rad = t.range * self.TILE
-            s = pygame.Surface((rad * 2 + 4, rad * 2 + 4), pygame.SRCALPHA)
-            pygame.draw.circle(s, (100, 160, 255, 80), (rad + 2, rad + 2), rad)
-            pygame.draw.circle(s, (160, 220, 255, 150), (rad + 2, rad + 2), rad, 2)
-            self.screen.blit(s, (cx - rad - 2, cy - rad - 2))
 
     def _draw_inspector_enemy(self, content):
         e = self.game.inspector_enemy
@@ -1330,8 +1336,8 @@ class Renderer:
             sx1, sy1 = self.world_to_screen(x1, y1)
             sx2, sy2 = self.world_to_screen(x2, y2)
             pygame.draw.line(self.screen, (120, 60, 30),
-                           (sx1 + 20 * self.zoom_level, sy1 + 20 * self.zoom_level),
-                           (sx2 + 20 * self.zoom_level, sy2 + 20 * self.zoom_level),
+                           self._tile_center(x1, y1),
+                           self._tile_center(x2, y2),
                            max(2, int(6 * self.zoom_level)))
 
         # Attach cue: path end while a tile is selected for placement
@@ -1341,29 +1347,86 @@ class Renderer:
             end_rect = pygame.Rect(sx + 1, sy + 1, self.TILE * self.zoom_level - 2, self.TILE * self.zoom_level - 2)
             pygame.draw.rect(self.screen, (80, 200, 120), end_rect, max(2, int(3 * self.zoom_level)))
 
+    def _tile_rect(self, gx, gy):
+        sx, sy = self.world_to_screen(gx, gy)
+        tile = max(1, int(self.TILE * self.zoom_level))
+        return pygame.Rect(int(sx) + 1, int(sy) + 1, tile - 2, tile - 2)
+
+    def _overlay_colors(self, tower, strong=False):
+        base = self.tower_colors.get(getattr(tower, "base_type", ""), (120, 170, 230))
+        fill_a = 90 if strong else 55
+        border_a = 210 if strong else 150
+        return (*base, fill_a), (*base, border_a)
+
+    def _draw_hit_tiles(self, tiles, fill, border, width=2):
+        for gx, gy in tiles:
+            if not (0 <= gx < self.game.width and 0 <= gy < self.game.height):
+                continue
+            rect = self._tile_rect(gx, gy)
+            layer = pygame.Surface((rect.w, rect.h), pygame.SRCALPHA)
+            layer.fill(fill)
+            self.screen.blit(layer, rect.topleft)
+            pygame.draw.rect(self.screen, border[:3], rect, max(1, int(width * self.zoom_level)))
+
+    def _draw_tower_hit_shape(self, tower, origin=None, strong=False):
+        if tower is None or tower.hit_shape_kind() == "none":
+            return
+        tiles = tower.hit_tiles(self.game.width, self.game.height, origin=origin)
+        fill, border = self._overlay_colors(tower, strong=strong)
+        self._draw_hit_tiles(tiles, fill, border, width=2 if strong else 1)
+
+    def _radius_highlights_on(self):
+        return bool(getattr(self.game, "show_tower_radius", False))
+
+    def _draw_tower_radius(self, tower, strong=False):
+        if tower is None:
+            return
+        if tower.fire_type == "Overwatch":
+            self._draw_global_range(tower, strong=strong)
+            return
+        self._draw_tower_hit_shape(tower, strong=strong)
+
+    def _draw_aim_marks(self):
+        """Show every placed tower's live hit shape while the radius toggle is on."""
+        if not self._radius_highlights_on():
+            return
+        selected = self.game.inspector_tower if self.game.inspector_mode == "tower" else None
+        for tower in self.game.towers:
+            if tower is selected:
+                continue
+            self._draw_tower_radius(tower, strong=False)
+
+    def _draw_inspect_overlay(self):
+        tower = self.game.inspector_tower if self.game.inspector_mode == "tower" else None
+        if tower is None:
+            return
+        self._draw_tower_radius(tower, strong=True)
+
     def _draw_range_preview(self):
-        """Draw range preview when placing towers."""
+        """Draw the live hit shape while placing a tower."""
         mx, my = pygame.mouse.get_pos()
         if my >= self.grid_y and mx < self.GRID_W:
             gx, gy = self.screen_to_world(mx, my)
             gx, gy = int(gx), int(gy)
             if 0 <= gx < self.game.width and 0 <= gy < self.game.height:
                 t = None
-                cx, cy = self.world_to_screen(gx, gy)
-                cx += 20 * self.zoom_level
-                cy += 20 * self.zoom_level
                 if self.game.selected_tower is not None and self.game.merge_preview is None:
                     t = self.game.bench[self.game.selected_tower]
-                elif self.game.upgrade_dialog_tower is not None:
-                    t = self.game.upgrade_dialog_tower
-                    cx = t.x * self.TILE + 20
-                    cy = self.grid_y + t.y * self.TILE + 20
-                if t and t.fire_type != "Overwatch":
-                    r = min(t.range * self.TILE * self.zoom_level, 200)
-                    s = pygame.Surface((r*2+4, r*2+4), pygame.SRCALPHA)
-                    pygame.draw.circle(s, (100, 160, 255, 60), (r+2, r+2), r)
-                    pygame.draw.circle(s, (160, 220, 255, 180), (r+2, r+2), r, 2)
-                    self.screen.blit(s, (cx-r-2, cy-r-2))
+                if t and t.fire_type == "Overwatch":
+                    self._draw_global_range(t, strong=True)
+                elif t:
+                    self._draw_tower_hit_shape(t, origin=(gx, gy), strong=True)
+
+    def _draw_global_range(self, tower, strong=False):
+        """Overwatch hits every enemy on the map. Outline that live reach."""
+        fill, border = self._overlay_colors(tower, strong=strong)
+        left, top = self.world_to_screen(0, 0)
+        right, bottom = self.world_to_screen(self.game.width, self.game.height)
+        rect = pygame.Rect(int(left) + 1, int(top) + 1, int(right - left) - 2, int(bottom - top) - 2)
+        layer = pygame.Surface((max(1, rect.w), max(1, rect.h)), pygame.SRCALPHA)
+        layer.fill((*fill[:3], 28 if strong else 16))
+        self.screen.blit(layer, rect.topleft)
+        pygame.draw.rect(self.screen, border[:3], rect, max(2, int((3 if strong else 2) * self.zoom_level)))
 
     def _draw_tile_preview(self):
         """Draw tile placement preview."""
@@ -1397,27 +1460,115 @@ class Renderer:
                 lbl = self.font_s.render(label_text, True, label_col)
                 self.screen.blit(lbl, (mx + 14, my - 14))
 
-    def _draw_attack_beams(self, frame):
-        """Draw attack beams (TargetBeam/Ball lines + DirectionalBeam flame)."""
-        for t in self.game.towers:
-            if not t.last_shot_target or frame - t.last_shot_frame >= 18:
-                continue
-            tx, ty = self.world_to_screen(t.x, t.y)
-            tx += 20 * self.zoom_level
-            ty += 20 * self.zoom_level
-            ex, ey = t.last_shot_target
-            exx, eyy = self.world_to_screen(ex, ey)
-            exx += 20 * self.zoom_level
-            eyy += 20 * self.zoom_level
-            age = frame - t.last_shot_frame
-            style = getattr(t, "last_shot_style", None) or "beam"
+    def _shot_age(self, tower, frame):
+        return int(frame) - int(getattr(tower, "last_shot_frame", 0) or 0)
 
+    def _half_tile(self):
+        return (self.TILE * self.zoom_level) / 2.0
+
+    def _tower_center(self, tower):
+        tx, ty = self.world_to_screen(tower.x, tower.y)
+        half = self._half_tile()
+        return tx + half, ty + half
+
+    def _tile_center(self, gx, gy):
+        exx, eyy = self.world_to_screen(gx, gy)
+        half = self._half_tile()
+        return exx + half, eyy + half
+
+    def _draw_attack_beams(self, frame):
+        """Draw distinct shot FX for each live job."""
+        for t in self.game.towers:
+            style = getattr(t, "last_shot_style", None)
+            locked = (
+                t.fire_type in ("Beam", "TargetBeam")
+                and bool(getattr(t, "beam_targets", None))
+                and t.last_shot_target
+            )
+            age = self._shot_age(t, frame)
+            if style == "map_pulse" or t.fire_type == "Overwatch":
+                if style == "map_pulse" and 0 <= age < 18:
+                    self._draw_map_pulse(t, age)
+                continue
+            if locked:
+                self._draw_lock_beam(t, max(0, age))
+                continue
+            if not style or age >= 18:
+                continue
             if style == "flame_beam" or t.fire_type == "DirectionalBeam":
-                self._draw_flame_beam(tx, ty, exx, eyy, age, frame)
-            else:
-                w = max(2, int((6 - age // 3) * self.zoom_level))
-                col = (*self.tower_colors.get(t.base_type, (180, 180, 255)), 255 - age * 14)
-                pygame.draw.line(self.screen, col, (tx, ty), (exx, eyy), w)
+                if t.last_shot_target:
+                    tx, ty = self._tower_center(t)
+                    exx, eyy = self._tile_center(*t.last_shot_target)
+                    self._draw_flame_beam(tx, ty, exx, eyy, age, frame)
+            elif style == "burst" or t.fire_type == "Ball":
+                self._draw_burst_marks(t, age)
+            elif style == "tile_pulse" or t.fire_type == "Track":
+                self._draw_tile_pulse(t, age)
+            elif style == "lock_beam" and t.last_shot_target:
+                self._draw_lock_beam(t, age)
+
+    def _draw_lock_beam(self, tower, age):
+        tx, ty = self._tower_center(tower)
+        exx, eyy = self._tile_center(*tower.last_shot_target)
+        ramp = max(1, int(getattr(tower, "last_shot_ramp", 1) or 1))
+        if getattr(tower, "beam_targets", None):
+            ramp = max(ramp, next(iter(tower.beam_targets.values()))[1])
+        fade = 255 if getattr(tower, "beam_targets", None) else max(40, 255 - age * 14)
+        width = max(2, int((2 + min(ramp, 10)) * self.zoom_level))
+        col = (*self.tower_colors.get(tower.base_type, (70, 130, 255)), fade)
+        pygame.draw.line(self.screen, col[:3], (tx, ty), (exx, eyy), width)
+        pygame.draw.circle(self.screen, col[:3], (int(exx), int(eyy)), max(4, width + 2), 2)
+
+    def _draw_burst_marks(self, tower, age):
+        color = self.tower_colors.get(tower.base_type, (100, 255, 100))
+        fade = max(40, 220 - age * 10)
+        radius = max(6, int((12 - age // 3) * self.zoom_level))
+        for pos in list(getattr(tower, "last_shot_targets", None) or []):
+            if not pos:
+                continue
+            cx, cy = self._tile_center(*pos)
+            pygame.draw.circle(self.screen, color, (int(cx), int(cy)), radius, 2)
+            pygame.draw.circle(self.screen, color, (int(cx), int(cy)), max(2, radius // 3))
+
+    def _live_track_tile(self, tower):
+        """Aimed adjacent tile the Track shot hits. Ignore a stale or off-board mark."""
+        tiles = tower.hit_tiles(self.game.width, self.game.height)
+        live = tiles[0] if tiles else None
+        pos = tower.last_shot_target
+        if pos and live and tuple(pos) == tuple(live):
+            return live
+        return live or pos
+
+    def _draw_tile_pulse(self, tower, age):
+        pos = self._live_track_tile(tower)
+        if not pos:
+            return
+        if not (0 <= pos[0] < self.game.width and 0 <= pos[1] < self.game.height):
+            return
+        rect = self._tile_rect(*pos)
+        # Stay inside the live hit tile so the pulse cannot cover the next path tile.
+        inset = max(0, 2 - int(age * self.zoom_level) // 6)
+        pulse = rect.inflate(-inset, -inset) if inset else rect
+        color = self.tower_colors.get(tower.base_type, (200, 100, 255))
+        pygame.draw.rect(self.screen, color, pulse, max(2, int(3 * self.zoom_level)))
+
+    def _draw_map_pulse(self, tower, age):
+        color = self.tower_colors.get(tower.base_type, (255, 200, 50))
+        targets = list(getattr(tower, "last_shot_targets", None) or [])
+        if not targets:
+            targets = [
+                enemy.get_position()
+                for enemy in self.game.enemies
+                if getattr(enemy, "alive", False) and not getattr(enemy, "leaked", False) and enemy.get_position()
+            ]
+        width = max(2, int(3 * self.zoom_level))
+        for pos in targets:
+            if not pos:
+                continue
+            if not (0 <= pos[0] < self.game.width and 0 <= pos[1] < self.game.height):
+                continue
+            rect = self._tile_rect(*pos)
+            pygame.draw.rect(self.screen, color, rect, width)
 
     def _draw_flame_beam(self, x0, y0, x1, y1, age, frame):
         """Layered orange/yellow/red beam from tower to max-range tip."""
@@ -1458,7 +1609,7 @@ class Renderer:
             r = pygame.Rect(tx + 6 * self.zoom_level, ty + 6 * self.zoom_level,
                           (self.TILE * self.zoom_level) - 12, (self.TILE * self.zoom_level) - 12)
             pygame.draw.rect(self.screen, col, r)
-            blit_glyph(self.screen, t.base_type, r, pad=6)
+            blit_glyph(self.screen, t.base_type, r, pad=6, valign="center")
 
             if self.game.selected_upgrade is not None:
                 upgrade_id = self.game.loot_bag[self.game.selected_upgrade]
@@ -1479,13 +1630,7 @@ class Renderer:
                 pygame.draw.rect(self.screen, border_color, r, max(1, int(2 * self.zoom_level)))
 
             if t.fire_type == "Radius":
-                cx = tx + 20 * self.zoom_level
-                cy = ty + 20 * self.zoom_level
-                rad = t.range * self.TILE * self.zoom_level
-                s = pygame.Surface((rad*2+4, rad*2+4), pygame.SRCALPHA)
-                pygame.draw.circle(s, (220, 120, 60, 80), (rad+2, rad+2), rad)
-                pygame.draw.circle(s, (255, 150, 80, 150), (rad+2, rad+2), rad, 2)
-                self.screen.blit(s, (cx-rad-2, cy-rad-2))
+                self._draw_tower_hit_shape(t, strong=False)
 
     def lineage_color(self, tag):
         """Tower color for a lineage tag. Grey when the shield has no lineage."""
@@ -1529,8 +1674,7 @@ class Renderer:
             if not pos:
                 continue
             ex, ey = pos
-            exx, eyy = self.world_to_screen(ex, ey)
-            c = (exx + 20 * self.zoom_level, eyy + 20 * self.zoom_level)
+            c = self._tile_center(ex, ey)
             accent = self.enemy_accents.get(getattr(e, "enemy_type", None), (0, 180, 0))
             egrem = bool(getattr(e, "is_egrem_spawned", False))
             if egrem:
@@ -1562,6 +1706,37 @@ class Renderer:
                 pygame.draw.rect(self.screen, self.HP_BG, (bar_x, bar_y, bar_w, bar_h))
                 fill = (220, 70, 70) if ratio < 0.3 else (220, 180, 60) if ratio < 0.6 else self.HP_FILL
                 pygame.draw.rect(self.screen, fill, (bar_x, bar_y, int(bar_w * ratio), bar_h))
+            self._draw_debuff_marks(e, c, size)
+
+    def live_debuff_marks(self, enemy):
+        """Return live slow/stun marks. Empty when those debuffs are gone."""
+        marks = []
+        debuffs = getattr(enemy, "debuffs", None) or {}
+        slow = debuffs.get("slow") or {}
+        stun = debuffs.get("stun") or {}
+        if int(slow.get("frames_left", 0) or 0) > 0:
+            marks.append("slow")
+        if int(stun.get("frames_left", 0) or 0) > 0:
+            marks.append("stun")
+        return marks
+
+    def _draw_debuff_marks(self, enemy, center, size):
+        marks = self.live_debuff_marks(enemy)
+        if not marks:
+            return
+        cx, cy = int(center[0]), int(center[1])
+        radius = max(8, size // 2 + 3)
+        if "slow" in marks:
+            pygame.draw.circle(self.screen, (180, 90, 255), (cx, cy), radius, 2)
+            pygame.draw.polygon(
+                self.screen,
+                (200, 140, 255),
+                [(cx - 5, cy + radius - 1), (cx + 5, cy + radius - 1), (cx, cy + radius + 6)],
+            )
+        if "stun" in marks:
+            pygame.draw.circle(self.screen, (255, 220, 70), (cx, cy), radius + (4 if "slow" in marks else 0), 2)
+            for dx, dy in ((0, -radius - 6), (5, -radius - 2), (-5, -radius - 2)):
+                pygame.draw.circle(self.screen, (255, 240, 140), (cx + dx, cy + dy), 2)
 
     def _flush_combat_pops(self):
         """Turn this-frame combat hits into floating numbers (merged per tile)."""

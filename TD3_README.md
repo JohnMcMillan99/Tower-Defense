@@ -62,6 +62,8 @@ Set `DEBUG = True` in `config.py` to write `debug.log`.
 | Selected upgrade + click tower | | Apply (3 upgrades per tower) |
 | N / Next Wave | N | Start the next wave |
 | T / Auto | T | Toggle Auto |
+| Show tower radius | | Side toggle. Off hides unselected radius highlights. Selecting a tower still shows that tower's live hit. On shows every placed tower's live hit. |
+| 0.5x / 1x / 1.5x | | Side speed control. Default 1x. 1.5x matches the previous live speed. |
 | Esc / Play button | Esc | Pause. Settings remaps keys and sets display |
 
 Defaults live in `BINDINGS_CONFIG`. **Settings** (main menu or pause) remaps keys and chooses Fullscreen or a window size: Desktop, 1280×720, 1600×900, 1920×1080. Bindings save to `saves/bindings.json`; display saves to `saves/display.json`. Menus and play share that mode.
@@ -84,10 +86,12 @@ Defaults live in `BINDINGS_CONFIG`. **Settings** (main menu or pause) remaps key
 |-------|-------|-----|-------|-----------|-----------|------|
 | Neural Processor | Blue | 6 | 2 | 1 | TargetBeam | Single-target beam. Modes: First / Last / Strong / Assim |
 | Plasma Capacitor | Green | 10 | 2 | 4 | Ball | Burst. Hits `plasma_burst_count` ranked enemies |
-| Thermal Regulator | Orange | 4 | 3 | 2 | DirectionalBeam | Area denial |
-| Signal Router | Purple | 7 | 4 | 2 | Track | Path control. Slows the aimed tile |
+| Thermal Regulator | Orange | 4 | 3 | 2 | DirectionalBeam | Line clearer. Aim the beam |
+| Signal Router | Purple | 7 | 1 | 2 | Track | Path control. Slows the aimed tile |
 | Quantum Field Gen | Yellow | 2 | 99 | 10 | Overwatch | Chips every enemy on the map |
 | Nanite Swarm | Dark grey | 0 | 0 | 0 | Spawner | Wrong-tier egrem result |
+
+Inspect and placement overlays use the live hit shape: Manhattan diamond, aimed line, or aimed tile. Shot FX, slow/stun marks, and inspector job copy make that job readable on the board. Hybrid hover names the job the hybrid actually fires.
 
 Merge same tier → one stronger tower (merge boost, then purity / hybrid YAML bonuses). Merged towers keep at most 3 upgrades. Wrong-tier confirm is **egrem**: costs gold, leaves a Nanite Swarm, injects noise, and can type-swap the next wave. Nanite Swarm spawners fire a per-wave budget during combat, then idle.
 

@@ -52,7 +52,7 @@ class UILayout:
     BTN_H = 28
     MERGE_PAD = (13, 8)
     GUIDE_W = 180
-    GUIDE_H = 262
+    GUIDE_H = 206
     GUIDE_NEXT_STAMP = 26
     GUIDE_PIP_STAMP = 14
 
@@ -228,8 +228,8 @@ class UILayout:
         return pygame.Rect(-100, -100, 1, 1)
 
     def core_rail_rect(self):
-        # Tall enough for header, toggles, stats, and the three action buttons.
-        return pygame.Rect(self.GRID_W, 0, self.PANEL_RIGHT_W, max(self.SHOP_H + self.BENCH_H, 276))
+        # Tall enough for header, toggles, stats, action buttons, radius, and speed.
+        return pygame.Rect(self.GRID_W, 0, self.PANEL_RIGHT_W, max(self.SHOP_H + self.BENCH_H, 276) + 56)
 
     def core_body_rect(self):
         _header, body = header_and_body(self.core_rail_rect())
@@ -258,6 +258,15 @@ class UILayout:
         if len(rows) < 3 or rows[-1].bottom > body.bottom:
             rows = fit_stack(remain, 3, gap=6, min_h=22, max_h=self.BTN_H)
         return rows[0], rows[1], rows[2]
+
+    def radius_toggle_rect(self, show_spl=False):
+        _play, _nxt, auto = self.panel_control_rects(show_spl=show_spl)
+        return pygame.Rect(auto.x, auto.bottom + 6, auto.w, 22)
+
+    def speed_button_rects(self, show_spl=False):
+        radius = self.radius_toggle_rect(show_spl=show_spl)
+        band = pygame.Rect(radius.x, radius.bottom + 6, radius.w, 22)
+        return row(band, 3, gap=6)
 
     def show_spl(self, game=None):
         g = game or self.game

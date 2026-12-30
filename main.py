@@ -34,10 +34,13 @@ frame = 0
 
 async def main():
     global frame
+    from core.sim_clock import DEFAULT_SIM_SPEED, SimClock
+
+    sim_clock = SimClock()
     log_debug("Main game loop starting", location="main.py")
     try:
         while app.running:
-            frame += 1
+            frame = sim_clock.frame
             if app.game is not None:
                 app.game.current_frame = frame
             if frame <= 5:
@@ -50,7 +53,21 @@ async def main():
                 raise
 
             try:
-                app.update(frame)
+                rules = app.rules() if app.game is not None else None
+                live = (
+                    app.game is not None
+                    and rules is not None
+                    and rules.sim_tick
+                    and not app.game.game_over
+                )
+                if live:
+                    speed = float(getattr(app.game, "sim_speed", DEFAULT_SIM_SPEED) or DEFAULT_SIM_SPEED)
+                    steps = sim_clock.advance(speed)
+                    for _ in range(steps):
+                        app.update(sim_clock.frame)
+                    frame = sim_clock.frame
+                else:
+                    app.update(frame)
             except Exception as e:
                 log_debug(f"Frame {frame}: Game state update failed", {"error": str(e)}, location="main.py")
                 raise

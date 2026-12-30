@@ -43,7 +43,7 @@ towers:
       overclock_mult: [1.0, 1.05, 1.1, 1.15, 1.2, 1.25, 1.3, 1.35]
   Signal Router:
     dmg: 7
-    range: 4
+    range: 1
     fire_rate: 2
     fire_type: Track
     traits: [block, flow]

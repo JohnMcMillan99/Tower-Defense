@@ -246,7 +246,8 @@ class EventHandler:
             HUD_CONFIG["damage_numbers"] = not bool(HUD_CONFIG.get("damage_numbers", True))
             return
 
-        play, next_wave, auto = L.panel_control_rects(show_spl=L.show_spl(self.game))
+        show_spl = L.show_spl(self.game)
+        play, next_wave, auto = L.panel_control_rects(show_spl=show_spl)
         if play.collidepoint(mx, my):
             if self.app:
                 self.app.toggle_pause()
@@ -254,8 +255,17 @@ class EventHandler:
         elif next_wave.collidepoint(mx, my):
             if self._rules().next_wave:
                 self.game.wave_manager.start_next_wave(frame)
+            return
         elif auto.collidepoint(mx, my):
             self.game.auto_mode = not self.game.auto_mode
+            return
+        if L.radius_toggle_rect(show_spl=show_spl).collidepoint(mx, my):
+            self.game.show_tower_radius = not bool(getattr(self.game, "show_tower_radius", False))
+            return
+        for rect, choice in zip(L.speed_button_rects(show_spl=show_spl), (0.5, 1.0, 1.5)):
+            if rect.collidepoint(mx, my):
+                self.game.sim_speed = choice
+                return
 
     def _handle_shop_click(self, mx, my):
         if not self._rules().shop:
