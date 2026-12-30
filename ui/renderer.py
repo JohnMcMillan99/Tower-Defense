@@ -487,9 +487,7 @@ class Renderer:
             pos = enemy.get_position()
             if not pos:
                 continue
-            exx, eyy = self.world_to_screen(pos[0], pos[1])
-            cx = exx + 20 * z
-            cy = eyy + 20 * z
+            cx, cy = self._tile_center(*pos)
             bar_w = max(16, int(40 * z))
             bar_h = max(3, int(5 * z))
             bar = pygame.Rect(int(cx - bar_w / 2), int(cy + 16 * z), bar_w, bar_h)
@@ -1331,8 +1329,8 @@ class Renderer:
             sx1, sy1 = self.world_to_screen(x1, y1)
             sx2, sy2 = self.world_to_screen(x2, y2)
             pygame.draw.line(self.screen, (120, 60, 30),
-                           (sx1 + 20 * self.zoom_level, sy1 + 20 * self.zoom_level),
-                           (sx2 + 20 * self.zoom_level, sy2 + 20 * self.zoom_level),
+                           self._tile_center(x1, y1),
+                           self._tile_center(x2, y2),
                            max(2, int(6 * self.zoom_level)))
 
         # Attach cue: path end while a tile is selected for placement
@@ -1380,6 +1378,9 @@ class Renderer:
         tower = self.game.inspector_tower if self.game.inspector_mode == "tower" else None
         if tower is None:
             return
+        if tower.fire_type == "Overwatch":
+            self._draw_global_range(tower, strong=True)
+            return
         self._draw_tower_hit_shape(tower, strong=True)
 
     def _draw_range_preview(self):
@@ -1392,8 +1393,21 @@ class Renderer:
                 t = None
                 if self.game.selected_tower is not None and self.game.merge_preview is None:
                     t = self.game.bench[self.game.selected_tower]
-                if t:
+                if t and t.fire_type == "Overwatch":
+                    self._draw_global_range(t, strong=True)
+                elif t:
                     self._draw_tower_hit_shape(t, origin=(gx, gy), strong=True)
+
+    def _draw_global_range(self, tower, strong=False):
+        """Overwatch hits every enemy on the map. Outline that live reach."""
+        fill, border = self._overlay_colors(tower, strong=strong)
+        left, top = self.world_to_screen(0, 0)
+        right, bottom = self.world_to_screen(self.game.width, self.game.height)
+        rect = pygame.Rect(int(left) + 1, int(top) + 1, int(right - left) - 2, int(bottom - top) - 2)
+        layer = pygame.Surface((max(1, rect.w), max(1, rect.h)), pygame.SRCALPHA)
+        layer.fill((*fill[:3], 28 if strong else 16))
+        self.screen.blit(layer, rect.topleft)
+        pygame.draw.rect(self.screen, border[:3], rect, max(2, int((3 if strong else 2) * self.zoom_level)))
 
     def _draw_tile_preview(self):
         """Draw tile placement preview."""
@@ -1430,13 +1444,18 @@ class Renderer:
     def _shot_age(self, tower, frame):
         return int(frame) - int(getattr(tower, "last_shot_frame", 0) or 0)
 
+    def _half_tile(self):
+        return (self.TILE * self.zoom_level) / 2.0
+
     def _tower_center(self, tower):
         tx, ty = self.world_to_screen(tower.x, tower.y)
-        return tx + 20 * self.zoom_level, ty + 20 * self.zoom_level
+        half = self._half_tile()
+        return tx + half, ty + half
 
     def _tile_center(self, gx, gy):
         exx, eyy = self.world_to_screen(gx, gy)
-        return exx + 20 * self.zoom_level, eyy + 20 * self.zoom_level
+        half = self._half_tile()
+        return exx + half, eyy + half
 
     def _draw_attack_beams(self, frame):
         """Draw distinct shot FX for each live job."""
@@ -1492,37 +1511,46 @@ class Renderer:
             pygame.draw.circle(self.screen, color, (int(cx), int(cy)), radius, 2)
             pygame.draw.circle(self.screen, color, (int(cx), int(cy)), max(2, radius // 3))
 
-    def _draw_tile_pulse(self, tower, age):
+    def _live_track_tile(self, tower):
+        """Aimed adjacent tile the Track shot hits. Ignore a stale or off-board mark."""
+        tiles = tower.hit_tiles(self.game.width, self.game.height)
+        live = tiles[0] if tiles else None
         pos = tower.last_shot_target
-        if not pos:
-            tiles = tower.hit_tiles(self.game.width, self.game.height)
-            pos = tiles[0] if tiles else None
+        if pos and live and tuple(pos) == tuple(live):
+            return live
+        return live or pos
+
+    def _draw_tile_pulse(self, tower, age):
+        pos = self._live_track_tile(tower)
         if not pos:
             return
         if not (0 <= pos[0] < self.game.width and 0 <= pos[1] < self.game.height):
             return
         rect = self._tile_rect(*pos)
-        grow = int(age * self.zoom_level)
-        pulse = rect.inflate(grow, grow)
+        # Stay inside the live hit tile so the pulse cannot cover the next path tile.
+        inset = max(0, 2 - int(age * self.zoom_level) // 6)
+        pulse = rect.inflate(-inset, -inset) if inset else rect
         color = self.tower_colors.get(tower.base_type, (200, 100, 255))
         pygame.draw.rect(self.screen, color, pulse, max(2, int(3 * self.zoom_level)))
 
     def _draw_map_pulse(self, tower, age):
         color = self.tower_colors.get(tower.base_type, (255, 200, 50))
-        tx, ty = self._tower_center(tower)
-        radius = max(8, int((10 + age * 6) * self.zoom_level))
-        layer = pygame.Surface((radius * 2 + 8, radius * 2 + 8), pygame.SRCALPHA)
-        alpha = max(20, 180 - age * 8)
-        pygame.draw.circle(layer, (*color, alpha), (radius + 4, radius + 4), radius, max(2, int(3 * self.zoom_level)))
-        self.screen.blit(layer, (int(tx - radius - 4), int(ty - radius - 4)))
-        for enemy in self.game.enemies:
-            if not getattr(enemy, "alive", False) or getattr(enemy, "leaked", False):
-                continue
-            pos = enemy.get_position()
+        self._draw_global_range(tower, strong=False)
+        targets = list(getattr(tower, "last_shot_targets", None) or [])
+        if not targets:
+            targets = [
+                enemy.get_position()
+                for enemy in self.game.enemies
+                if getattr(enemy, "alive", False) and not getattr(enemy, "leaked", False) and enemy.get_position()
+            ]
+        width = max(2, int(3 * self.zoom_level))
+        for pos in targets:
             if not pos:
                 continue
-            cx, cy = self._tile_center(*pos)
-            pygame.draw.circle(self.screen, color, (int(cx), int(cy)), max(5, int(8 * self.zoom_level)), 2)
+            if not (0 <= pos[0] < self.game.width and 0 <= pos[1] < self.game.height):
+                continue
+            rect = self._tile_rect(*pos)
+            pygame.draw.rect(self.screen, color, rect, width)
 
     def _draw_flame_beam(self, x0, y0, x1, y1, age, frame):
         """Layered orange/yellow/red beam from tower to max-range tip."""
@@ -1563,7 +1591,7 @@ class Renderer:
             r = pygame.Rect(tx + 6 * self.zoom_level, ty + 6 * self.zoom_level,
                           (self.TILE * self.zoom_level) - 12, (self.TILE * self.zoom_level) - 12)
             pygame.draw.rect(self.screen, col, r)
-            blit_glyph(self.screen, t.base_type, r, pad=6)
+            blit_glyph(self.screen, t.base_type, r, pad=6, valign="center")
 
             if self.game.selected_upgrade is not None:
                 upgrade_id = self.game.loot_bag[self.game.selected_upgrade]
@@ -1628,8 +1656,7 @@ class Renderer:
             if not pos:
                 continue
             ex, ey = pos
-            exx, eyy = self.world_to_screen(ex, ey)
-            c = (exx + 20 * self.zoom_level, eyy + 20 * self.zoom_level)
+            c = self._tile_center(ex, ey)
             accent = self.enemy_accents.get(getattr(e, "enemy_type", None), (0, 180, 0))
             egrem = bool(getattr(e, "is_egrem_spawned", False))
             if egrem:

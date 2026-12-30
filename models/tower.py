@@ -435,8 +435,7 @@ class Tower:
             from config import TOWER_CONFIG
             killed_any = False
             hit = []
-            directions = [(-1, 0), (1, 0), (0, -1), (0, 1)]  # W, E, N, S
-            dx, dy = directions[self.track_direction]
+            dx, dy = self.aim_delta()
             adjacent_x = self.x + dx
             adjacent_y = self.y + dy
             slow_pct = int(TOWER_CONFIG.get("router_slow_pct", 30) or 0)

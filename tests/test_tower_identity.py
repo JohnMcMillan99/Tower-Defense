@@ -200,3 +200,60 @@ def test_slow_and_stun_marks_follow_live_debuffs():
     enemy.debuffs["slow"]["frames_left"] = 0
     enemy.debuffs["stun"]["frames_left"] = 0
     assert renderer.live_debuff_marks(enemy) == []
+
+
+def test_router_overlay_tile_matches_live_track_hit():
+    game = _Game()
+    tower = Tower(4, 4, "Signal Router")
+    expected = {0: (3, 4), 1: (5, 4), 2: (4, 3), 3: (4, 5)}
+    for direction, tile in expected.items():
+        tower.track_direction = direction
+        tower.cooldown = 0
+        tower.heat = 0
+        enemy = _Enemy(*tile, hp=30)
+        game.enemy_grid = [[[] for _ in range(game.width)] for _ in range(game.height)]
+        game.enemies = []
+        game.add(enemy)
+        tower.update([], current_frame=direction + 1, game=game)
+        assert tower.hit_tiles(game.width, game.height) == [tile]
+        assert tower.last_shot_target == tile
+        assert enemy.health < 30
+
+
+def test_fitted_tile_centers_use_half_tile_not_twenty():
+    pygame.init()
+    from core.display import set_active
+    from core.game import Game
+    from core.run_setup import RunSetup
+
+    set_active(False, "1280x720")
+    game = Game(minimal_mode=True, run_setup=RunSetup(seed=7, directive_name="PowerSort"))
+    renderer = Renderer(game)
+    assert renderer.TILE != 40
+    tower = Tower(3, 2, "Signal Router")
+    sx, sy = renderer.world_to_screen(tower.x, tower.y)
+    half = renderer.TILE * renderer.zoom_level / 2.0
+    assert renderer._tower_center(tower) == (sx + half, sy + half)
+    assert renderer._tile_center(3, 2) == (sx + half, sy + half)
+    pulse_tile = tower.hit_tiles(game.width, game.height)[0]
+    tower.last_shot_target = (tower.x, tower.y)  # stale mark must not move the pulse
+    renderer.game.towers = [tower]
+    assert renderer._live_track_tile(tower) == pulse_tile
+
+
+def test_quantum_range_visual_is_global_not_a_local_radius():
+    quantum = Tower(2, 2, "Quantum Field Gen")
+    burst = Tower.merge_towers(Tower(0, 0, "Quantum Field Gen"), Tower(0, 0, "Plasma Capacitor"))
+    assert quantum.hit_shape_kind() == "none"
+    assert quantum.range >= 90
+    assert burst.fire_type == "Overwatch"
+    game = _Game()
+    near = _Enemy(2, 3, hp=20)
+    far = _Enemy(9, 9, hp=20)
+    game.add(near)
+    game.add(far)
+    quantum.cooldown = 0
+    quantum.heat = 0
+    quantum.update([], current_frame=1, game=game)
+    assert set(quantum.last_shot_targets) == {(2, 3), (9, 9)}
+    assert quantum.last_shot_style == "map_pulse"
