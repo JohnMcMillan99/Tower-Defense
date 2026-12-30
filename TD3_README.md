@@ -62,6 +62,8 @@ Set `DEBUG = True` in `config.py` to write `debug.log`.
 | Selected upgrade + click tower | | Apply (3 upgrades per tower) |
 | N / Next Wave | N | Start the next wave |
 | T / Auto | T | Toggle Auto |
+| Show tower radius | | Side toggle. Off hides unselected radius highlights. Selecting a tower still shows that tower's live hit. On shows every placed tower's live hit. |
+| 0.5x / 1x / 1.5x | | Side speed control. Default 1x. 1.5x matches the previous live speed. |
 | Esc / Play button | Esc | Pause. Settings remaps keys and sets display |
 
 Defaults live in `BINDINGS_CONFIG`. **Settings** (main menu or pause) remaps keys and chooses Fullscreen or a window size: Desktop, 1280×720, 1600×900, 1920×1080. Bindings save to `saves/bindings.json`; display saves to `saves/display.json`. Menus and play share that mode.

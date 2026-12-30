@@ -944,6 +944,13 @@ class Renderer:
         col_auto = self.PANEL_BTN_SEL if self.game.auto_mode else self.PANEL_BTN
         self._hud_button(auto_rect, col_auto, "Auto " + ("ON" if self.game.auto_mode else "OFF"))
 
+        show_spl = L.show_spl(self.game)
+        radius_on = bool(getattr(self.game, "show_tower_radius", False))
+        self._hud_chip(L.radius_toggle_rect(show_spl=show_spl), "Show tower radius", on=radius_on)
+        speed = float(getattr(self.game, "sim_speed", 1.0) or 1.0)
+        for label, rect, choice in zip(("0.5x", "1x", "1.5x"), L.speed_button_rects(show_spl=show_spl), (0.5, 1.0, 1.5)):
+            self._hud_chip(rect, label, on=abs(speed - choice) < 0.01)
+
         self._draw_round_guide()
 
     def _draw_round_guide(self):
@@ -1368,20 +1375,32 @@ class Renderer:
         fill, border = self._overlay_colors(tower, strong=strong)
         self._draw_hit_tiles(tiles, fill, border, width=2 if strong else 1)
 
+    def _radius_highlights_on(self):
+        return bool(getattr(self.game, "show_tower_radius", False))
+
+    def _draw_tower_radius(self, tower, strong=False):
+        if tower is None:
+            return
+        if tower.fire_type == "Overwatch":
+            self._draw_global_range(tower, strong=strong)
+            return
+        self._draw_tower_hit_shape(tower, strong=strong)
+
     def _draw_aim_marks(self):
-        """Show Track tile and DirectionalBeam line without requiring the inspector."""
+        """Show every placed tower's live hit shape while the radius toggle is on."""
+        if not self._radius_highlights_on():
+            return
+        selected = self.game.inspector_tower if self.game.inspector_mode == "tower" else None
         for tower in self.game.towers:
-            if tower.fire_type in ("Track", "DirectionalBeam"):
-                self._draw_tower_hit_shape(tower, strong=False)
+            if tower is selected:
+                continue
+            self._draw_tower_radius(tower, strong=False)
 
     def _draw_inspect_overlay(self):
         tower = self.game.inspector_tower if self.game.inspector_mode == "tower" else None
         if tower is None:
             return
-        if tower.fire_type == "Overwatch":
-            self._draw_global_range(tower, strong=True)
-            return
-        self._draw_tower_hit_shape(tower, strong=True)
+        self._draw_tower_radius(tower, strong=True)
 
     def _draw_range_preview(self):
         """Draw the live hit shape while placing a tower."""
@@ -1535,7 +1554,6 @@ class Renderer:
 
     def _draw_map_pulse(self, tower, age):
         color = self.tower_colors.get(tower.base_type, (255, 200, 50))
-        self._draw_global_range(tower, strong=False)
         targets = list(getattr(tower, "last_shot_targets", None) or [])
         if not targets:
             targets = [

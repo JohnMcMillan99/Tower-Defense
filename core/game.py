@@ -130,6 +130,8 @@ class Game:
         self.incompatible_preview = False  # Show "Incompatible" when same-tier towers can't merge
         self.incompatible_show_until = 0   # frame when to auto-clear
         self.auto_mode = False  # Auto wave toggle — chains after clear_beat
+        self.show_tower_radius = False  # Side toggle. Off hides unselected radius highlights.
+        self.sim_speed = 1.0  # 1x default. 1.5x matches the previous live loop.
         self.clear_beat_until = None  # frame when Auto may start the next wave
         self.web_mode = web_mode  # Flag for reduced load in browser
         self.minimal_mode = minimal_mode  # True = reduced features for debugging/performance
