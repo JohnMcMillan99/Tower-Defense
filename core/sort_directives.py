@@ -79,11 +79,54 @@ def cap_opening_assimilators(waves, cap, cap_waves):
     return capped
 
 
+def blend_toward_origin(waves, after_wave, strength):
+    """After `after_wave`, reorder by a blend of directive order and origin-wave order.
+
+    Earlier waves, wave sizes, and the pool itself stay the same.
+    """
+    keep = max(0, int(after_wave))
+    head = [list(w) for w in waves[:keep]]
+    tail = waves[keep:]
+    flat = [d for wave in tail for d in wave]
+    s = max(0.0, min(1.0, float(strength)))
+    if not flat or s <= 0:
+        return [list(w) for w in waves]
+    by_origin = sorted(range(len(flat)), key=lambda i: flat[i].origin_wave)
+    rank = [0] * len(flat)
+    for pos, i in enumerate(by_origin):
+        rank[i] = pos
+    order = sorted(range(len(flat)), key=lambda i: (1.0 - s) * i + s * rank[i])
+    ordered = [flat[i] for i in order]
+    out, idx = head, 0
+    for wave in tail:
+        out.append(ordered[idx:idx + len(wave)])
+        idx += len(wave)
+    return out
+
+
+class _BlendedMix:
+    """Shuffling directives lean toward origin order so the mix curve shows."""
+
+    def apply_mix_curve(self, waves):
+        from config import ENEMY_MIX_CONFIG
+        if not ENEMY_MIX_CONFIG.get("enabled", True):
+            return waves
+        return blend_toward_origin(
+            waves,
+            ENEMY_MIX_CONFIG.get("blend_after_wave", 10),
+            ENEMY_MIX_CONFIG.get("blend_strength", 0.5),
+        )
+
+
 class DescendingSpikeDirective:
     """Strong-first pressure: reverse power sort. Scout tell: early waves hard."""
 
     name = "DescendingSpike"
     display_name = "Descending Spike"
+
+    def mix_strength(self):
+        from config import ENEMY_MIX_CONFIG
+        return float(ENEMY_MIX_CONFIG.get("spike_strength", 0.5))
 
     def restructure(self, raw_pool, wave_sizes, seed):
         _ = seed
@@ -96,7 +139,7 @@ class DescendingSpikeDirective:
         )
 
 
-class DroneBubbleDirective:
+class DroneBubbleDirective(_BlendedMix):
     """
     Bubble-pass feel: start shuffled, apply limited adjacent swaps toward sorted.
     Leaves local inversions — adjacent waves look similar but shuffled.
@@ -178,7 +221,7 @@ class AssimilationMergeDirective:
         return out
 
 
-class PivotPartitionDirective:
+class PivotPartitionDirective(_BlendedMix):
     """
     Quicksort-inspired: pick elite pivot, then low partition, then high.
     Scout tell: sudden spike unit then tone shift.

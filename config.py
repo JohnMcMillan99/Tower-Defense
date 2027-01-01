@@ -34,6 +34,7 @@ REWARD_CONFIG = {
     "mini_boss_upgrade_count": 1,
     "boss_upgrade_count": 1,  # was 2 — tighter bag pressure
     "boss_prefer_wildcard_chance": 0.55,
+    "emp_min_wave": 15,             # EMP Discharge only in mini-boss drafts from here on
     "draft_offer_count": 3,         # milestone 1-of-3 slate size
     # Combat scale on those same waves. Loot is separate. Event yaml may
     # replace the roster on 10/15/20; HP/speed on milestone numbers come from
@@ -115,6 +116,7 @@ HEAT_CONFIG = {
 # Enemy stun from EMP Discharge / EMI Filter. Gold / HP stay elsewhere.
 STUN_CONFIG = {
     "stun_frames": 36,
+    "immune_frames": 84,         # after a stun ends; 36 of 120 frames caps stun at 30%
     "emi_fast_speed_max": 8,     # move_speed 8 or lower; lower is faster
 }
 
@@ -226,7 +228,7 @@ INTEL_CONFIG = {
 RUN_FLOW_CONFIG = {
     "mode": "live_always",  # live_always | tft_timer | auto_chain
     "prep_seconds": 12,     # unused until tft_timer
-    "clear_beat_seconds": 2,  # Auto gap after a clear; 0 = instant chain
+    "clear_beat_seconds": 2,  # Auto gap after a clear, 60 sim frames per unit (3 s at 1x); 0 = instant chain
     "shop_during_combat": True,
     "place_towers_during_combat": True,
     "place_tiles_during_combat": True,
@@ -313,6 +315,23 @@ SORT_CONFIG = {
     # Descending Spike only: opening waves keep at most this many Assimilators.
     "spike_assim_cap": 2,
     "spike_assim_cap_waves": 8,
+}
+
+# Enemy mix in the shared run pool by origin wave. Waves before the first band
+# keep equal odds. Each band applies from its first_wave until the next band.
+ENEMY_MIX_CONFIG = {
+    "enabled": True,
+    "bands": [
+        {"first_wave": 11, "Drone": 28, "Scout": 24, "Harvester": 20, "Adaptor": 16, "Assimilator": 12},
+        {"first_wave": 21, "Drone": 22, "Scout": 20, "Harvester": 22, "Adaptor": 18, "Assimilator": 18},
+        {"first_wave": 41, "Drone": 16, "Scout": 16, "Harvester": 22, "Adaptor": 23, "Assimilator": 23},
+        {"first_wave": 61, "Drone": 12, "Scout": 12, "Harvester": 22, "Adaptor": 27, "Assimilator": 27},
+    ],
+    # Descending Spike stays hard-first, so it takes half of the curve.
+    "spike_strength": 0.5,
+    # Drone Bubble and Pivot Partition: pull toward origin-wave order after this wave.
+    "blend_after_wave": 10,
+    "blend_strength": 0.5,
 }
 
 # Remappable actions. Values are pygame.key.name() strings (escape, return, n).

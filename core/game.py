@@ -116,6 +116,7 @@ class Game:
         self.inspector_tower = None
         self.inspector_enemy = None
         self.inspector_scroll = 0
+        self.stats_selected_tower = None  # picked in the damage panel
         self.upgrade_dialog_choices = []  # legacy; unused by UI
         self.current_frame = 0
         self.wave_start_frame = 0
@@ -240,6 +241,7 @@ class Game:
         if mode not in ("tower", "enemy", "stats"):
             return
         self.inspector_mode = mode
+        self.stats_selected_tower = None
         self.inspector_scroll = 0
         if mode == "tower":
             self.inspector_tower = target
@@ -252,6 +254,7 @@ class Game:
             self.inspector_enemy = None
 
     def close_inspector(self):
+        self.stats_selected_tower = None
         self.inspector_mode = None
         self.inspector_tower = None
         self.inspector_enemy = None

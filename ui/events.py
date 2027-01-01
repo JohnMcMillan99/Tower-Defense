@@ -120,8 +120,11 @@ class EventHandler:
         """Handle mouse wheel zoom (or inspector stats scroll)."""
         mx, my = pygame.mouse.get_pos()
         L = self.layout
-        if self.game.inspector_mode == "stats" and L.inspector_rect().collidepoint(mx, my):
-            max_s = self.renderer.tower_stats_max_scroll()
+        if self.game.inspector_mode in ("stats", "tower") and L.inspector_rect().collidepoint(mx, my):
+            if self.game.inspector_mode == "tower":
+                max_s = self.renderer.tower_inspector_max_scroll()
+            else:
+                max_s = self.renderer.tower_stats_max_scroll()
             self.game.inspector_scroll = max(
                 0, min(max_s, self.game.inspector_scroll - event.y * 18)
             )
@@ -206,6 +209,13 @@ class EventHandler:
 
         if L.inspector_close_rect().collidepoint(mx, my):
             self.game.close_inspector()
+            return
+
+        if self.game.inspector_mode == "stats":
+            picked = self.renderer.damage_row_tower_at(mx, my)
+            if picked is not None:
+                same = picked is getattr(self.game, "stats_selected_tower", None)
+                self.game.stats_selected_tower = None if same else picked
             return
 
         if self.game.inspector_mode == "tower" and self.game.inspector_tower is not None:
@@ -382,6 +392,7 @@ class EventHandler:
                         upgrade_id = self.game.loot_bag[self.game.selected_upgrade]
                         if self.game.economy.apply_upgrade_from_bench(t, upgrade_id, self.game.selected_upgrade):
                             self.game.economy.clear_loot_selection()
+                            self.game.open_inspector("tower", t)
                     else:
                         self.game.open_inspector("tower", t)
                     return

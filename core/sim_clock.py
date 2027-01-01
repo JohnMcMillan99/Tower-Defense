@@ -1,8 +1,13 @@
-"""Live play speed. The previous 60 FPS loop is 1.5x. Default play is 1x."""
+"""Live play speed. One clock drives the whole game: combat, timers, and effects.
+
+The previous 60 FPS loop is 1.5x. Default play is 1x.
+"""
 from __future__ import annotations
 
+DISPLAY_FPS = 60
 CURRENT_PLAY_SPEED = 1.5
 DEFAULT_SIM_SPEED = 1.0
+SIM_FPS = 40  # simulation frames per second at 1x
 SPEED_CHOICES = (0.5, 1.0, 1.5)
 
 
@@ -24,3 +29,17 @@ class SimClock:
             steps += 1
             self.frame += 1
         return steps
+
+
+def tick_app(app, clock: SimClock) -> int:
+    """Run the simulation steps owed for one display frame. Returns the sim frame."""
+    game = app.game
+    rules = app.rules() if game is not None else None
+    if game is not None and rules is not None and rules.sim_tick and not game.game_over:
+        speed = float(getattr(game, "sim_speed", DEFAULT_SIM_SPEED) or DEFAULT_SIM_SPEED)
+        start = clock.frame
+        for i in range(clock.advance(speed)):
+            app.update(start + i + 1)
+    else:
+        app.update(clock.frame)
+    return clock.frame

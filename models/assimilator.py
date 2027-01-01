@@ -200,6 +200,8 @@ class Assimilator(Enemy):
         """Override move to handle latched state."""
         if self.is_latched:
             # Latched assimilators don't move along path
+            if self.alive:
+                self.tick_stun()
             return
 
         # Normal movement when not latched

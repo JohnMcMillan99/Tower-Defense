@@ -355,6 +355,7 @@ def _build_tables() -> List[Table]:
         Table("sort", "Sort", "Directive pool, planned waves, and Descending Spike Assimilator cap.", cfg.SORT_CONFIG, enums={
             ("default_directive",): tuple(list_directives()),
         }),
+        Table("enemy_mix", "Enemy mix", "Pool weights by origin wave. New runs only.", cfg.ENEMY_MIX_CONFIG),
         Table("directive_combat", "Sort combat", "Per-directive latch / adapt / speed hooks.", cfg.DIRECTIVE_COMBAT),
         Table("economy", "Economy", "Gold, lives, sell, reroll. starting_* apply on New Run.", cfg.ECONOMY_CONFIG),
         Table("rewards", "Rewards", "Loot drops from waves and egrem kills.", cfg.REWARD_CONFIG),
@@ -364,7 +365,7 @@ def _build_tables() -> List[Table]:
         Table("towers", "Towers", "Base dmg / range / fire rate. New towers only.", tower_root),
         Table("tower_roles", "Tower roles", "Plasma burst count and Signal Router slow.", cfg.TOWER_CONFIG),
         Table("heat", "Heat", "Shot heat, cooling, overheat, and heatsink aura.", cfg.HEAT_CONFIG),
-        Table("stun", "Stun", "EMP / EMI stun duration and fast-enemy cutoff.", cfg.STUN_CONFIG),
+        Table("stun", "Stun", "EMP / EMI stun duration, immunity, and fast-enemy cutoff.", cfg.STUN_CONFIG),
         Table("shop", "Shop costs", "Buy prices in the shop.", unit_root),
         Table("enemies", "Enemies", "Base health / speed / difficulty / first_wave. New spawns only.", Enemy.TYPES),
         Table("adaptation", "Adaptation", "Mode: assimilator = they tune, swarm = the old whole-wave resist. Toast is the mid-screen popup; Round Guide always shows the tell. New waves only.", cfg.ADAPTATION_CONFIG, enums={

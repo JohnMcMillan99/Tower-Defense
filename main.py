@@ -34,7 +34,7 @@ frame = 0
 
 async def main():
     global frame
-    from core.sim_clock import DEFAULT_SIM_SPEED, SimClock
+    from core.sim_clock import DISPLAY_FPS, SimClock, tick_app
 
     sim_clock = SimClock()
     log_debug("Main game loop starting", location="main.py")
@@ -53,21 +53,7 @@ async def main():
                 raise
 
             try:
-                rules = app.rules() if app.game is not None else None
-                live = (
-                    app.game is not None
-                    and rules is not None
-                    and rules.sim_tick
-                    and not app.game.game_over
-                )
-                if live:
-                    speed = float(getattr(app.game, "sim_speed", DEFAULT_SIM_SPEED) or DEFAULT_SIM_SPEED)
-                    steps = sim_clock.advance(speed)
-                    for _ in range(steps):
-                        app.update(sim_clock.frame)
-                    frame = sim_clock.frame
-                else:
-                    app.update(frame)
+                frame = tick_app(app, sim_clock)
             except Exception as e:
                 log_debug(f"Frame {frame}: Game state update failed", {"error": str(e)}, location="main.py")
                 raise
@@ -80,7 +66,7 @@ async def main():
 
             try:
                 pygame.display.flip()
-                clock.tick(60)
+                clock.tick(DISPLAY_FPS)
             except Exception as e:
                 log_debug(f"Frame {frame}: Display flip failed", {"error": str(e)}, location="main.py")
                 raise

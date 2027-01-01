@@ -135,7 +135,13 @@ def test_inspector_tabs_are_wide_enough_for_full_labels():
     for name, label in (("tower", "Tower"), ("enemy", "Enemy"), ("stats", "Stats")):
         assert tabs[name].w >= font_s.size(label)[0] + 8
     content = L.inspector_content_rect()
-    assert content.w >= font_s.size("Bench upgrade, then click tower")[0]
+    from data.upgrades import UPGRADE_DEFS
+    from ui.text import wrap_lines
+    from ui.tooltips import INSPECTOR_UPGRADE_HINT
+    hint = wrap_lines(font_s, INSPECTOR_UPGRADE_HINT, content.w - 8, max_lines=4)
+    assert " ".join(hint) == INSPECTOR_UPGRADE_HINT
+    for upgrade in UPGRADE_DEFS.values():
+        assert content.w - 8 >= font_s.size(f"+ {upgrade['name']}")[0]
     assert content.w >= font_s.size("Hybrid · swarm adapts")[0]
     assert content.w >= font_s.size("Hybrid · Assims adapt")[0]
     assert content.w >= font_s.size("Weak: other lines +100%")[0]
