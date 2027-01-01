@@ -85,14 +85,14 @@ Defaults live in `BINDINGS_CONFIG`. **Settings** (main menu or pause) remaps key
 | Tower | Color | DMG | Range | Fire rate | Fire type | Role |
 |-------|-------|-----|-------|-----------|-----------|------|
 | Neural Processor | Blue | 6 | 2 | 1 | TargetBeam | Single-target beam. Modes: First / Last / Strong / Assim |
-| Plasma Capacitor | Green | 10 | 2 | 4 | Ball | Burst. Hits `plasma_burst_count` ranked enemies |
-| Thermal Regulator | Orange | 4 | 3 | 2 | DirectionalBeam | Line clearer. Aim the beam |
+| Plasma Capacitor | Hot pink | 10 | 2 | 4 | Ball | Burst. Hits `plasma_burst_count` ranked enemies |
+| Thermal Regulator | Bright orange | 4 | 3 | 2 | DirectionalBeam | Line clearer. Aim the beam |
 | Signal Router | Purple | 7 | 2 chain | 2 | Track | Chain relay. Hits every enemy along the path both ways from the aimed adjacent tile |
 | Quantum Field Gen | Yellow | 2 | 99 | 10 | Overwatch | Chips every enemy on the map |
 | Interlink Scanner | Red | 0 | 3 | 140 | Scan | Debuffer. Marks enemies to take more damage |
 | Nanite Swarm | Dark grey | 0 | 0 | 0 | Spawner | Wrong-tier egrem result |
 
-Inspect and placement overlays use the live hit shape: Manhattan diamond, aimed line, or path chain. Shot FX, slow/stun/mark indicators, and inspector job copy make that job readable on the board. Hybrid hover names the job the hybrid actually fires.
+Inspect and placement overlays use the live hit shape: Manhattan diamond, aimed line, or path chain. Shot FX, slow/stun/mark indicators (slow and mark in Scanner red), and inspector job copy make that job readable on the board. Hybrid hover names the job the hybrid actually fires.
 
 **Signal Router chain** reaches 2 tiles each way at T0 and gains 1 per tier up to 7 (`router_chain_*` in `TOWER_CONFIG`).
 

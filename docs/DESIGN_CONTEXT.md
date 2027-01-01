@@ -104,6 +104,7 @@ The next phase, as stated on December 27, 2026, is to "begin to agentify this th
 - White identifies pure towers and brown identifies hybrid towers, both on cards and as indicators on the map.
 - Each tower type should also be recognizable on its card through its own symbol and color.
 - On January 1, 2027, the designer approved tier numbers on merged map towers and both parent colors inside a hybrid's brown frame. White and brown stay the primary cue. The same look is used on the placement ghost and in the damage panel, where clicking a row outlines that tower on the board.
+- On January 1, 2027, the designer approved moving Plasma Capacitor from green to hot pink so green stays with enemies and egrems, brightening Thermal Regulator's orange to separate it from the red Interlink Scanner, and drawing the slow indicator in Scanner red. The other tower colors stay.
 - Paths should show direction inside the tile rather than filling the entire cell. Effects and overlays must not obscure enemies or the path.
 - The designer was happy with the tower visuals. They asked for enemy health bars and names that can be toggled.
 - Visual fidelity is lower priority than features and function for now. When a proposed roadmap leaned toward visual polish, the designer redirected it toward gameplay.

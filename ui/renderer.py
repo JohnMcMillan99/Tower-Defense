@@ -132,16 +132,16 @@ class Renderer:
 
         self.tower_colors = {
             "Neural Processor": (70, 130, 255),
-            "Plasma Capacitor": (100, 255, 100),
-            "Thermal Regulator": (220, 120, 60),
+            "Plasma Capacitor": (255, 90, 190),
+            "Thermal Regulator": (255, 145, 30),
             "Signal Router": (200, 100, 255),
             "Quantum Field Gen": (255, 200, 50),
             "Interlink Scanner": (240, 45, 50),
             "Nanite Swarm": (40, 40, 45),
-            "Thermal Plasma Core": (255, 140, 80),
-            "Cortex Assimilator": (120, 180, 255),
+            "Thermal Plasma Core": (255, 125, 90),
+            "Cortex Assimilator": (165, 110, 225),
             "Thermal Router": (230, 140, 200),
-            "Quantum Burst Engine": (200, 230, 80),
+            "Quantum Burst Engine": (255, 170, 150),
             "Neural Field Generator": (100, 180, 200),
         }
 
@@ -1679,7 +1679,7 @@ class Renderer:
         pygame.draw.circle(self.screen, col[:3], (int(exx), int(eyy)), max(4, width + 2), 2)
 
     def _draw_burst_marks(self, tower, age):
-        color = self.tower_colors.get(tower.base_type, (100, 255, 100))
+        color = self.tower_colors.get(tower.base_type, (255, 90, 190))
         fade = max(40, 220 - age * 10)
         radius = max(6, int((12 - age // 3) * self.zoom_level))
         for pos in list(getattr(tower, "last_shot_targets", None) or []):
@@ -1942,12 +1942,12 @@ class Renderer:
             for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
                 pygame.draw.line(self.screen, (255, 50, 55), (cx + dx * (r - 4), cy + dy * (r - 4)), (cx + dx * (r + 5), cy + dy * (r + 5)), 3)
         if "slow" in marks:
-            pygame.draw.circle(self.screen, (180, 90, 255), (cx, cy), radius, 2)
-            pygame.draw.polygon(
-                self.screen,
-                (200, 140, 255),
-                [(cx - 5, cy + radius - 1), (cx + 5, cy + radius - 1), (cx, cy + radius + 6)],
-            )
+            # Slow comes from the Scanner, so it shares that red. The arrow hangs below the mark ring.
+            pygame.draw.circle(self.screen, (255, 50, 55), (cx, cy), radius, 2)
+            top = cy + (max(radius, int(size * 0.62)) + 10 if "mark" in marks else radius - 1)
+            arrow = [(cx - 6, top), (cx + 6, top), (cx, top + 8)]
+            pygame.draw.polygon(self.screen, (255, 90, 90), arrow)
+            pygame.draw.polygon(self.screen, (10, 10, 14), arrow, 1)
         if "stun" in marks:
             pygame.draw.circle(self.screen, (255, 220, 70), (cx, cy), radius + (4 if "slow" in marks else 0), 2)
             for dx, dy in ((0, -radius - 6), (5, -radius - 2), (-5, -radius - 2)):

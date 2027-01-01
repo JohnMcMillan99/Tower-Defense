@@ -11,15 +11,15 @@ _SIZE = 32
 # Identity accents (lineage white/brown stay out of these)
 _TOWER_PALETTE = {
     "Neural Processor": ((40, 70, 140), (90, 160, 255)),
-    "Plasma Capacitor": ((30, 90, 40), (80, 220, 120)),
-    "Thermal Regulator": ((120, 50, 20), (230, 130, 50)),
+    "Plasma Capacitor": ((110, 25, 80), (255, 110, 200)),
+    "Thermal Regulator": ((120, 60, 10), (255, 160, 50)),
     "Signal Router": ((70, 30, 110), (190, 110, 255)),
     "Quantum Field Gen": ((90, 80, 20), (255, 210, 60)),
     "Interlink Scanner": ((60, 8, 12), (255, 90, 90)),
     "Nanite Swarm": ((20, 20, 24), (70, 70, 80)),
 }
 
-# Virus silhouettes — match renderer enemy_accents, not tower chip greens
+# Virus silhouettes — match renderer enemy_accents, not tower chip colors
 _ENEMY_PALETTE = {
     "Drone": ((0, 80, 40), (0, 210, 90)),
     "Scout": ((20, 90, 70), (90, 255, 170)),
