@@ -11,6 +11,7 @@ from typing import Callable, Dict, List, Optional, Sequence
 from models.drone_data import DroneData
 from core.sort_directives import SortDirective, get_directive
 from config import SORT_CONFIG
+from core.enemy_mix import mix_weights
 
 
 _TYPE_ORDER = ("Drone", "Scout", "Harvester", "Adaptor", "Assimilator")
@@ -132,8 +133,10 @@ class SortOrchestrator:
         size_fn = wave_size_fn or (lambda w: default_wave_size(w, web_mode))
         types_fn = unlocked_fn or unlocked_types_for_wave
 
+        strength = directive.mix_strength() if hasattr(directive, "mix_strength") else 1.0
         if mods:
             raw = build_modified_pool(
+                mix_strength=strength,
                 seed=seed,
                 planned_waves=plan,
                 wave_size_fn=size_fn,
@@ -143,6 +146,7 @@ class SortOrchestrator:
             wave_sizes = [apply_modifiers_to_size(w, size_fn(w), mods) for w in range(1, plan + 1)]
         else:
             raw = build_run_pool(
+                mix_strength=strength,
                 seed=seed,
                 planned_waves=plan,
                 wave_size_fn=size_fn,
@@ -151,6 +155,8 @@ class SortOrchestrator:
             wave_sizes = [size_fn(w) for w in range(1, plan + 1)]
 
         waves = directive.restructure(raw, wave_sizes, seed)
+        if hasattr(directive, "apply_mix_curve"):
+            waves = directive.apply_mix_curve(waves)
         orch = cls(seed=seed, waves=waves, directive=directive, raw_pool=raw)
         orch.modifier_ids = list(mods)
         return orch
@@ -231,15 +237,17 @@ class SortOrchestrator:
         self.remaining[0] = list(extra) + nxt
 
 
-def build_run_pool(seed: int, planned_waves: int, wave_size_fn, unlocked_fn) -> List[DroneData]:
-    """Seeded raw pool: per-wave unlock types, before directive reordering."""
+def build_run_pool(seed: int, planned_waves: int, wave_size_fn, unlocked_fn, mix_strength: float = 1.0) -> List[DroneData]:
+    """Seeded raw pool: per-wave unlock types and mix weights, before directive reordering."""
     rng = random.Random(seed)
     pool: List[DroneData] = []
     for w in range(1, planned_waves + 1):
         types = list(unlocked_fn(w)) or ["Drone"]
         size = int(wave_size_fn(w))
+        weights = mix_weights(w, types, mix_strength)
+        odds = [weights[t] for t in types] if weights else None
         for _ in range(size):
-            etype = rng.choice(types)
+            etype = rng.choices(types, weights=odds, k=1)[0] if odds else rng.choice(types)
             noise = rng.randint(-2, 2)
             pool.append(DroneData.from_type(etype, wave_num=w, noise=noise))
     return pool

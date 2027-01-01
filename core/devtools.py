@@ -355,6 +355,7 @@ def _build_tables() -> List[Table]:
         Table("sort", "Sort", "Directive pool, planned waves, and Descending Spike Assimilator cap.", cfg.SORT_CONFIG, enums={
             ("default_directive",): tuple(list_directives()),
         }),
+        Table("enemy_mix", "Enemy mix", "Pool weights by origin wave. New runs only.", cfg.ENEMY_MIX_CONFIG),
         Table("directive_combat", "Sort combat", "Per-directive latch / adapt / speed hooks.", cfg.DIRECTIVE_COMBAT),
         Table("economy", "Economy", "Gold, lives, sell, reroll. starting_* apply on New Run.", cfg.ECONOMY_CONFIG),
         Table("rewards", "Rewards", "Loot drops from waves and egrem kills.", cfg.REWARD_CONFIG),

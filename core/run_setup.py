@@ -120,8 +120,10 @@ def build_modified_pool(
     wave_size_fn,
     unlocked_fn,
     modifier_ids: Optional[Sequence[str]] = None,
+    mix_strength: float = 1.0,
 ) -> List[DroneData]:
     """Seeded pool with modifier size / type / unlock bias applied."""
+    from core.enemy_mix import mix_weights
     mods = list(modifier_ids or [])
     rng = random.Random(seed)
     # Merge type weights from all modifiers
@@ -135,8 +137,17 @@ def build_modified_pool(
     for w in range(1, planned_waves + 1):
         types = unlock_types_with_modifiers(w, unlocked_fn, mods) or ["Drone"]
         size = apply_modifiers_to_size(w, int(wave_size_fn(w)), mods)
+        curve = mix_weights(w, types, mix_strength)
+        odds = None
+        if curve:
+            odds = [
+                curve[t] * (max(0.05, float(type_weights.get(t, 1.0))) if type_weights else 1.0)
+                for t in types
+            ]
         for _ in range(size):
-            if type_weights:
+            if odds:
+                etype = rng.choices(types, weights=odds, k=1)[0]
+            elif type_weights:
                 etype = weighted_choice(rng, types, type_weights)
             else:
                 etype = rng.choice(types)

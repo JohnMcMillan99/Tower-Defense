@@ -317,6 +317,23 @@ SORT_CONFIG = {
     "spike_assim_cap_waves": 8,
 }
 
+# Enemy mix in the shared run pool by origin wave. Waves before the first band
+# keep equal odds. Each band applies from its first_wave until the next band.
+ENEMY_MIX_CONFIG = {
+    "enabled": True,
+    "bands": [
+        {"first_wave": 11, "Drone": 28, "Scout": 24, "Harvester": 20, "Adaptor": 16, "Assimilator": 12},
+        {"first_wave": 21, "Drone": 22, "Scout": 20, "Harvester": 22, "Adaptor": 18, "Assimilator": 18},
+        {"first_wave": 41, "Drone": 16, "Scout": 16, "Harvester": 22, "Adaptor": 23, "Assimilator": 23},
+        {"first_wave": 61, "Drone": 12, "Scout": 12, "Harvester": 22, "Adaptor": 27, "Assimilator": 27},
+    ],
+    # Descending Spike stays hard-first, so it takes half of the curve.
+    "spike_strength": 0.5,
+    # Drone Bubble and Pivot Partition: pull toward origin-wave order after this wave.
+    "blend_after_wave": 10,
+    "blend_strength": 0.5,
+}
+
 # Remappable actions. Values are pygame.key.name() strings (escape, return, n).
 # Settings writes the live copy via BindingsStore; this table is defaults only.
 BINDINGS_CONFIG = {
