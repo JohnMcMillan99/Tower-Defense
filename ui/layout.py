@@ -76,8 +76,9 @@ class UILayout:
             self.HEIGHT = int(vh)
             self.GRID_W = max(1, self.WIDTH - self.PANEL_RIGHT_W)
             avail_h = max(1, self.HEIGHT - self.SHOP_H - self.BENCH_H)
-            tile_w = self.GRID_W // max(1, int(game.width))
-            tile_h = avail_h // max(1, int(game.height))
+            margin = 16  # room for the board housing
+            tile_w = max(1, self.GRID_W - margin) // max(1, int(game.width))
+            tile_h = max(1, avail_h - margin) // max(1, int(game.height))
             lo = int(DISPLAY_CONFIG.get("min_tile", 16))
             hi = int(DISPLAY_CONFIG.get("max_tile", 56))
             fitted = min(tile_w, tile_h)
@@ -91,6 +92,9 @@ class UILayout:
             self.WIDTH = self.GRID_W + self.PANEL_RIGHT_W
             self.HEIGHT = self.SHOP_H + self.BENCH_H + game.height * self.TILE
         self.grid_y = self.SHOP_H + self.BENCH_H
+        # The board sits centered in the space under the HUD.
+        self.board_x = max(0, (self.GRID_W - int(game.width) * self.TILE) // 2)
+        self.board_y = self.grid_y + max(0, (self.HEIGHT - self.grid_y - int(game.height) * self.TILE) // 2)
 
         total = self.TOP_SHOP_RATIO + self.TOP_MAP_RATIO
         self.shop_col_w = (self.GRID_W * self.TOP_SHOP_RATIO) // total
@@ -314,7 +318,7 @@ class UILayout:
         return out
 
     def _inspector_docked_rect(self):
-        bottom_margin = 16
+        bottom_margin = 24
         top = self._guide_top() + self._docked_guide_h() + 8
         return pygame.Rect(
             self.GRID_W + 8,
@@ -342,7 +346,7 @@ class UILayout:
         if not self.inspector_covers_guide():
             return self._inspector_docked_rect()
         top = self._guide_top()
-        return pygame.Rect(self.GRID_W + 8, top, self.PANEL_RIGHT_W - 16, max(80, self.HEIGHT - top - 16))
+        return pygame.Rect(self.GRID_W + 8, top, self.PANEL_RIGHT_W - 16, max(80, self.HEIGHT - top - 24))
 
     def inspector_tab_rects(self):
         outer = self.inspector_rect()
@@ -390,13 +394,13 @@ class UILayout:
         return pygame.Rect(content.x, content.y, content.w, max(0, bottom - 4 - content.y))
 
     def draft_panel_rect(self):
-        w = min(780, max(360, self.WIDTH - 80))
-        h = min(420, max(200, self.HEIGHT - 80))
+        w = min(820, max(360, self.WIDTH - 80))
+        h = min(490, max(200, self.HEIGHT - 60))
         return pygame.Rect((self.WIDTH - w) // 2, (self.HEIGHT - h) // 2, w, h)
 
     def draft_card_rect(self, i):
-        _header, body = header_and_body(self.draft_panel_rect())
-        body = pygame.Rect(body.x + 6, body.y + 36, body.w - 12, max(1, body.h - 42))
+        p = self.draft_panel_rect()
+        body = pygame.Rect(p.x + 24, p.y + 112, p.w - 48, max(1, p.h - 136))
         cards = row(body, 3, gap=14)
         if 0 <= i < len(cards):
             return cards[i]

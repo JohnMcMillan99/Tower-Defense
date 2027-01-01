@@ -3,12 +3,12 @@ from __future__ import annotations
 
 import pygame
 
-from ui import kit
+from ui import chrome, kit
 
-FLOOR = (13, 13, 20)
-FLOOR_ALT = (16, 16, 24)
-TICK = (52, 54, 72)
-FRAME = (70, 76, 100)
+FLOOR = (12, 13, 16)
+FLOOR_ALT = (15, 17, 20)
+TICK = (54, 60, 68)
+FRAME = (96, 106, 116)
 LANE_EDGE = (170, 108, 60)
 LANE = (72, 48, 34)
 ARROW = (215, 145, 85)
@@ -36,6 +36,21 @@ def draw_lane(surf, centers, links, size, edge=LANE_EDGE, fill=LANE):
 
 def _center(cell, t):
     return (cell[0] * t + t // 2, cell[1] * t + t // 2)
+
+
+def draw_mount(surf, rect):
+    """Housing around the board: a dark gutter with heavy corner clamps."""
+    outer = rect.inflate(12, 12)
+    surf.fill((4, 5, 6), outer)
+    pygame.draw.rect(surf, chrome.STEEL_LO, outer, 1)
+    k, t, c = 40, 4, chrome.STEEL
+    for x, sx in ((outer.x, 1), (outer.right, -1)):
+        for y, sy in ((outer.y, 1), (outer.bottom, -1)):
+            surf.fill(c, (x if sx > 0 else x - k, y if sy > 0 else y - t, k, t))
+            surf.fill(c, (x if sx > 0 else x - t, y if sy > 0 else y - k, t, k))
+    for f in (0.3, 0.62):
+        surf.fill(chrome.mix(chrome.SIGNAL, chrome.HULL, 0.4), (outer.x + int(outer.w * f), outer.y + 2, 28, 2))
+        surf.fill(chrome.mix(chrome.SIGNAL, chrome.HULL, 0.4), (outer.right - int(outer.w * f) - 28, outer.bottom - 4, 28, 2))
 
 
 def render_board(grid, path, t):

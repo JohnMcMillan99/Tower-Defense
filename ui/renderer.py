@@ -1,16 +1,17 @@
+import math
 import os
 import pygame
 import json
 from datetime import datetime
 from models.tower import Tower
 from data.upgrades import UPGRADE_DEFS
-from ui import board_art, enemy_art, enemy_view, reward_card, shot_fx, sidebar
+from ui import board_art, chrome, hull_art, kit, menus, enemy_art, enemy_view, reward_card, shot_fx, sidebar
 from ui.swarm_fx import SwarmFXManager
 from ui.tower_art import HIGHLIGHT, border_color, draw_tower_art, hybrid_parents
 from ui.layout import UILayout
-from ui.chrome import BORDER, BORDER_COLOR, RADIUS, draw_box, draw_card
+from ui.chrome import BORDER, RADIUS, draw_box, draw_card
 from ui.shop_card import bench_art_rect, draw_bench_card, draw_bench_hint, draw_shop_card
-from ui.flex import CARD_PAD, TEXT_PAD, header_and_body, inset
+from ui.flex import TEXT_PAD, header_and_body
 from ui.text import blit_in, blit_wrapped, ellipsize, wrap_lines
 from ui.damage_panel import TOP_N as DAMAGE_TOP_N, compact, damage_snapshot
 from ui.tooltips import damage_row_tooltip_lines, INSPECTOR_UPGRADE_HINT, applied_upgrade_tooltip_lines, inspector_job, listed_range, loot_tooltip_lines, tower_tooltip_lines
@@ -49,20 +50,20 @@ class Renderer:
         self.last_mouse_y = 0
 
         # Colors
-        self.BLACK = (10, 10, 15)
+        self.BLACK = chrome.VOID
         self.GRID = (35, 35, 45)
         self.PATH = (180, 100, 60)
         self.ENEMY = (220, 60, 60)
         self.HP_BG = (50, 50, 50)
         self.HP_FILL = (60, 220, 80)
-        self.SHOP_BG = (20, 20, 30)
-        self.BENCH_BG = (25, 25, 35)
-        self.PANEL_BG = (22, 22, 32)
-        self.PANEL_BTN = (60, 80, 120)
-        self.PANEL_BTN_SEL = (90, 120, 180)
-        self.CARD_BG = (40, 40, 55)
+        self.SHOP_BG = chrome.HULL
+        self.BENCH_BG = (20, 22, 27)
+        self.PANEL_BG = chrome.HULL
+        self.PANEL_BTN = (32, 36, 43)
+        self.PANEL_BTN_SEL = (44, 70, 116)
+        self.CARD_BG = chrome.PLATE
         self.CARD_SEL = (100, 150, 255)
-        self.CARD_EMP = (30, 30, 40)
+        self.CARD_EMP = (12, 13, 16)
         self.TEXT = (220, 220, 220)
 
         # Fonts (use bundled TTF in web - Font(None) can fail in wasm)
@@ -242,14 +243,14 @@ class Renderer:
 
     def world_to_screen(self, wx, wy):
         """Convert world coordinates to screen coordinates. View is locked."""
-        sx = wx * self.TILE
-        sy = self.grid_y + wy * self.TILE
+        sx = self.layout.board_x + wx * self.TILE
+        sy = self.layout.board_y + wy * self.TILE
         return sx, sy
 
     def screen_to_world(self, sx, sy):
         """Convert screen coordinates to world coordinates. View is locked."""
-        wx = sx / float(self.TILE)
-        wy = (sy - self.grid_y) / float(self.TILE)
+        wx = (sx - self.layout.board_x) / float(self.TILE)
+        wy = (sy - self.layout.board_y) / float(self.TILE)
         return wx, wy
 
     def update_dimensions(self):
@@ -266,6 +267,7 @@ class Renderer:
             log_debug(f"Draw method called for frame {frame}", location="renderer.py:draw")
         try:
             self.screen.fill(self.BLACK)
+            self.screen.blit(hull_art.board_well((self.GRID_W, self.HEIGHT - self.grid_y)), (0, self.grid_y))
             if frame <= 3:
                 log_debug("Screen filled with black", location="renderer.py:draw")
         except Exception as e:
@@ -392,7 +394,7 @@ class Renderer:
             x = max(6, self.layout.inspector_rect().x - width - 8)
             y = max(6, min(my - height // 2, self.HEIGHT - height - 6))
         box = pygame.Rect(x, y, width, height)
-        draw_box(self.screen, box, (18, 20, 28), border=(180, 190, 210), width=BORDER, radius=RADIUS)
+        draw_box(self.screen, box, chrome.HULL, border=chrome.STEEL_HI, width=BORDER, radius=RADIUS)
         ty = box.y + pad
         for i, line in enumerate(wrapped):
             color = self.TEXT if i == 0 else (190, 196, 210)
@@ -406,11 +408,11 @@ class Renderer:
         version_text = now.strftime("v%Y-%m-%d %H:%M")
 
         # Render text
-        text_surface = self.font_s.render(version_text, True, self.TEXT)
+        text_surface = kit.render(kit.font(12), version_text, (110, 118, 126))
         text_rect = text_surface.get_rect()
 
         # Position in top right corner
-        text_rect.bottomright = (self.WIDTH - 8, self.HEIGHT - 6)
+        text_rect.bottomright = (self.WIDTH - 10, self.HEIGHT - 5)
 
         # Draw text
         self.screen.blit(text_surface, text_rect)
@@ -456,7 +458,7 @@ class Renderer:
                             assim_pos,
                             target_pos,
                             stack_count,
-                            self.world_to_screen
+                            self._tile_center
                         )
 
         # Draw all swarm effects
@@ -519,55 +521,36 @@ class Renderer:
                 pygame.draw.rect(self.screen, (230, 90, 255), (bar.x, bar.y, fill_w, bar.h))
 
     def _hud_panel(self, rect, bg, title=None, accent=None, title_rect=None):
-        draw_box(self.screen, rect, bg, border=BORDER_COLOR, width=BORDER, radius=RADIUS)
-        title_font = getattr(self, "font_title", self.font_s)
+        chrome.draw_panel(self.screen, rect, bg)
+        if not title:
+            return
         header, _body = header_and_body(rect)
         label = pygame.Rect(title_rect) if title_rect is not None else header
-        title_w = 8
-        if title:
-            blit_in(
-                self.screen,
-                title_font,
-                title,
-                label,
-                self.TEXT,
-                align="left",
-                valign="middle",
-                pad=TEXT_PAD,
-            )
-            title_w = min(label.w, title_font.size(title)[0] + TEXT_PAD * 2)
-        if accent:
-            bar_x = label.x + title_w
-            bar_w = max(8, label.right - bar_x)
-            bar_y = label.centery - 1
-            pygame.draw.rect(
-                self.screen, accent, (bar_x, bar_y, bar_w, 3), border_radius=2
-            )
+        color = accent or chrome.STEEL
+        self.screen.fill(color, (label.x + 6, label.centery - 6, 4, 12))
+        t = menus.spaced(self.screen, title, (label.x + 18, label.centery), 13, self.TEXT, 1, "midleft")
+        chrome.draw_conduit(self.screen, t.right + 12, label.centery, label.right - t.right - 18, color)
 
     def _hud_card(self, rect, fill, selected=False, empty=False, accent=None):
         draw_card(self.screen, rect, fill, selected=selected, empty=empty, accent=accent)
 
     def _hud_chip(self, rect, label, on=False):
-        draw_box(
-            self.screen,
-            rect,
-            self.PANEL_BTN_SEL if on else self.PANEL_BTN,
-            border=self.TEXT,
-            width=BORDER,
-            radius=6,
-        )
-        blit_in(self.screen, self.font_s, label, rect, self.TEXT, align="center", valign="middle", pad=TEXT_PAD)
+        sidebar.toggle(self.screen, rect, label, on)
 
     def _hud_button(self, rect, fill, label, border=None):
-        draw_box(self.screen, rect, fill, border=border or self.TEXT, width=BORDER, radius=6)
-        blit_in(self.screen, self.font_s, label, rect, self.TEXT, align="center", valign="middle", pad=TEXT_PAD)
+        if fill == self.PANEL_BTN_SEL and border is None:
+            draw_box(self.screen, rect, fill, border=chrome.SIGNAL, width=BORDER, radius=5)
+        elif fill == self.PANEL_BTN and border is None:
+            draw_box(self.screen, rect, fill, border=chrome.STEEL, width=1, radius=5)
+        else:
+            draw_box(self.screen, rect, fill, border=border or chrome.mix(fill, (255, 255, 255), 0.4), width=BORDER, radius=5)
+        blit_in(self.screen, self.font_s, label, rect, self.TEXT, align="center", valign="middle", pad=4)
 
     def _draw_shop(self):
         """Draw the towers-only shop section (left 5/8 of top HUD)."""
         L = self.layout
         shop = L.shop_region()
-        self._hud_panel(shop, self.SHOP_BG, "SHOP", accent=(70, 120, 190))
-        pygame.draw.line(self.screen, self.GRID, (shop.right, 0), (shop.right, self.SHOP_H), 1)
+        self._hud_panel(shop, self.SHOP_BG, "SHOP", accent=chrome.SIGNAL)
 
         locked = list(getattr(self.game, "shop_locked", None) or [])
         for i in range(5):
@@ -586,20 +569,7 @@ class Renderer:
                 locked=i < len(locked) and bool(locked[i]),
             )
 
-        rr = L.reroll_rect()
-        self._hud_card(rr, self.CARD_BG)
-        inner = inset(rr, CARD_PAD)
-        blit_in(self.screen, self.font_s, "R", pygame.Rect(inner.x, inner.y, inner.w, inner.h // 2), self.TEXT, align="center", pad=4)
-        cost = getattr(self.game, "reroll_cost", 3)
-        blit_in(
-            self.screen,
-            self.font_s,
-            f"${cost}",
-            pygame.Rect(inner.x, inner.centery, inner.w, inner.h // 2),
-            (180, 210, 140),
-            align="center",
-            pad=4,
-        )
+        sidebar.draw_reroll(self, L.reroll_rect(), getattr(self.game, "reroll_cost", 3))
 
     @staticmethod
     def _card_stat(t):
@@ -613,7 +583,7 @@ class Renderer:
         eco = self.game.economy
         idx = eco.bench_sell_target()
         if idx is None:
-            draw_box(self.screen, sell_r, self.CARD_EMP, border=(78, 84, 102), width=BORDER, radius=6)
+            draw_box(self.screen, sell_r, self.CARD_EMP, border=chrome.STEEL_LO, width=1, radius=5)
             blit_in(self.screen, self.font_s, "Sell", sell_r, (110, 114, 130), align="center", pad=TEXT_PAD)
         else:
             value = eco.bench_sell_value(self.game.bench[idx])
@@ -628,9 +598,8 @@ class Renderer:
         """Draw the tower bench (full width under shop + map tiles)."""
         L = self.layout
         bench = pygame.Rect(0, self.SHOP_H, self.GRID_W, self.BENCH_H)
-        self._hud_panel(bench, self.BENCH_BG, "BENCH", accent=(90, 140, 90), title_rect=L.bench_controls()[0])
+        self._hud_panel(bench, self.BENCH_BG, "BENCH", accent=(200, 140, 80), title_rect=L.bench_controls()[0])
         self._draw_bench_controls()
-        pygame.draw.line(self.screen, self.GRID, (0, self.SHOP_H + self.BENCH_H), (self.GRID_W, self.SHOP_H + self.BENCH_H), 1)
 
         eco = self.game.economy
         picked = eco.bench_sell_target()
@@ -694,7 +663,7 @@ class Renderer:
         if selected_tile:
             title_rect = pygame.Rect(title_rect)
             title_rect.w = max(48, title_rect.w - 70)
-        self._hud_panel(col, (16, 16, 24), title, accent=accent, title_rect=title_rect)
+        self._hud_panel(col, chrome.HULL, title, accent=accent, title_rect=title_rect)
 
         selected = getattr(self.game, "selected_loot", None)
 
@@ -890,13 +859,12 @@ class Renderer:
         content = L.inspector_content_rect()
         close_r = L.inspector_close_rect()
 
-        self._hud_panel(outer, (28, 28, 40), accent=(80, 110, 150))
+        self._hud_panel(outer, chrome.HULL)
 
         for name, tab in tabs.items():
             active = mode == name
             label = {"tower": "Tower", "enemy": "Enemy", "stats": "Stats"}[name]
-            draw_box(self.screen, tab, self.PANEL_BTN_SEL if active else self.PANEL_BTN, border=self.TEXT, width=BORDER, radius=6)
-            blit_in(self.screen, self.font_s, label, tab, self.TEXT, align="center", valign="middle", pad=4)
+            self._hud_button(tab, self.PANEL_BTN_SEL if active else self.PANEL_BTN, label)
 
         if mode == "tower":
             self._draw_inspector_tower(content)
@@ -1000,10 +968,10 @@ class Renderer:
         if total <= area.h or area.h <= 0:
             return
         track = pygame.Rect(area.right - 4, area.y, 4, area.h)
-        pygame.draw.rect(self.screen, (50, 52, 68), track, border_radius=2)
+        pygame.draw.rect(self.screen, chrome.STEEL_LO, track)
         thumb_h = max(16, area.h * area.h // total)
         offset = (area.h - thumb_h) * scroll // max(1, total - area.h)
-        pygame.draw.rect(self.screen, (130, 140, 170), (track.x, track.y + offset, 4, thumb_h), border_radius=2)
+        pygame.draw.rect(self.screen, chrome.STEEL_HI, (track.x, track.y + offset, 4, thumb_h))
 
     def _draw_inspector_tower(self, content):
         t = self.game.inspector_tower
@@ -1032,8 +1000,7 @@ class Renderer:
             current = getattr(t, "target_mode", "first")
             for mode, r in zip(TARGET_MODES, self.layout.inspector_target_rects()):
                 col = self.PANEL_BTN_SEL if current == mode else self.PANEL_BTN
-                draw_box(self.screen, r, col, border=self.TEXT, width=BORDER, radius=6)
-                blit_in(self.screen, self.font_s, TARGET_LABELS[mode], r, self.TEXT, align="center", valign="middle", pad=4)
+                self._hud_button(r, col, TARGET_LABELS[mode])
 
         sell_r, _ = self.layout.inspector_sell_close_rects()
         self._hud_button(sell_r, (120, 80, 80), "Sell")
@@ -1098,10 +1065,9 @@ class Renderer:
             color = self.tower_colors.get(t.base_type, (150, 150, 150))
             bar_color = (80, 255, 80) if t.base_type == "Nanite Swarm" else color
             if t is picked:
-                pygame.draw.rect(self.screen, (20, 70, 90), rect, border_radius=4)
-                pygame.draw.rect(self.screen, HIGHLIGHT, rect, 1, border_radius=4)
+                draw_box(self.screen, rect, (20, 70, 90), border=HIGHLIGHT, width=1, radius=4)
             elif body.collidepoint(mouse) and rect.collidepoint(mouse):
-                pygame.draw.rect(self.screen, (44, 46, 64), rect, border_radius=4)
+                draw_box(self.screen, rect, (40, 44, 52), width=0, radius=4)
             icon = pygame.Rect(rect.x + 2, rect.y + 3, 22, 22)
             # The row already prints the tier beside the icon.
             draw_tower_art(self.screen, t, icon, self.tower_colors, glyph_pad=3, badge=False)
@@ -1116,7 +1082,7 @@ class Renderer:
             dps = self.font_s.render(f"{compact(row['dps'])}/s", True, (170, 200, 230))
             self.screen.blit(dps, (rect.right - 44 - dps.get_width(), rect.y + 1))
             track = pygame.Rect(x, rect.y + 19, rect.right - 4 - x, 6)
-            pygame.draw.rect(self.screen, (50, 52, 68), track, border_radius=3)
+            pygame.draw.rect(self.screen, (40, 44, 52), track)
             fill = int(round(track.w * row["share"]))
             if row["damage"] > 0:
                 bar = pygame.Rect(track.x, track.y, max(3, fill), track.h)
@@ -1126,7 +1092,7 @@ class Renderer:
                     pygame.draw.rect(self.screen, top, (bar.x, bar.y, bar.w, 3))
                     pygame.draw.rect(self.screen, bottom, (bar.x, bar.y + 3, bar.w, 3))
                 else:
-                    pygame.draw.rect(self.screen, bar_color, bar, border_radius=3)
+                    pygame.draw.rect(self.screen, bar_color, bar)
         self.screen.set_clip(prev_clip)
         self._draw_scrollbar(body, len(snap["rows"]) * self.DAMAGE_ROW_H, self.game.inspector_scroll)
 
@@ -1139,6 +1105,7 @@ class Renderer:
         if cached is None or cached[0] != key:
             cached = self._board_cache = (key, board_art.render_board(game.grid, path, t))
         x0, y0 = self.world_to_screen(0, 0)
+        board_art.draw_mount(self.screen, cached[1].get_rect(topleft=(x0, y0)))
         self.screen.blit(cached[1], (x0, y0))
         self._endpoint_rects = []
         for label, color, rect in board_art.endpoint_labels(path, [(tw.x, tw.y) for tw in game.towers], t, game.width, game.height):
@@ -1235,7 +1202,7 @@ class Renderer:
         if my < self.grid_y or mx >= self.GRID_W:
             return None
         gx, gy = self.screen_to_world(mx, my)
-        gx, gy = int(gx), int(gy)
+        gx, gy = math.floor(gx), math.floor(gy)
         if not (0 <= gx < self.game.width and 0 <= gy < self.game.height):
             return None
         t = self.game.bench[idx] if idx < len(self.game.bench) else None
@@ -1296,7 +1263,7 @@ class Renderer:
             mx, my = pygame.mouse.get_pos()
             if my >= self.grid_y and mx < self.GRID_W:
                 gx, gy = self.screen_to_world(mx, my)
-                gx, gy = int(gx), int(gy)
+                gx, gy = math.floor(gx), math.floor(gy)
                 tile_data = self.game.loot_bag[self.game.selected_map_tile]
 
                 rotated_grid = self.game._rotate_grid(tile_data["path_grid"], self.game.selected_tile_rotation)
@@ -1678,7 +1645,7 @@ class Renderer:
                 txt = self.font.render(shown, True, color)
             tw, th = txt.get_size()
             box = pygame.Rect(self.GRID_W // 2 - tw // 2 - 16, y - 6, tw + 32, th + 12)
-            draw_box(self.screen, box, (8, 10, 16), border=(60, 80, 70), width=BORDER, radius=8)
+            chrome.draw_button(self.screen, box, chrome.HULL, chrome.mix(color, chrome.HULL, 0.5), color)
             self.screen.blit(txt, (box.x + 16, y))
             y += th + 14
 
@@ -1693,24 +1660,7 @@ class Renderer:
         if not self.game.game_over:
             return
 
-        reason = getattr(self.game, "run_over_reason", None) or "defeat"
-        titles = {
-            "defeat": ("RUN FAILED", (255, 80, 80)),
-            "victory": ("SORT COMPLETE", (100, 255, 140)),
-            "forfeit": ("RUN FORFEIT", (255, 180, 80)),
-        }
-        title, color = titles.get(reason, titles["defeat"])
-
-        o = pygame.Surface((self.WIDTH, self.HEIGHT))
-        o.set_alpha(180)
-        o.fill((0, 0, 0))
-        self.screen.blit(o, (0, 0))
-        txt = self.font_over.render(title, True, color)
-        self.screen.blit(txt, txt.get_rect(center=(self.WIDTH//2, self.HEIGHT//2 - 60)))
-        s = self.font.render(f"Wave {self.game.final_wave}   Gold {self.game.final_gold}", True, self.TEXT)
-        self.screen.blit(s, s.get_rect(center=(self.WIDTH//2, self.HEIGHT//2)))
-        r = self.font.render("Click anywhere to return to run select", True, self.TEXT)
-        self.screen.blit(r, r.get_rect(center=(self.WIDTH//2, self.HEIGHT//2 + 60)))
+        menus.draw_game_over(self)
 
     def _draw_camera_info(self):
         """Draw camera info in top-right."""

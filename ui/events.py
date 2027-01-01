@@ -1,3 +1,4 @@
+import math
 import pygame
 from config import log_debug, play_rules, HUD_CONFIG
 from core.milestone_draft import draft_is_open
@@ -374,7 +375,7 @@ class EventHandler:
     def _handle_grid_click(self, mx, my, frame):
         L = self.layout
         gx, gy = self.renderer.screen_to_world(mx, my)
-        gx, gy = int(gx), int(gy)
+        gx, gy = math.floor(gx), math.floor(gy)
 
         if self.game.selected_map_tile is not None:
             tile_data = self.game.loot_bag[self.game.selected_map_tile]

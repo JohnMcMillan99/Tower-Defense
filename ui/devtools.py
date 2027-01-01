@@ -5,23 +5,25 @@ import pygame
 
 from core.devtools import catalog
 from core.dev_presets import BUILTIN_IDS, BUILTIN_LABELS, USER_SLOTS
-from ui.chrome import BORDER, RADIUS, draw_box
+from ui import chrome, menus
+from ui.chrome import BORDER, draw_box
 from ui.flex import inset, row
 from ui.text import blit_in
 
 BG = (10, 10, 15)
-PANEL = (22, 22, 32)
-RAIL = (16, 16, 24)
-ROW = (32, 32, 46)
+PANEL = chrome.HULL
+RAIL = (11, 12, 15)
+ROW = chrome.PLATE
 ROW_DIRTY = (42, 38, 28)
 TEXT = (220, 220, 220)
-MUTED = (140, 145, 160)
-ACCENT = (90, 140, 200)
+MUTED = (152, 160, 170)
+ACCENT = (52, 92, 160)
+EDGE = chrome.STEEL
 ON = (80, 180, 120)
 OFF = (90, 70, 70)
-TRACK = (50, 50, 65)
-FILL = (90, 140, 200)
-HEADER = (18, 18, 26)
+TRACK = (52, 58, 66)
+FILL = (90, 145, 230)
+HEADER = chrome.HULL
 
 ROW_H = 40
 RAIL_ROW_H = 26
@@ -240,19 +242,14 @@ class DevToolsPanel:
         panel, header, rail, body, footer, close, reset = self._layout((w, h))
         font, font_s = self._fonts()
 
-        dim = pygame.Surface((w, h))
-        dim.set_alpha(210)
-        dim.fill((0, 0, 0))
-        surf.blit(dim, (0, 0))
-
-        draw_box(surf, panel, PANEL, border=ACCENT, width=BORDER, radius=RADIUS)
-        pygame.draw.rect(surf, HEADER, header)
-        pygame.draw.rect(surf, RAIL, rail)
-        pygame.draw.line(surf, ACCENT, (rail.right, rail.top), (rail.right, rail.bottom), 1)
-        pygame.draw.line(surf, ACCENT, (header.left, header.bottom), (header.right, header.bottom), 1)
+        menus.dim(surf, 215)
+        chrome.draw_panel(surf, panel, PANEL, EDGE, 16, True)
+        pygame.draw.rect(surf, RAIL, rail.clip(panel.inflate(-12, -12)))
+        pygame.draw.line(surf, chrome.STEEL_LO, (rail.right, rail.top), (rail.right, rail.bottom), 1)
+        chrome.draw_conduit(surf, header.left + 16, header.bottom, header.w - 32, chrome.SIGNAL)
 
         dirty = cat.dirty_count()
-        blit_in(surf, font, "DEV TOOLS", pygame.Rect(panel.x + 12, panel.y + 8, panel.w - 240, 28), TEXT, pad=8)
+        menus.spaced(surf, "DEV TOOLS", (panel.x + 22, panel.y + 12), 20, TEXT, 3)
         loaded = BUILTIN_LABELS.get(cat.active_preset or "", "custom")
         extra = f"  ·  {self.status}" if self.status else ""
         blit_in(
@@ -267,8 +264,7 @@ class DevToolsPanel:
         self._chip(surf, reset, "Reset all", font_s, True)
         self._chip(surf, close, "Close", font_s, True)
 
-        pygame.draw.rect(surf, HEADER, footer)
-        pygame.draw.line(surf, ACCENT, (footer.left, footer.top), (footer.right, footer.top), 1)
+        pygame.draw.line(surf, chrome.STEEL_LO, (footer.left + 8, footer.top), (footer.right - 8, footer.top), 1)
         for pid, rect in self._preset_chips(footer):
             if pid == "save":
                 self._chip(surf, rect, "Save", font_s, True)
@@ -279,8 +275,8 @@ class DevToolsPanel:
                 surf,
                 rect,
                 ACCENT if selected else (ROW if filled else (20, 20, 24)),
-                border=ACCENT if selected or filled else (70, 70, 80),
-                width=BORDER,
+                border=chrome.SIGNAL if selected else (EDGE if filled else chrome.STEEL_LO),
+                width=BORDER if selected else 1,
                 radius=6,
             )
             blit_in(
@@ -299,7 +295,9 @@ class DevToolsPanel:
                 continue
             t = cat.tables[i]
             active = i == self.section
-            draw_box(surf, r, ACCENT if active else ROW, border=None, width=0, radius=6)
+            draw_box(surf, r, ACCENT if active else ROW, border=None, width=0, radius=4)
+            if active:
+                surf.fill((170, 205, 255), (r.x, r.y + 6, 3, r.h - 8))
             blit_in(surf, font_s, t.title, r, TEXT if active else MUTED, pad=8)
         if self._rail_max_scroll(rail, cat) > 0:
             hint = font_s.render("scroll", True, MUTED)
@@ -314,7 +312,9 @@ class DevToolsPanel:
             for leaf, row, minus, plus, track, toggle in self._row_hits(body, cat):
                 if row.bottom < body.y or row.top > body.bottom:
                     continue
-                draw_box(surf, row, ROW_DIRTY if leaf.dirty else ROW, border=None, width=0, radius=6)
+                draw_box(surf, row, ROW_DIRTY if leaf.dirty else ROW, border=None, width=0, radius=4)
+                if leaf.dirty:
+                    surf.fill((230, 180, 90), (row.x, row.y + 6, 3, row.h - 8))
                 blit_in(
                     surf,
                     font_s,
@@ -353,5 +353,5 @@ class DevToolsPanel:
 
     @staticmethod
     def _chip(surf, rect, label, font, enabled):
-        draw_box(surf, rect, ROW, border=ACCENT if enabled else (70, 70, 80), width=BORDER, radius=6)
+        draw_box(surf, rect, ROW, border=EDGE if enabled else chrome.STEEL_LO, width=1, radius=6)
         blit_in(surf, font, label, rect, TEXT, align="center", pad=8)

@@ -1,18 +1,18 @@
 """Core panel and Round Guide drawing. Hit rects come from ui/layout.py."""
 from __future__ import annotations
 
+import math
 import re
 
 import pygame
 
 from config import HUD_CONFIG
-from ui import kit
-from ui.chrome import draw_box
+from ui import chrome, kit
 from ui.flex import row
 from ui.glyphs import blit_glyph, ordered_composition_names
 
-ON_FILL, ON_EDGE = (52, 74, 120), (130, 170, 240)
-OFF_FILL = (30, 31, 44)
+ON_FILL, ON_EDGE = (40, 64, 108), chrome.SIGNAL
+OFF_FILL = chrome.PLATE
 TELL = (220, 150, 120)
 RESIST, WEAK = (255, 130, 110), (235, 250, 255)
 GROUPS = {"Assimilators": "Assimilators", "Others": "Other enemies", "Adapted": "All enemies"}
@@ -20,7 +20,8 @@ GROUPS = {"Assimilators": "Assimilators", "Others": "Other enemies", "Adapted": 
 
 def toggle(surf, rect, label, on):
     kit.box(surf, rect, ON_FILL if on else OFF_FILL, ON_EDGE if on else kit.EDGE, 2 if on else 1, 5)
-    pygame.draw.circle(surf, (150, 200, 255) if on else (90, 92, 112), (rect.x + 10, rect.centery), 4, 0 if on else 1)
+    lamp = (rect.x + 7, rect.centery - 4, 6, 8)
+    pygame.draw.rect(surf, (150, 200, 255) if on else (96, 104, 114), lamp, 0 if on else 1)
     kit.text(surf, label, (rect.centerx + 6, rect.centery), 12, kit.TEXT if on else kit.MUTED, on, "center")
 
 
@@ -29,12 +30,29 @@ def button(surf, rect, label):
     kit.text(surf, label, rect.center, 12, kit.TEXT, anchor="center")
 
 
+def draw_reroll(r, rect, cost):
+    """Square reroll control: a broken ring with an arrowhead, the key, and the price."""
+    surf = r.screen
+    ok = r.game.gold >= cost
+    col = chrome.SIGNAL if ok else (96, 104, 114)
+    chrome.draw_box(surf, rect, chrome.PLATE, col if ok else chrome.STEEL_LO, 2, 8)
+    rad = 14
+    cx, cy = rect.centerx, rect.centery - 12
+    pts = [(cx + rad * math.cos(a), cy + rad * math.sin(a)) for a in (math.radians(d) for d in range(-40, 250, 15))]
+    pygame.draw.lines(surf, col, False, pts, 3)
+    ex, ey = pts[0]
+    pygame.draw.polygon(surf, col, [(ex + 5, ey + 6), (ex - 6, ey + 3), (ex + 3, ey - 7)])
+    kit.text(surf, "R", (cx, cy), 13, kit.TEXT, True, "center")
+    kit.text(surf, f"${cost}", (cx, cy + 22), 15, kit.GOLD if ok else kit.DANGER, True, "midtop")
+
+
 def draw_core(r):
     L, surf, game = r.layout, r.screen, r.game
-    r._hud_panel(L.core_rail_rect(), r.PANEL_BG, "CORE", accent=(80, 110, 150))
+    r._hud_panel(L.core_rail_rect(), r.PANEL_BG, "CORE", accent=chrome.SIGNAL)
     stats = (("GOLD", f"${game.gold}", kit.GOLD), ("LIVES", game.lives, kit.DANGER), ("WAVE", game.round_num, kit.TEXT))
     for rect, (label, value, color) in zip(L.core_stat_rects(), stats):
-        kit.box(surf, rect, kit.WELL, (55, 58, 78), 1)
+        kit.box(surf, rect, kit.WELL, chrome.STEEL_LO, 1)
+        surf.fill(chrome.mix(color, kit.WELL, 0.45), (rect.x + 4, rect.bottom - 4, rect.w - 14, 2))
         kit.text(surf, label, (rect.centerx, rect.y + 6), 12, kit.MUTED, anchor="midtop")
         size = 22
         while size > 12 and kit.font(size, True).size(str(value))[0] > rect.w - 8:
@@ -50,10 +68,13 @@ def draw_core(r):
 
     menu, nxt, auto = L.panel_control_rects(show_spl=show_spl)
     if getattr(game, "wave_active", False):
-        kit.box(surf, nxt, (30, 36, 52), (70, 86, 120), 2, 7)
+        kit.box(surf, nxt, (22, 30, 44), (70, 96, 140), 2, 9)
         kit.text(surf, f"Wave {game.round_num} in progress", nxt.center, 15, (150, 170, 210), True, "center")
     else:
-        kit.box(surf, nxt, (70, 120, 210), (170, 205, 255), 2, 7)
+        kit.box(surf, nxt, (52, 104, 196), (170, 205, 255), 2, 9)
+        for i in range(3):
+            x0 = nxt.right - 34 + i * 8
+            pygame.draw.polygon(surf, (110, 160, 240), [(x0, nxt.bottom - 8), (x0 + 4, nxt.bottom - 8), (x0 + 10, nxt.y + 8), (x0 + 6, nxt.y + 8)])
         label = kit.text(surf, f"Start wave {game.round_num}", (nxt.centerx + 10, nxt.centery), 17, (255, 255, 255), True, "center")
         ax, ay = label.x - 20, nxt.centery
         pygame.draw.polygon(surf, (255, 255, 255), [(ax, ay - 8), (ax, ay + 8), (ax + 12, ay)])
@@ -157,20 +178,20 @@ def draw_guide(r):
     r._guide_preview = preview
     if not preview:
         rect = pygame.Rect(room.x, room.y, room.w, r.layout.GUIDE_H)
-        draw_box(r.screen, rect, (22, 24, 32))
+        chrome.draw_panel(r.screen, rect, chrome.HULL)
         return rect
     layer = getattr(r, "_guide_layer", None)
     if layer is None or layer.get_size() != room.size:
         layer = r._guide_layer = pygame.Surface(room.size)
-    layer.fill((22, 24, 32))
+    layer.fill(chrome.HULL)
     used = _guide_body(r, layer, preview, room.w, room.h, False)
     if used is None:
-        layer.fill((22, 24, 32))
+        layer.fill(chrome.HULL)
         used = _guide_body(r, layer, preview, room.w, room.h, True)
     rect = pygame.Rect(room.x, room.y, room.w, min(room.h, max(used, 80)))
-    draw_box(r.screen, rect, (22, 24, 32))
-    inner = pygame.Rect(3, 3, rect.w - 6, rect.h - 6)
-    r.screen.blit(layer, (rect.x + 3, rect.y + 3), inner)
+    chrome.draw_panel(r.screen, rect, chrome.HULL)
+    inner = pygame.Rect(6, 6, rect.w - 12, rect.h - 12)
+    r.screen.blit(layer, (rect.x + 6, rect.y + 6), inner)
     return rect
 
 
@@ -193,7 +214,8 @@ def _guide_body(r, s, pv, W, H, compact):
         y += 16
     y += gap
     if not compact:
-        kit.text(s, "UPCOMING WAVES", (x, y), 12, kit.MUTED, True)
+        t = kit.text(s, "UPCOMING WAVES", (x, y), 12, kit.MUTED, True)
+        chrome.draw_conduit(s, t.right + 10, t.centery, x + w - t.right - 10, chrome.SWARM)
         y += 19
 
     waves = (pv.get("waves") or [])[:3]
@@ -246,7 +268,7 @@ def _lead_wave(s, entry, x, y, w, compact):
     pct = any(p is not None for _n, p in mix)
     count = entry.get("count", 0)
     if compact:
-        rect = kit.box(s, (x - 4, y, w + 8, 46 if pct else 40), (32, 35, 50), (60, 66, 92), 1)
+        rect = kit.box(s, (x - 4, y, w + 8, 46 if pct else 40), chrome.PLATE, chrome.STEEL_LO, 1)
         kit.text(s, _wave_name(entry, True), (x + 4, rect.y + 5), 13, kit.TEXT, True)
         kit.text(s, f"x{count}", (x + 4, rect.y + 22), 12, kit.MUTED)
         area = pygame.Rect(x + 50, rect.y + 3, w - 50, rect.h - 6)
@@ -259,7 +281,7 @@ def _lead_wave(s, entry, x, y, w, compact):
                 kit.text(s, f"{p}%", (cell.centerx, cell.y + 25), 11, kit.MUTED, anchor="midtop")
         return rect.bottom + 4
     h = (92 if pct else 76) if mix else 62
-    rect = kit.box(s, (x - 4, y, w + 8, h), (32, 35, 50), (60, 66, 92), 1)
+    rect = kit.box(s, (x - 4, y, w + 8, h), chrome.PLATE, chrome.STEEL_LO, 1)
     kit.text(s, _wave_name(entry), (x + 6, y + 8), 15, kit.TEXT, True)
     kit.text(s, f"{count} enem{'y' if count == 1 else 'ies'}", (x + w - 6, y + 9), 13, kit.TEXT, anchor="topright")
     if not mix:

@@ -45,7 +45,7 @@ def test_shop_states_render():
     r._draw_shop()
     bought_ok = _pixels(r.screen, card)
     assert _has_color(r.screen, card, r.tower_colors["Neural Processor"])
-    assert tuple(r.screen.get_at(empty.center))[:3] == r.CARD_EMP
+    assert tuple(r.screen.get_at((empty.centerx + 12, empty.centery + 12)))[:3] == r.CARD_EMP
 
     game.gold = 2
     r._draw_shop()

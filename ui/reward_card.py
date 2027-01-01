@@ -7,9 +7,8 @@ import pygame
 
 from core.milestone_draft import offer_label
 from data.upgrades import UPGRADE_DEFS
-from ui import board_art, kit
-from ui.chrome import BORDER, CARD_RADIUS, SELECT_COLOR
-from ui.flex import header_and_body
+from ui import board_art, chrome, kit, menus
+from ui.chrome import BORDER, SELECT_COLOR
 from ui.shop_card import INK, NAME, STRIP, fit_name
 from ui.tower_art import draw_tower_art
 
@@ -164,11 +163,7 @@ def _render_loot(item, grid, w, h, selected):
         for row in rows:
             kit.text(surf, row, (w // 2, y), color=NAME, anchor="midtop", f=kit.card_font(size))
             y += size + 2
-    mask = pygame.Surface((w, h), pygame.SRCALPHA)
-    pygame.draw.rect(mask, (255, 255, 255, 255), mask.get_rect(), border_radius=CARD_RADIUS)
-    surf.blit(mask, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
-    pygame.draw.rect(surf, (240, 245, 255) if selected else accent, surf.get_rect(), 3 if selected else BORDER,
-                     border_radius=CARD_RADIUS)
+    chrome.frame_card(surf, (240, 245, 255) if selected else accent, 3 if selected else BORDER)
     return surf
 
 
@@ -189,15 +184,11 @@ def draw_loot_card(r, rect, item, selected=False):
 
 def draw_draft(r):
     L, surf, game = r.layout, r.screen, r.game
-    dim = pygame.Surface((L.WIDTH, L.HEIGHT), pygame.SRCALPHA)
-    dim.fill((0, 0, 0, 160))
-    surf.blit(dim, (0, 0))
+    menus.dim(surf, 200)
     panel = L.draft_panel_rect()
     draft = game.milestone_draft or {}
     kind = "BOSS" if draft.get("kind") == "boss" else "MINI-BOSS"
-    r._hud_panel(panel, (16, 16, 24), f"{kind} DRAFT  ·  WAVE {draft.get('wave', '')}", accent=(140, 90, 190))
-    _header, body = header_and_body(panel)
-    kit.text(surf, "Choose one reward", (panel.centerx, body.y), 20, kit.TEXT, True, "midtop")
+    menus.window(surf, panel, f"{kind} DRAFT", f"Wave {draft.get('wave', '')}  ·  Choose one reward", UPG_C)
     mouse = pygame.mouse.get_pos()
     for i, item in enumerate(draft.get("offers") or []):
         _draft_card(r, L.draft_card_rect(i), i, item, L.draft_card_rect(i).collidepoint(mouse))
@@ -207,10 +198,10 @@ def _draft_card(r, rect, i, item, hover):
     surf, game = r.screen, r.game
     tile = is_tile(item)
     accent = TILE_C if tile else UPG_C
-    fill = (30, 32, 44) if tile else (34, 29, 46)
+    fill = chrome.mix(chrome.PLATE, accent, 0.08)
     kit.box(surf, rect, kit.mix(fill, accent, 0.1) if hover else fill, (235, 235, 255) if hover else accent,
-            3 if hover else 2, 10)
-    key = kit.box(surf, (rect.x + 10, rect.y + 10, 22, 22), kit.WELL, accent, 1, 4)
+            3 if hover else 2, 14)
+    key = kit.box(surf, (rect.x + 16, rect.y + 10, 22, 22), kit.WELL, accent, 1, 4)
     kit.text(surf, i + 1, key.center, 13, kit.TEXT, True, "center")
     kit.text(surf, "PATH TILE" if tile else "UPGRADE", (key.right + 8, key.centery), 13, accent, True, "midleft")
 
@@ -224,7 +215,7 @@ def _draft_card(r, rect, i, item, hover):
         name_size -= 1
     need = 12 + 26 + 3 * 18 + (20 if getattr(game, "draft_traits", False) else 0) + 56
     art_h = max(40, min(120, rect.h - 40 - need))
-    art = kit.box(surf, (rect.x + 12, rect.y + 40, rect.w - 24, art_h), (16, 16, 24))
+    art = kit.box(surf, (rect.x + 12, rect.y + 40, rect.w - 24, art_h), (16, 16, 24), chrome.STEEL_LO, 1, 8)
     draw_art(surf, item, art.inflate(-12, -12), max_icon=80, max_cell=34)
     y = art.bottom + 12
     kit.text(surf, offer_label(item), (rect.centerx, y), name_size, kit.TEXT, True, "midtop", max_w=inner_w)
@@ -234,7 +225,7 @@ def _draft_card(r, rect, i, item, hover):
                  max_w=inner_w)
 
     fy = rect.bottom - 40
-    pygame.draw.line(surf, (60, 60, 80), (rect.x + 12, fy - 8), (rect.right - 12, fy - 8))
+    chrome.draw_conduit(surf, rect.x + 14, fy - 8, rect.w - 28, chrome.mix(accent, fill, 0.4), i + 1)
     if tile:
         kit.text(surf, "Attaches at the path end", (rect.centerx, fy + 13), 13, kit.MUTED, anchor="center", max_w=inner_w)
         return

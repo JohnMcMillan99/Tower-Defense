@@ -8,11 +8,11 @@ import pygame
 from ui.shop_card import _font as card_font, _greedy, _mix as mix  # noqa: F401
 from ui.text import ellipsize
 
-TEXT = (232, 232, 240)
-MUTED = (150, 154, 175)
+TEXT = (232, 235, 238)
+MUTED = (152, 160, 170)
 INK = (12, 12, 18)
-WELL = (14, 14, 22)
-EDGE = (70, 72, 92)
+WELL = (10, 11, 13)
+EDGE = (74, 82, 92)
 GOLD = (240, 200, 80)
 DANGER = (255, 110, 110)
 
@@ -81,18 +81,20 @@ def para(surf, s, pos, w, size=13, color=TEXT, bold=False, center=False, lh=None
 
 
 def box(surf, rect, fill, edge=None, width=2, radius=6):
+    from ui.chrome import draw_box
+    return draw_box(surf, rect, fill, edge, width if edge else 0, radius)
+
+
+def bar(surf, rect, ratio, color, track=(44, 49, 56)):
+    """Segmented gauge."""
     rect = pygame.Rect(rect)
-    pygame.draw.rect(surf, fill, rect, border_radius=radius)
-    if edge and width:
-        pygame.draw.rect(surf, edge, rect, width, border_radius=radius)
-    return rect
-
-
-def bar(surf, rect, ratio, color, track=(50, 52, 68)):
-    rect = box(surf, rect, track, radius=3)
+    surf.fill(track, rect)
     ratio = max(0.0, min(1.0, ratio))
     if ratio > 0:
-        box(surf, (rect.x, rect.y, max(4, int(rect.w * ratio)), rect.h), color, radius=3)
+        surf.fill(color, (rect.x, rect.y, max(4, int(rect.w * ratio)), rect.h))
+    if rect.w >= 60:
+        for x in range(rect.x + 10, rect.right - 2, 10):
+            surf.fill(INK, (x, rect.y, 2, rect.h))
 
 
 def chevron(surf, center, d, k, color, width=3):
