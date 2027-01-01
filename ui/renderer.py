@@ -938,24 +938,22 @@ class Renderer:
         self._hud_chip(hud["pops"], "DMG", on=bool(HUD_CONFIG.get("damage_numbers", True)))
 
         py = body.y + 54
-        blit_in(self.screen, self.font, f"Gold:  {self.game.gold}", pygame.Rect(body.x, py, body.w, 22), self.TEXT, pad=TEXT_PAD)
-        py += 22
-        blit_in(self.screen, self.font, f"Lives: {self.game.lives}", pygame.Rect(body.x, py, body.w, 22), self.TEXT, pad=TEXT_PAD)
-        py += 22
-        blit_in(self.screen, self.font, f"Wave:  {self.game.round_num}", pygame.Rect(body.x, py, body.w, 22), self.TEXT, pad=TEXT_PAD)
-        py += 22
+        show_spl = L.show_spl(self.game)
+        line_h = L.core_stat_line_h(show_spl)
+        for text in (f"Gold:  {self.game.gold}", f"Lives: {self.game.lives}", f"Wave:  {self.game.round_num}"):
+            blit_in(self.screen, self.font, text, pygame.Rect(body.x, py, body.w, line_h), self.TEXT, pad=TEXT_PAD)
+            py += line_h
 
-        if L.show_spl(self.game):
-            blit_in(self.screen, self.font, f"SPL:   {self.game.shop_power_level}", pygame.Rect(body.x, py, body.w, 22), self.TEXT, pad=TEXT_PAD)
-            py += 22
+        if show_spl:
+            line = pygame.Rect(body.x, py, body.w, 20)
+            blit_in(self.screen, self.font, f"SPL:   {self.game.shop_power_level}", line, self.TEXT, pad=TEXT_PAD)
+            blit_in(self.screen, self.font_s, f"XP: {self.game.xp}/{self.game.xp_to_next}", line, self.TEXT, align="right", pad=TEXT_PAD)
+            py += 20
             xp_ratio = self.game.xp / self.game.xp_to_next if self.game.xp_to_next > 0 else 0
-            bar_width, bar_height = body.w, 12
-            pygame.draw.rect(self.screen, self.HP_BG, (body.x, py, bar_width, bar_height))
-            pygame.draw.rect(self.screen, (100, 255, 100), (body.x, py, int(bar_width * xp_ratio), bar_height))
-            pygame.draw.rect(self.screen, self.TEXT, (body.x, py, bar_width, bar_height), 1)
-            py += bar_height + 4
-            blit_in(self.screen, self.font_s, f"XP: {self.game.xp}/{self.game.xp_to_next}", pygame.Rect(body.x, py, body.w, 16), self.TEXT, pad=TEXT_PAD)
-            py += 18
+            bar_width, bar_h = body.w, 10
+            pygame.draw.rect(self.screen, self.HP_BG, (body.x, py + 2, bar_width, bar_h))
+            pygame.draw.rect(self.screen, (100, 255, 100), (body.x, py + 2, int(bar_width * min(1.0, xp_ratio)), bar_h))
+            pygame.draw.rect(self.screen, self.TEXT, (body.x, py + 2, bar_width, bar_h), 1)
 
         play_rect, next_rect, auto_rect = L.panel_control_rects(show_spl=L.show_spl(self.game))
         self._hud_button(play_rect, self.PANEL_BTN, "Esc menu")

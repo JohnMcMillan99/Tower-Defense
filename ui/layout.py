@@ -7,7 +7,7 @@ Panels reserve a header row, then flow cards through flex/grid helpers.
 """
 import pygame
 
-from ui.flex import GAP, HEADER_H, PAD, fit_stack, grid, header_actions, header_and_body, inset, row, split_end, stack
+from ui.flex import GAP, HEADER_H, PAD, grid, header_actions, header_and_body, inset, row, split_end
 
 
 class UILayout:
@@ -230,7 +230,9 @@ class UILayout:
 
     def core_rail_rect(self):
         # Tall enough for header, toggles, stats, action buttons, radius, and speed.
-        return pygame.Rect(self.GRID_W, 0, self.PANEL_RIGHT_W, max(self.SHOP_H + self.BENCH_H, 276) + 56)
+        base = max(self.SHOP_H + self.BENCH_H, 276) + 56
+        needed = self._core_controls_bottom(self.show_spl()) + PAD
+        return pygame.Rect(self.GRID_W, 0, self.PANEL_RIGHT_W, max(base, needed))
 
     def core_body_rect(self):
         _header, body = header_and_body(self.core_rail_rect())
@@ -247,18 +249,30 @@ class UILayout:
         cells = row(band, 3, gap=6)
         return {"bars": cells[0], "names": cells[1], "pops": cells[2]}
 
-    def panel_control_rects(self, show_spl=False):
-        body = self.core_body_rect()
-        y = body.y + 54
-        y += 22 * 3  # Gold / Lives / Wave
+    CORE_BODY_TOP = PAD + HEADER_H + GAP
+
+    @staticmethod
+    def core_stat_line_h(show_spl=False):
+        return 20 if show_spl else 22
+
+    def _core_controls_top(self, show_spl=False):
+        y = self.CORE_BODY_TOP + 54 + self.core_stat_line_h(show_spl) * 3
         if show_spl:
-            y += 22 + 16 + 18
-        y += 6
-        remain = pygame.Rect(body.x, y, body.w, max(self.BTN_H, body.bottom - y))
-        rows = stack(remain, 3, self.BTN_H, gap=6)
-        if len(rows) < 3 or rows[-1].bottom > body.bottom:
-            rows = fit_stack(remain, 3, gap=6, min_h=22, max_h=self.BTN_H)
-        return rows[0], rows[1], rows[2]
+            y += 20 + 14  # SPL / XP line and XP bar
+        return y + 6
+
+    def _core_button_metrics(self, show_spl=False):
+        return (24, 4) if show_spl else (self.BTN_H, 6)
+
+    def _core_controls_bottom(self, show_spl=False):
+        h, gap = self._core_button_metrics(show_spl)
+        return self._core_controls_top(show_spl) + 3 * h + 2 * gap + 2 * (6 + 22)
+
+    def panel_control_rects(self, show_spl=False):
+        h, gap = self._core_button_metrics(show_spl)
+        y = self._core_controls_top(show_spl)
+        x, w = self.GRID_W + PAD, self.PANEL_RIGHT_W - 2 * PAD
+        return tuple(pygame.Rect(x, y + i * (h + gap), w, h) for i in range(3))
 
     def radius_toggle_rect(self, show_spl=False):
         _play, _nxt, auto = self.panel_control_rects(show_spl=show_spl)
@@ -276,8 +290,8 @@ class UILayout:
     def round_guide_rect(self, show_spl=None):
         if show_spl is None:
             show_spl = self.show_spl()
-        _, _, auto = self.panel_control_rects(show_spl=show_spl)
-        top = max(auto.bottom + 10, self.core_rail_rect().bottom + 8)
+        speeds = self.speed_button_rects(show_spl=show_spl)
+        top = max(speeds[0].bottom + 8, self.core_rail_rect().bottom + 8)
         return pygame.Rect(self.GRID_W + 8, top, self.PANEL_RIGHT_W - 16, self.GUIDE_H)
 
     def guide_stamp_rects(self, guide, y, count, size, x0=None):
@@ -319,9 +333,7 @@ class UILayout:
         if not self.inspector_covers_guide():
             return self._inspector_docked_rect()
         guide = self.round_guide_rect()
-        # Keep the speed buttons clickable when they sit below the core rail.
-        speeds = self.speed_button_rects(show_spl=self.show_spl())
-        top = max(guide.y, speeds[0].bottom + 6)
+        top = guide.y
         return pygame.Rect(guide.x, top, guide.w, max(80, self.HEIGHT - top - 16))
 
     def inspector_tab_rects(self):

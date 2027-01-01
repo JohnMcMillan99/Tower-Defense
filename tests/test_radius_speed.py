@@ -76,3 +76,31 @@ def test_selected_tower_keeps_its_radius_when_toggle_is_off():
     assert game.inspector_tower is quantum
     game.close_inspector()
     assert game.inspector_mode is None
+
+
+def test_speed_controls_fit_with_xp_bar():
+    pygame.init()
+    for viewport in ((1280, 720), (1600, 900), (1920, 1080)):
+        game = Game(minimal_mode=False)
+        renderer = Renderer(game)
+        renderer.screen = pygame.Surface(viewport)
+        renderer.update_dimensions()
+        handler = EventHandler(game, renderer)
+        L = renderer.layout
+        assert L.show_spl(game)
+        rail = L.core_rail_rect()
+        controls = list(L.panel_control_rects(show_spl=True))
+        radius = L.radius_toggle_rect(show_spl=True)
+        speeds = L.speed_button_rects(show_spl=True)
+        for rect in controls + [radius] + speeds:
+            assert rail.contains(rect) and rect.h >= 22
+        assert controls[-1].bottom <= radius.y and radius.bottom <= speeds[0].y
+        assert L.round_guide_rect().y >= rail.bottom
+        for mode in (None, "stats"):
+            if mode:
+                game.open_inspector(mode)
+                assert not L.inspector_rect().colliderect(rail)
+            for rect, speed in zip(speeds, (0.5, 1.0, 1.5)):
+                handler._handle_left_click(rect.centerx, rect.centery, 1)
+                assert game.sim_speed == speed
+        renderer.draw(10)
