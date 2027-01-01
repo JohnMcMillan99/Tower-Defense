@@ -70,9 +70,11 @@ def _fallback_tower(name: str, size: int) -> pygame.Surface:
         pygame.draw.lines(surf, light, False, [(8, 8), (mid, mid), (size - 8, 8)], 2)
         pygame.draw.lines(surf, light, False, [(8, size - 8), (mid, mid), (size - 8, size - 8)], 2)
     elif name == "Quantum Field Gen":
-        pygame.draw.rect(surf, light, (8, 8, size - 16, size - 16), 2)
-        pygame.draw.line(surf, light, (8, 8), (size - 8, size - 8), 1)
-        pygame.draw.line(surf, light, (size - 8, 8), (8, size - 8), 1)
+        # Sniper reticle.
+        pygame.draw.circle(surf, light, (mid, mid), 8, 2)
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            pygame.draw.line(surf, light, (mid + dx * 4, mid + dy * 4), (mid + dx * 11, mid + dy * 11), 2)
+        pygame.draw.circle(surf, (255, 245, 210), (mid, mid), 1)
     elif name == "Interlink Scanner":
         # Broadcast antenna: a mast sending arcs to both sides.
         c = (mid, 13)

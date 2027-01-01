@@ -132,7 +132,7 @@ class DataLoader:
                 "traits": ["block", "flow"], "base_cost": 4
             },
             "Quantum Field Gen": {
-                "dmg": 2, "range": 99, "fire_rate": 10, "fire_type": "Overwatch",
+                "dmg": 180, "range": 99, "fire_rate": 120, "fire_type": "Overwatch",
                 "traits": ["filter", "magnetic"], "base_cost": 5
             },
             "Interlink Scanner": {
@@ -210,7 +210,7 @@ class DataLoader:
             {"parents": ["Thermal Regulator", "Signal Router"], "result": "Thermal Router",
              "dmg": 5, "range": 4, "fire_rate": 2, "fire_type": "DirectionalBeam", "traits": ["thermal_signal", "hybrid"]},
             {"parents": ["Quantum Field Gen", "Plasma Capacitor"], "result": "Quantum Burst Engine",
-             "dmg": 6, "range": 50, "fire_rate": 6, "fire_type": "Overwatch", "traits": ["quantum_plasma", "hybrid"]},
+             "dmg": 480, "range": 99, "fire_rate": 120, "fire_type": "Overwatch", "traits": ["quantum_plasma", "hybrid"]},
             {"parents": ["Neural Processor", "Quantum Field Gen"], "result": "Neural Field Generator",
              "dmg": 4, "range": 50, "fire_rate": 5, "fire_type": "TargetBeam", "traits": ["neural_quantum", "hybrid"]},
         ]

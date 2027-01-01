@@ -27,7 +27,7 @@ COLLECTIVE_STUBS = [
     {"id": "power_sort_patch", "name": "Power Sort Patch", "cost": 160, "blurb": "Power Sort runs start at Scan.", "effect": "Power Sort intel 25"},
     {"id": "hidden_scan", "name": "Hidden Scan", "cost": 170, "blurb": "Hidden directive name reveals at Scan.", "effect": "reveal hidden at Scan"},
     {"id": "spike_patch", "name": "Spike Patch", "cost": 180, "blurb": "Descending Spike runs start at Scan.", "effect": "Descending Spike intel 25"},
-    {"id": "assim_default", "name": "Assim Default", "cost": 190, "blurb": "New beam and burst towers default to Assimilator targeting.", "effect": "default target Assimilator"},
+    {"id": "assim_default", "name": "Assim Default", "cost": 190, "blurb": "New towers with targeting default to Assimilator targeting.", "effect": "default target Assimilator"},
     {"id": "wide_bag", "name": "Wide Bag", "cost": 220, "blurb": "Loot bag grows from 4 to 5.", "effect": "bag slots 5"},
     {"id": "long_soak", "name": "Long Soak", "cost": 240, "blurb": "One Assimilator needs 420 frames to convert.", "effect": "conversion_frames 420"},
     {"id": "safe_seat", "name": "Safe Seat", "cost": 260, "blurb": "Compile always includes Power Sort.", "effect": "Compile includes Power Sort"},

@@ -176,19 +176,19 @@ def test_emp_discharge_stuns_enemies_in_burst_range():
     assert hit.position_index == 0
 
 
-def test_emi_filter_stuns_fast_enemies_only():
+def test_emi_filter_stuns_any_survivor():
     game = _Game()
     tower = Tower(0, 0, "Quantum Field Gen")
     tower.upgrades = ["filter_2"]
     scout = Enemy([(1, 1)], "Scout", 3)
     scout.health = scout.max_health = 500
     drone = Enemy([(2, 2)], "Drone", 1)
-    drone.health = drone.max_health = 500
+    drone.health = drone.max_health = 900
     game.add(scout, 1, 1)
     game.add(drone, 2, 2)
     _fire(tower, game)
-    assert "stun" in scout.debuffs
-    assert "stun" not in drone.debuffs
+    assert "stun" in drone.debuffs
+    assert "stun" not in scout.debuffs
 
 
 def test_rewritten_cards_match_live_stats():
@@ -265,7 +265,7 @@ def test_stun_uptime_is_capped_at_thirty_percent():
     for args in (
         ("Plasma Capacitor", "charge_2", "Drone"),
         ("Plasma Capacitor", "charge_2", "Drone", 3),
-        ("Quantum Field Gen", "filter_2", "Scout"),
+        ("Quantum Field Gen", "filter_2", "Scout", 2),
     ):
         uptime = _stun_uptime(*args)
         assert 0.2 < uptime <= 0.30 + 1e-9

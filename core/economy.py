@@ -682,6 +682,8 @@ class EconomyManager:
             if any(s in effective for s in u.get("synergizes_with", [])):
                 synergy.append(uid)
         wildcard = [k for k in UPGRADE_DEFS if k.startswith("wild") and k not in already]
+        from core.sniper import blocks_upgrade
+        wildcard = [k for k in wildcard if not blocks_upgrade(tower, k)]
         if getattr(tower, "fire_type", None) == "Scan":
             return synergy[:3]
 
@@ -709,6 +711,9 @@ class EconomyManager:
         u = UPGRADE_DEFS[upgrade_id]
         tags = set(u.get("traits") or [])
         if "wildcard" in tags:
+            from core.sniper import blocks_upgrade
+            if blocks_upgrade(tower, upgrade_id):
+                return False
             return getattr(tower, "fire_type", None) != "Scan"  # damage and cooling do nothing here
         needed = (tags | set(u.get("synergizes_with") or [])) - {"wildcard"}
         tower_traits = set(tower.get_traits())

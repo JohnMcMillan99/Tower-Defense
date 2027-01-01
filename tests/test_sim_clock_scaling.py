@@ -2,7 +2,7 @@
 import pygame
 import pytest
 
-from config import LATCH_CONFIG, RUN_FLOW_CONFIG
+from config import LATCH_CONFIG, RUN_FLOW_CONFIG, SNIPER_CONFIG
 from core.app import App
 from core.run_setup import RunSetup
 from core.sim_clock import SPEED_CHOICES, SimClock, tick_app
@@ -71,7 +71,8 @@ def _move_and_shoot(speed):
     return enemy.position_index, len(shots)
 
 
-def test_movement_and_shots_scale_by_the_same_factor():
+def test_movement_and_shots_scale_by_the_same_factor(monkeypatch):
+    monkeypatch.setitem(SNIPER_CONFIG, "cooldown_frames", 10)
     results = {s: _move_and_shoot(s) for s in SPEED_CHOICES}
     moved, shots = results[0.5]
     assert moved > 0 and shots > 0

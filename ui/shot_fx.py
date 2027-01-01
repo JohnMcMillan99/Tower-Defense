@@ -1,4 +1,4 @@
-"""Plasma split-orb and Scanner sweep effects. Drawing only; combat never reads this."""
+"""Plasma split-orb, Scanner sweep, and Quantum sniper effects. Drawing only; combat never reads this."""
 import math
 
 import pygame
@@ -169,3 +169,57 @@ def draw_debuff(surf, center, size, mark, jammed=False):
         pygame.draw.lines(surf, (255, 240, 240), False, [(bx - s // 2, by - s // 2), (bx, by + 1), (bx + s // 2, by - s // 2)], 2)
     if jammed:
         pygame.draw.line(surf, (255, 240, 240), (bx - s - 1, by - s - 3), (bx + s + 1, by - s - 3), 2)
+
+
+SNIPE_FRAMES = 20    # 0.5s at 1x
+SNIPE_GOLD = (255, 200, 50)
+
+
+def draw_reticle(surf, center, radius, color=SNIPE_GOLD, width=2):
+    """Ring with four ticks crossing it."""
+    cx, cy, r = int(center[0]), int(center[1]), max(5, int(radius))
+    inner, outer = int(r * 0.55), int(r * 1.35)
+    ticks = [((cx + dx * inner, cy + dy * inner), (cx + dx * outer, cy + dy * outer))
+             for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))]
+    for col, w in ((INK, width + 2), (color, width)):
+        pygame.draw.circle(surf, col, (cx, cy), r + (1 if col == INK else 0), w)
+        for a, b in ticks:
+            pygame.draw.line(surf, col, a, b, w)
+
+
+def draw_snipe_line(surf, origin, target, age, color=SNIPE_GOLD):
+    """Thin tracer that fades out."""
+    fade = max(0.0, 1.0 - age / SNIPE_FRAMES)
+    x0, y0 = int(min(origin[0], target[0])) - 6, int(min(origin[1], target[1])) - 6
+    layer = pygame.Surface((int(abs(origin[0] - target[0])) + 13, int(abs(origin[1] - target[1])) + 13), pygame.SRCALPHA)
+    a, b = (origin[0] - x0, origin[1] - y0), (target[0] - x0, target[1] - y0)
+    pygame.draw.line(layer, (*color, int(90 * fade)), a, b, 6)
+    pygame.draw.line(layer, (*color, int(255 * fade)), a, b, 3)
+    pygame.draw.line(layer, (255, 250, 225, int(255 * fade)), a, b, 1)
+    surf.blit(layer, (x0, y0))
+
+
+def draw_snipe_impact(surf, center, age, color, tile):
+    """A reticle snaps shut on the target and sparks fly off it."""
+    t = min(1.0, age / SNIPE_FRAMES)
+    r = tile * (0.75 - 0.3 * min(1.0, t * 3))
+    if t < 0.8:
+        draw_reticle(surf, center, r, color, 3 if t < 0.4 else 2)
+    cx, cy = center
+    for i in range(4):
+        a = math.pi / 4 + i * math.pi / 2
+        d0, d1 = r * (0.8 + t), r * (1.2 + t)
+        pygame.draw.line(surf, color, (int(cx + d0 * math.cos(a)), int(cy + d0 * math.sin(a))),
+                         (int(cx + d1 * math.cos(a)), int(cy + d1 * math.sin(a))), 2)
+
+
+def draw_charge_bar(surf, rect, share, color=SNIPE_GOLD):
+    """Bar along the top of the tower that fills as the next shot charges."""
+    rect = pygame.Rect(rect)
+    h = max(4, min(7, rect.h // 6))
+    bar = pygame.Rect(rect.x, rect.y - h // 2, rect.w, h)
+    pygame.draw.rect(surf, INK, bar)
+    fill = bar.inflate(-2, -2)
+    fill.w = int(fill.w * min(1.0, max(0.0, share)))
+    if fill.w > 0:
+        pygame.draw.rect(surf, (255, 245, 200) if share >= 1.0 else color, fill)

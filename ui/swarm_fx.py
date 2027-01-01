@@ -281,10 +281,14 @@ class SwarmFXManager:
         emitter = ParticleEmitter(pos, color, 15, 45, (30, 70))
         self.particle_emitters.append(emitter)
 
-    def add_damage_number(self, pos, damage, kill=False, weak=False):
-        """Add floating damage number. Caps live count so Overwatch cannot flood the HUD."""
+    def add_damage_number(self, pos, damage, kill=False, weak=False, big=False):
+        """Add floating damage number. Caps live count so many hits cannot flood the HUD."""
         color = (255, 220, 80) if kill else (235, 250, 255) if weak else (255, 120, 100)
         number = DamageNumber(pos, int(damage), color=color, size=16 if weak else 14, suffix="!" if weak else "")
+        if big:  # sniper hit: large, gold, and slower
+            number = DamageNumber((pos[0] - 24, pos[1] - 30), int(damage), lifetime=80,
+                                  color=(255, 245, 210) if weak else (255, 205, 50), size=24, suffix="!" if weak else "")
+            number.velocity = [0.0, -0.5]
         self.damage_numbers.append(number)
         overflow = len(self.damage_numbers) - 48
         if overflow > 0:

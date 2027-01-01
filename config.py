@@ -124,6 +124,16 @@ SCANNER_CONFIG = {
     "slow_pct": 25,
 }
 
+# Quantum sniper. Dev Tools mutates this table. 40 frames = 1s at 1x.
+SNIPER_CONFIG = {
+    "cooldown_frames": 120,      # gap between shots at every tier
+    # Damage per shot, merge bonuses included. Tiers above T5 use t5.
+    "shot_dmg": {"t0": 180, "t1": 1200, "t2": 3600, "t3": 10500, "t4": 17000, "t5": 26000},
+    "hybrid_shots": 3,           # Quantum Burst Engine targets per volley
+    "hybrid_share": 0.4,         # share of shot_dmg each hybrid shot deals
+    "kill_refund": 0.4,          # Inductive Trap: share of cooldown refunded on a kill
+}
+
 # Heat / overheat. Dev Tools mutates this table. Gold / HP stay elsewhere.
 HEAT_CONFIG = {
     "heat_per_shot": 0.8,        # base heat added on a real shot
@@ -137,7 +147,6 @@ HEAT_CONFIG = {
 STUN_CONFIG = {
     "stun_frames": 36,
     "immune_frames": 84,         # after a stun ends; 36 of 120 frames caps stun at 30%
-    "emi_fast_speed_max": 8,     # move_speed 8 or lower; lower is faster
 }
 
 # Swarm reads the board each wave and resists whatever you stacked.
