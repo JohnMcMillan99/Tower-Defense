@@ -16,12 +16,12 @@ UPGRADE_DEFS = {
     "scan_1":   {"name": "Multiplex Uplink",     "desc": "Scanner: +1 mark target", "cost": 6, "traits": ["scan"], "synergizes_with": ["scan"], "dmg_mult": 0, "range_bonus": 0, "fire_rate_mult": 0, "heat_delta": 0, "mark_targets": 1},
     "block_1":  {"name": "Rectifier Shield",     "desc": "Cooling firmware",        "cost": 4,  "traits": ["block"],    "synergizes_with": ["block", "flow"],      "dmg_mult": 0,    "range_bonus": 0, "fire_rate_mult": 0,    "heat_delta": -0.8},
     "block_2":  {"name": "Laser Diode Focus",    "desc": "Focus firmware",          "cost": 6,  "traits": ["block"],    "synergizes_with": ["block"],              "dmg_mult": 0,    "range_bonus": 0, "fire_rate_mult": 0,    "heat_delta": 0.5},
-    "filter_1": {"name": "Inductive Trap",       "desc": "Filter synergy firmware", "cost": 5,  "traits": ["filter"],   "synergizes_with": ["filter", "magnetic"], "dmg_mult": 0,    "range_bonus": 0, "fire_rate_mult": 0,    "heat_delta": 0},
-    "filter_2": {"name": "EMI Filter",           "desc": "Stun fast enemies, capped at 30%",       "cost": 7,  "traits": ["filter"],   "synergizes_with": ["filter"],             "dmg_mult": 0,    "range_bonus": 0, "fire_rate_mult": 0,    "heat_delta": 1.0},
+    "filter_1": {"name": "Inductive Trap",       "desc": "Sniper: kills refund 40% cooldown, +10% dmg", "cost": 5,  "traits": ["filter"],   "synergizes_with": ["filter", "magnetic"], "dmg_mult": 0,    "range_bonus": 0, "fire_rate_mult": 0,    "heat_delta": 0},
+    "filter_2": {"name": "EMI Filter",           "desc": "Stun survivors, +10% dmg",       "cost": 7,  "traits": ["filter"],   "synergizes_with": ["filter"],             "dmg_mult": 0,    "range_bonus": 0, "fire_rate_mult": 0,    "heat_delta": 0},
 
     # Wildcard / general upgrades
     "wild_1":   {"name": "Quantum Patch",        "desc": "+15% dmg, +15% fire rate","cost": 5,  "traits": ["wildcard"], "synergizes_with": [],                     "dmg_mult": 0.15, "range_bonus": 0, "fire_rate_mult": 0.15, "heat_delta": 0.5},
-    "wild_2":   {"name": "Nanite Antivirus",     "desc": "Cooling patch",           "cost": 4,  "traits": ["wildcard"], "synergizes_with": [],                     "dmg_mult": 0,    "range_bonus": 0, "fire_rate_mult": 0,    "heat_delta": -0.3},
+    "wild_2":   {"name": "Nanite Antivirus",     "desc": "Cooling patch (not for Quantum)", "cost": 4,  "traits": ["wildcard"], "synergizes_with": [],                     "dmg_mult": 0,    "range_bonus": 0, "fire_rate_mult": 0,    "heat_delta": -0.3},
 }
 
 # Separate lists for choice logic

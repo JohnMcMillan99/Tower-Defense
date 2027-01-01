@@ -110,8 +110,10 @@ def infer_bounds(path: Path, value) -> Tuple[float, float, float]:
         return 0, max(480, int(value) * 2), 5
     if key.endswith("_tier"):
         return 0, 10, 1
-    if key == "strip_share":
+    if key in ("strip_share", "hybrid_share", "kill_refund"):
         return 0.0, 1.0, 0.05
+    if len(path) > 1 and path[-2] == "shot_dmg":
+        return 0, int(value) * 4, max(10, int(value) // 50)
     if isinstance(value, float):
         if any(s in key for s in ("chance", "weight", "penalty", "floor")):
             return 0.0, 1.0, 0.01
@@ -345,7 +347,7 @@ def _build_tables() -> List[Table]:
 
     core_towers = (
         "Neural Processor", "Plasma Capacitor", "Thermal Regulator",
-        "Signal Router", "Quantum Field Gen", "Nanite Swarm",  # Scanner stats live in SCANNER_CONFIG
+        "Signal Router", "Nanite Swarm",  # Scanner and Quantum stats have their own tables
     )
     tower_root = {k: Tower.BASE_TYPES[k] for k in core_towers if k in Tower.BASE_TYPES}
     unit_root = {u["name"]: u for u in UNIT_TYPES}
@@ -371,8 +373,9 @@ def _build_tables() -> List[Table]:
         Table("towers", "Towers", "Base dmg / range / fire rate. New towers only.", tower_root),
         Table("tower_roles", "Tower roles", "Plasma burst count and Signal Router chain reach and damage.", cfg.TOWER_CONFIG),
         Table("scanner", "Scanner", "Interlink Scanner pulse, mark, unlock tiers, and slow. 40 frames = 1s.", cfg.SCANNER_CONFIG),
+        Table("sniper", "Quantum sniper", "Quantum cooldown, damage per shot, hybrid volley, and kill refund. 40 frames = 1s.", cfg.SNIPER_CONFIG),
         Table("heat", "Heat", "Shot heat, cooling, overheat, and heatsink aura.", cfg.HEAT_CONFIG),
-        Table("stun", "Stun", "EMP / EMI stun duration, immunity, and fast-enemy cutoff.", cfg.STUN_CONFIG),
+        Table("stun", "Stun", "EMP / EMI stun duration and immunity.", cfg.STUN_CONFIG),
         Table("shop", "Shop costs", "Buy prices in the shop.", unit_root),
         Table("enemies", "Enemies", "Base health / speed / difficulty / first_wave. New spawns only.", Enemy.TYPES),
         Table("adaptation", "Adaptation", "Mode: assimilator = they tune, swarm = the old whole-wave resist. Toast is the mid-screen popup; Round Guide always shows the tell. New waves only.", cfg.ADAPTATION_CONFIG, enums={

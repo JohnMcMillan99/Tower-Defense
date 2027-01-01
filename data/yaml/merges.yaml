@@ -56,9 +56,10 @@ towers:
       immune: []
       overclock_mult: [1.0, 1.05, 1.1, 1.15, 1.2, 1.25, 1.3, 1.35]
   Quantum Field Gen:
-    dmg: 2
+    # Live stats come from SNIPER_CONFIG in config.py.
+    dmg: 180
     range: 99
-    fire_rate: 10
+    fire_rate: 120
     fire_type: Overwatch
     traits: [filter, magnetic]
     base_cost: 5
@@ -121,9 +122,10 @@ hybrid_trees:
     traits: [thermal_signal, hybrid]
   - parents: ["Quantum Field Gen", "Plasma Capacitor"]
     result: "Quantum Burst Engine"
-    dmg: 6
-    range: 50
-    fire_rate: 6
+    # Live stats come from SNIPER_CONFIG in config.py.
+    dmg: 480
+    range: 99
+    fire_rate: 120
     fire_type: Overwatch
     traits: [quantum_plasma, hybrid]
   - parents: ["Neural Processor", "Quantum Field Gen"]

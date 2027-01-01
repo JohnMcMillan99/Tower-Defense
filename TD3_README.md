@@ -88,13 +88,15 @@ Defaults live in `BINDINGS_CONFIG`. **Settings** (main menu or pause) remaps key
 | Plasma Capacitor | Hot pink | 10 | 2 | 4 | Ball | Burst. Hits `plasma_burst_count` ranked enemies |
 | Thermal Regulator | Bright orange | 4 | 3 | 2 | DirectionalBeam | Line clearer. Aim the beam |
 | Signal Router | Purple | 7 | 2 chain | 2 | Track | Chain relay. Hits every enemy along the path both ways from the aimed adjacent tile |
-| Quantum Field Gen | Yellow | 2 | 99 | 10 | Overwatch | Chips every enemy on the map |
+| Quantum Field Gen | Yellow | 180 | 99 | 120 | Overwatch | Sniper. One heavy shot anywhere. Default: Strong |
 | Interlink Scanner | Red | 0 | 3 | 140 | Scan | Debuffer. Marks enemies to take more damage |
 | Nanite Swarm | Dark grey | 0 | 0 | 0 | Spawner | Wrong-tier egrem result |
 
 Inspect and placement overlays use the live hit shape: Manhattan diamond, aimed line, or path chain. Shot FX, slow/stun/mark indicators (slow and mark in Scanner red), a splitting Plasma orb, and a Scanner sweep, and inspector job copy make that job readable on the board. Hybrid hover names the job the hybrid actually fires.
 
 **Signal Router chain** reaches 2 tiles each way at T0 and gains 1 per tier up to 7 (`router_chain_*` in `TOWER_CONFIG`).
+
+**Quantum sniper** (`SNIPER_CONFIG`, `core/sniper.py`) fires every 120 frames at every tier, with the first shot of each wave immediate. Damage per shot from T0 to T5 is 180, 1200, 3600, 10500, 17000, 26000. Strong mode holds its target until it dies or leaks. Quantum Burst Engine hits 3 targets for 40% each. Inductive Trap refunds 40% of the cooldown on a kill, and Nanite Antivirus is blocked.
 
 **Interlink Scanner** (`SCANNER_CONFIG`, `core/scanner.py`) pulses every 140 frames at every tier and marks for 160 frames. Effects are cumulative:
 
@@ -111,7 +113,7 @@ One mark per enemy; the highest tier wins. The mark and Assimilator weakness use
 
 Merge same tier → one stronger tower (merge boost, then purity / hybrid YAML bonuses). Merged towers keep at most 3 upgrades. Wrong-tier confirm is **egrem**: costs gold, leaves a Nanite Swarm, injects noise, and can type-swap the next wave. Nanite Swarm spawners fire a per-wave budget during combat, then idle.
 
-Towers heat only when they actually fire, then cool each combat frame. Hitting max heat adds `overheat_cooldown` on top of fire rate. Upgrade `heat_delta` changes heat per shot. Cooling Heatsink cools nearby towers. `fire_rate` is cooldown frames: +fire rate upgrades divide it, so the tower shoots faster. EMP Discharge stuns enemies in Plasma burst range. EMI Filter stuns fast enemies on hit. Pull, extra pierce, debuff block, and kill-gold upgrades are not live.
+Towers heat only when they actually fire, then cool each combat frame. Hitting max heat adds `overheat_cooldown` on top of fire rate. Upgrade `heat_delta` changes heat per shot. Cooling Heatsink cools nearby towers. `fire_rate` is cooldown frames: +fire rate upgrades divide it, so the tower shoots faster. EMP Discharge stuns enemies in Plasma burst range. EMI Filter stuns any enemy that survives the hit. Pull, extra pierce, debuff block, and kill-gold upgrades are not live.
 
 Pure merge (same lineage) is latch-immune. Hybrid merge is stronger and gives enemies hybrid resist + speed.
 

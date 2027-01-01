@@ -153,7 +153,7 @@ def test_hybrid_hover_names_live_job_not_hardware():
         "Thermal Plasma Core": "Plasma burst",
         "Cortex Assimilator": "Neural lock",
         "Thermal Router": "Thermal line",
-        "Quantum Burst Engine": "Quantum chip",
+        "Quantum Burst Engine": "Quantum volley",
         "Neural Field Generator": "Neural lock",
     }
     for hybrid in hybrids:
@@ -185,8 +185,8 @@ def test_shot_fx_styles_match_jobs():
     assert neural.last_shot_ramp >= 1
     assert plasma.last_shot_style == "burst"
     assert len(plasma.last_shot_targets) == 3
-    assert quantum.last_shot_style == "map_pulse"
-    assert quantum.last_shot_target is None
+    assert quantum.last_shot_style == "snipe"
+    assert quantum.last_shot_target == (8, 8)
 
 
 def test_slow_and_stun_marks_follow_live_debuffs():
@@ -250,11 +250,11 @@ def test_quantum_range_visual_is_global_not_a_local_radius():
     assert burst.fire_type == "Overwatch"
     game = _Game()
     near = _Enemy(2, 3, hp=20)
-    far = _Enemy(9, 9, hp=20)
+    far = _Enemy(9, 9, hp=30)
     game.add(near)
     game.add(far)
     quantum.cooldown = 0
     quantum.heat = 0
     quantum.update([], current_frame=1, game=game)
-    assert set(quantum.last_shot_targets) == {(2, 3), (9, 9)}
-    assert quantum.last_shot_style == "map_pulse"
+    assert quantum.last_shot_targets == [(9, 9)]
+    assert quantum.last_shot_style == "snipe"

@@ -20,6 +20,7 @@ def dump_tower(tower) -> Optional[dict]:
         "heat": float(getattr(tower, "heat", 0) or 0),
         "track_direction": int(getattr(tower, "track_direction", 0) or 0),
         "target_mode": str(getattr(tower, "target_mode", "first") or "first"),
+        "sniper": getattr(tower, "fire_type", None) == "Overwatch",
         "egrem_source_types": list(getattr(tower, "egrem_source_types", None) or []),
         "egrem_lineages": list(getattr(tower, "egrem_lineages", None) or []),
     }
@@ -47,6 +48,12 @@ def load_tower(blob, game):
     tower.track_direction = int(blob.get("track_direction", 0) or 0)
     from core.targeting import normalize_mode
     tower.target_mode = normalize_mode(blob.get("target_mode", "first"))
+    from core.sniper import COOLING, is_sniper
+    if is_sniper(tower) and not blob.get("sniper"):
+        # Saved before Quantum became a sniper: cooling is useless now and First was never chosen.
+        tower.upgrades = [u for u in tower.upgrades if u != COOLING]
+        if tower.target_mode == "first":
+            tower.target_mode = "strongest"
     tower.egrem_source_types = list(blob.get("egrem_source_types") or [])
     tower.egrem_lineages = list(blob.get("egrem_lineages") or [])
     tower.game = game

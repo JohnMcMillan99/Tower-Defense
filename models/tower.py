@@ -18,7 +18,7 @@ class Tower:
         "Plasma Capacitor":  {"dmg": 10, "range": 2, "fire_rate": 4, "display": "Plasma Capacitor", "fire_type": "Ball"},
         "Thermal Regulator":   {"dmg": 4,  "range": 3, "fire_rate": 2, "display": "Thermal Regulator", "fire_type": "DirectionalBeam"},
         "Signal Router":      {"dmg": 7,  "range": 1, "fire_rate": 2, "display": "Signal Router", "fire_type": "Track"},
-        "Quantum Field Gen":   {"dmg": 2,  "range": 99, "fire_rate": 10, "display": "Quantum Field Gen", "fire_type": "Overwatch"},
+        "Quantum Field Gen":   {"dmg": 180, "range": 99, "fire_rate": 120, "display": "Quantum Field Gen", "fire_type": "Overwatch"},
         "Interlink Scanner":   {"dmg": 0,  "range": 3, "fire_rate": 140, "display": "Interlink Scanner", "fire_type": "Scan"},
         "Nanite Swarm":      {"dmg": 0,  "range": 0, "fire_rate": 0, "display": "Nanite Swarm", "fire_type": "Spawner"},
     }
@@ -65,6 +65,12 @@ class Tower:
         self.track_direction = 0    # For Track: 0=N, 1=E, 2=S, 3=W
         mode = getattr(Tower, "default_target_mode", "first") or "first"
         self.target_mode = mode if self.uses_target_mode() else "first"  # first | last | strongest | assimilator
+        if self.fire_type == "Overwatch":
+            from core.sniper import default_mode
+            self.target_mode = default_mode(mode)
+        self.sniper_locks = []      # targets Strong mode keeps
+        self.sniper_hits = []       # (enemy, tile) of the last volley, for drawing
+        self.sniper_gap = 0
 
         # Egrem spawning state (only set for Egrem towers)
         self.egrem_source_types = []  # List of base_type strings that created this egrem
@@ -232,6 +238,12 @@ class Tower:
         self.range = base["range"] + merge_level
         self.fire_rate = max(1, int(base["fire_rate"] / boost) or 1)
 
+        if self.fire_type == "Overwatch":
+            from core.sniper import tower_profile
+            profile = tower_profile(self)
+            self.dmg, self.range, self.fire_rate = profile["dmg"], 99, profile["cooldown"]
+            return
+
         self._apply_lineage_bonuses()
 
         for uid in self.upgrades:
@@ -288,6 +300,14 @@ class Tower:
                 combined.append(uid)
         new_tower.upgrades = combined[: new_tower.UPGRADE_CAPACITY]
         new_tower.target_mode = getattr(tower1, "target_mode", "first")
+        from core.sniper import COOLING, default_mode, is_sniper
+        if is_sniper(new_tower) != is_sniper(tower1):
+            # Crossing between sniper and ordinary targeting starts from the new tower's default.
+            source = tower2 if is_sniper(tower2) == is_sniper(new_tower) else None
+            fallback = getattr(Tower, "default_target_mode", "first") or "first"
+            new_tower.target_mode = source.target_mode if source else (default_mode(fallback) if is_sniper(new_tower) else fallback)
+        if is_sniper(new_tower) and COOLING in combined:
+            new_tower.upgrades = [u for u in combined if u != COOLING][: new_tower.UPGRADE_CAPACITY]
         new_tower.track_direction = getattr(tower1, "track_direction", 0)
         new_tower._calculate_stats()
         return new_tower
@@ -338,6 +358,7 @@ class Tower:
                         "dmg": int(dealt),
                         "kill": bool(killed),
                         "weak": bool(getattr(enemy, "last_hit_weak", False)),
+                        "big": self.fire_type == "Overwatch",
                     })
         if killed:
             self.kills_this_wave += 1
@@ -387,11 +408,8 @@ class Tower:
                 if id(enemy) not in stunned:
                     self._stun_enemy(enemy)
         if "filter_2" in self.upgrades:
-            from config import STUN_CONFIG
-            fast_max = int(STUN_CONFIG.get("emi_fast_speed_max", 8) or 8)
             for enemy in hits:
-                if int(getattr(enemy, "move_speed", 99) or 99) <= fast_max:
-                    self._stun_enemy(enemy)
+                self._stun_enemy(enemy)
 
     def update(self, enemies, current_frame, game):
         from core.latch_convert import tower_is_soaking
@@ -553,30 +571,8 @@ class Tower:
             return None
 
         elif self.fire_type == "Overwatch":
-            # Global chip: hit every living enemy on the map.
-            killed_any = False
-            hit_any = False
-            hit = []
-            last = None
-            for e in list(getattr(game, "enemies", []) or []):
-                if e.alive and not e.leaked:
-                    hit_any = True
-                    last = e
-                    hit.append(e)
-                    killed = self._damage_enemy(e, self.dmg, attacker_tags)
-                    if killed:
-                        killed_any = True
-            if hit_any:
-                self._commit_shot()
-                self._apply_stun_upgrades(hit, game)
-            else:
-                self.cooldown = self.fire_rate
-            if hit_any:
-                self.last_shot_target = None
-                self.last_shot_targets = [e.get_position() for e in hit if e.get_position()]
-                self.last_shot_frame = current_frame
-                self.last_shot_style = "map_pulse"
-            return (last, killed_any) if hit_any else None
+            from core.sniper import fire
+            return fire(self, current_frame, game, attacker_tags)
 
         else:  # Ball / Plasma burst
             from config import TOWER_CONFIG
@@ -599,7 +595,7 @@ class Tower:
             return (targets[0], killed_any)
 
     def uses_target_mode(self) -> bool:
-        return self.fire_type in ("Beam", "TargetBeam", "Ball", "Scan")
+        return self.fire_type in ("Beam", "TargetBeam", "Ball", "Scan", "Overwatch")
 
     AIM_DELTAS = ((-1, 0), (1, 0), (0, -1), (0, 1))  # W, E, N, S
 

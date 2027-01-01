@@ -101,7 +101,7 @@ def test_plasma_burst_hits_multiple_targets():
     assert enemies[3].health == 40
 
 
-def test_quantum_chips_every_enemy():
+def test_quantum_snipes_one_enemy():
     game = _Game()
     tower = Tower(0, 0, "Quantum Field Gen")
     tower.cooldown = 0
@@ -111,8 +111,7 @@ def test_quantum_chips_every_enemy():
     game.add(a)
     game.add(b)
     tower.update([], current_frame=1, game=game)
-    assert a.health < 20
-    assert b.health < 20
+    assert sum(e.health < 20 for e in (a, b)) == 1
 
 
 def test_signal_router_hits_aimed_tile_without_slow():

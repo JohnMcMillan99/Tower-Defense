@@ -329,6 +329,9 @@ class WaveManager:
             and (others_share() > 0 or any(isinstance(e, Assimilator) for e in self.game.spawn_queue))
         ):
             self.game.adaptation_toast_until = f + 360
+        from core.sniper import reset_for_wave
+        for t in self.game.towers:
+            reset_for_wave(t)
         # Nanite Swarm spawners fire during combat via Tower.update.
         # Do not also queue extra Assimilators at wave start.
         self.game.spawn_timer = 0

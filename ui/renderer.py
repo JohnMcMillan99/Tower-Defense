@@ -334,6 +334,7 @@ class Renderer:
         self._draw_placement_ghost()
         self._draw_enemies()
         self._draw_plasma_orbs(frame)
+        self._draw_sniper_marks(frame)
         self._flush_combat_pops()
         self._draw_latch_effects()
         self._draw_latch_status()
@@ -1180,6 +1181,11 @@ class Renderer:
             from core.scanner import inspector_lines as scan_lines
             entries[1] = (f"{inspector_job(t)} · R:{listed_range(tower=t)} · no damage", (170, 200, 230), None)
             entries.extend((line, (255, 140, 140), None) for line in scan_lines(t))
+        snipe = t.fire_type == "Overwatch"
+        if snipe:
+            from core.sniper import inspector_lines as snipe_lines
+            entries[1] = (f"{inspector_job(t)} · D:{t.dmg} R:{listed_range(tower=t)}", (170, 200, 230), None)
+            entries.extend((line, (255, 215, 110), None) for line in snipe_lines(t))
         cap_col = (180, 180, 200) if len(t.upgrades) < t.UPGRADE_CAPACITY else (255, 150, 150)
         entries.append((f"Upgrades {len(t.upgrades)}/{t.UPGRADE_CAPACITY}", cap_col, None))
         for uid in t.upgrades:
@@ -1188,7 +1194,7 @@ class Renderer:
         heat_line = f"Heat {t.heat:.1f}/{t.max_heat}"
         if float(getattr(t, "heat", 0) or 0) >= float(getattr(t, "max_heat", 10) or 10):
             heat_line += " · overheat"
-        if not scan:
+        if not (scan or snipe):
             entries.append((heat_line, self.TEXT, None))
         mtype = t.get_merge_type() if hasattr(t, "get_merge_type") else "base"
         if mtype == "pure":
@@ -1585,7 +1591,7 @@ class Renderer:
         self.screen.blit(layer, r.topleft)
 
     def _draw_global_range(self, tower, strong=False):
-        """Overwatch hits every enemy on the map. Outline that live reach."""
+        """Overwatch can hit anywhere on the map. Outline that live reach."""
         fill, border = self._overlay_colors(tower, strong=strong)
         left, top = self.world_to_screen(0, 0)
         right, bottom = self.world_to_screen(self.game.width, self.game.height)
@@ -1653,9 +1659,11 @@ class Renderer:
                 and t.last_shot_target
             )
             age = self._shot_age(t, frame)
-            if style == "map_pulse" or t.fire_type == "Overwatch":
-                if style == "map_pulse" and 0 <= age < 18:
-                    self._draw_map_pulse(t, age)
+            if t.fire_type == "Overwatch":
+                if style == "snipe" and 0 <= age < shot_fx.SNIPE_FRAMES:
+                    color = self.tower_colors.get(t.base_type, shot_fx.SNIPE_GOLD)
+                    for pos in self._snipe_spots(t):
+                        shot_fx.draw_snipe_line(self.screen, self._tower_center(t), pos, age, color)
                 continue
             if locked:
                 self._draw_lock_beam(t, max(0, age))
@@ -1751,23 +1759,33 @@ class Renderer:
             cx, cy = self._tile_center(*pos)
             pygame.draw.circle(self.screen, (235, 190, 255), (int(cx), int(cy)), max(6, int(14 * z)), 2)
 
-    def _draw_map_pulse(self, tower, age):
-        color = self.tower_colors.get(tower.base_type, (255, 200, 50))
-        targets = list(getattr(tower, "last_shot_targets", None) or [])
-        if not targets:
-            targets = [
-                enemy.get_position()
-                for enemy in self.game.enemies
-                if getattr(enemy, "alive", False) and not getattr(enemy, "leaked", False) and enemy.get_position()
-            ]
-        width = max(2, int(3 * self.zoom_level))
-        for pos in targets:
-            if not pos:
+    def _snipe_spots(self, tower):
+        """Screen points of the last volley, following survivors."""
+        spots = []
+        for enemy, pos in getattr(tower, "sniper_hits", None) or ():
+            if getattr(enemy, "alive", False):
+                pos = enemy.get_position() or pos
+            if pos:
+                spots.append(self._tile_center(*pos))
+        return spots
+
+    def _draw_sniper_marks(self, frame):
+        """Reticles over enemies: the held target, and the impact of a fresh shot."""
+        from core.sniper import held_targets
+        tile = self.TILE * self.zoom_level
+        for t in self.game.towers:
+            if t.fire_type != "Overwatch":
                 continue
-            if not (0 <= pos[0] < self.game.width and 0 <= pos[1] < self.game.height):
+            color = self.tower_colors.get(t.base_type, shot_fx.SNIPE_GOLD)
+            age = self._shot_age(t, frame)
+            if getattr(t, "last_shot_style", None) == "snipe" and 0 <= age < shot_fx.SNIPE_FRAMES * 0.8:
+                for pos in self._snipe_spots(t):
+                    shot_fx.draw_snipe_impact(self.screen, pos, age, color, tile)
                 continue
-            rect = self._tile_rect(*pos)
-            pygame.draw.rect(self.screen, color, rect, width)
+            for enemy in held_targets(t, self.game.enemies):
+                pos = enemy.get_position()
+                if pos:
+                    shot_fx.draw_reticle(self.screen, self._tile_center(*pos), tile * 0.45, color)
 
     def _draw_flame_beam(self, x0, y0, x1, y1, age, frame):
         """Layered orange/yellow/red beam from tower to max-range tip."""
@@ -1835,6 +1853,9 @@ class Renderer:
         for t in self.game.towers:
             r = self._tower_rect(t.x, t.y, t)
             self._draw_tower_body(self.screen, t, r)
+            if t.fire_type == "Overwatch":
+                from core.sniper import charge
+                shot_fx.draw_charge_bar(self.screen, r, charge(t), self.tower_colors.get(t.base_type, shot_fx.SNIPE_GOLD))
 
             if self.game.selected_upgrade is not None:
                 upgrade_id = self.game.loot_bag[self.game.selected_upgrade]
@@ -1964,7 +1985,10 @@ class Renderer:
         if not HUD_CONFIG.get("damage_numbers", True):
             return
         merged = {}
+        big = [pop for pop in batch if pop.get("big")]
         for pop in batch:
+            if pop.get("big"):
+                continue
             key = (pop.get("x"), pop.get("y"))
             slot = merged.setdefault(key, {"dmg": 0, "kill": False, "weak": 0})
             slot["dmg"] += int(pop.get("dmg", 0) or 0)
@@ -1977,6 +2001,10 @@ class Renderer:
             sx, sy = self.world_to_screen(gx, gy)
             pos = (sx + 12 * z, sy - 8 * z)
             self.swarm_fx.add_damage_number(pos, slot["dmg"], kill=slot["kill"], weak=slot["weak"] * 2 > slot["dmg"])
+        for pop in big:  # kept apart from other hits on the same tile
+            sx, sy = self.world_to_screen(pop["x"], pop["y"])
+            self.swarm_fx.add_damage_number((sx + 12 * z, sy - 8 * z), pop["dmg"], kill=bool(pop.get("kill")),
+                                            weak=bool(pop.get("weak")), big=True)
 
     def _draw_wave_bonus(self, frame):
         """Draw wave-clear and loot toasts (stacked, not mutually exclusive)."""
