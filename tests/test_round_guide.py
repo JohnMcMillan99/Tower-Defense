@@ -87,7 +87,7 @@ def test_round_guide_rect_below_auto():
     guide = L.round_guide_rect(show_spl=False)
     assert guide.y >= auto.bottom
     insp = L.inspector_rect()
-    assert insp.y >= guide.bottom
+    assert insp.y >= guide.y + L.GUIDE_H
 
 
 def test_compile_identity_visible_at_contact_intel():

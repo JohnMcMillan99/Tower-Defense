@@ -207,6 +207,19 @@ class TraceGlow:
             6  # Thicker than normal trace
         )
 
+_NUMBER_FONTS = {}
+
+
+def _number_font(size):
+    font = _NUMBER_FONTS.get(size)
+    try:
+        font.get_height()
+    except (AttributeError, pygame.error):
+        font = _NUMBER_FONTS[size] = (pygame.font.Font(None, size + 4) if sys.platform == "emscripten"
+                                      else pygame.font.SysFont("consolas", size, bold=True))
+    return font
+
+
 class DamageNumber:
     """Floating damage numbers for visual feedback."""
 
@@ -219,6 +232,8 @@ class DamageNumber:
         self.max_lifetime = lifetime
         self.color = color
         self.velocity = [random.uniform(-1, 1), random.uniform(-2, -1)]  # Float upward
+        self.origin = tuple(pos)
+        self.mergeable = False
 
     def update(self, dt):
         """Update position and lifetime."""
@@ -231,7 +246,7 @@ class DamageNumber:
         if self.lifetime <= 0:
             return
         alpha = max(0, min(255, int(255 * (self.lifetime / self.max_lifetime))))
-        font = pygame.font.Font(None, self.size + 4) if sys.platform == "emscripten" else pygame.font.SysFont("consolas", self.size, bold=True)
+        font = _number_font(self.size)
         label = f"{int(self.value)}{self.suffix}"
         text = font.render(label, True, self.color[:3])
         shadow = font.render(label, True, (0, 0, 0))
@@ -281,18 +296,38 @@ class SwarmFXManager:
         emitter = ParticleEmitter(pos, color, 15, 45, (30, 70))
         self.particle_emitters.append(emitter)
 
-    def add_damage_number(self, pos, damage, kill=False, weak=False, big=False):
-        """Add floating damage number. Caps live count so many hits cannot flood the HUD."""
+    MAX_NUMBERS = 14
+    MERGE_FRAMES = 24
+
+    def add_damage_number(self, pos, damage, kill=False, weak=False, big=False, merge_radius=0):
+        """Add floating damage number. Nearby recent hits of the same kind merge into one."""
         color = (255, 220, 80) if kill else (235, 250, 255) if weak else (255, 120, 100)
-        number = DamageNumber(pos, int(damage), color=color, size=16 if weak else 14, suffix="!" if weak else "")
         if big:  # sniper hit: large, gold, and slower
             number = DamageNumber((pos[0] - 24, pos[1] - 30), int(damage), lifetime=80,
                                   color=(255, 245, 210) if weak else (255, 205, 50), size=24, suffix="!" if weak else "")
             number.velocity = [0.0, -0.5]
+        else:
+            if merge_radius:
+                near = [n for n in self.damage_numbers if n.mergeable
+                        and abs(n.origin[0] - pos[0]) + abs(n.origin[1] - pos[1]) <= merge_radius]
+                for n in reversed(near):
+                    if n.max_lifetime - n.lifetime <= self.MERGE_FRAMES and (n.color == color or kill):
+                        n.value += int(damage)
+                        n.color = color
+                        return
+                if near and not kill and len(self.damage_numbers) >= self.MAX_NUMBERS // 2:
+                    # Crowded spot: fold into the newest number there.
+                    near[-1].value += int(damage)
+                    return
+            number = DamageNumber(pos, int(damage), lifetime=48 if merge_radius else 60, color=color,
+                                  size=16 if weak else 14, suffix="!" if weak else "")
+            if merge_radius:
+                number.mergeable = True
+                number.velocity = [0.0, -0.7]
         self.damage_numbers.append(number)
-        overflow = len(self.damage_numbers) - 48
-        if overflow > 0:
-            self.damage_numbers = self.damage_numbers[overflow:]
+        while len(self.damage_numbers) > self.MAX_NUMBERS:
+            drop = next((n for n in self.damage_numbers if n.size < 24), self.damage_numbers[0])
+            self.damage_numbers.remove(drop)
 
     def add_trace_glow(self, path_segment, intensity=0.8):
         """

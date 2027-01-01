@@ -92,15 +92,16 @@ def draw_plasma(surf, origin, targets, age, color, tile):
         _orb(surf, orb, size * 0.8, color)
 
 
-def draw_outline(surf, rects, fill, edge, width=2):
+def draw_outline(surf, rects, fill, edge, width=2, skip=()):
     """Light fill over a set of tiles with only the outer boundary stroked."""
     cells = dict(rects)
     if not cells:
         return
     box = list(cells.values())[0].unionall(list(cells.values()))
     layer = pygame.Surface(box.size, pygame.SRCALPHA)
-    for rect in cells.values():
-        layer.fill(fill, rect.move(-box.x, -box.y))
+    for cell, rect in cells.items():
+        if cell not in skip:
+            layer.fill(fill, rect.move(-box.x, -box.y))
     for (gx, gy), rect in cells.items():
         r = rect.move(-box.x, -box.y)
         for (dx, dy), (a, b) in (

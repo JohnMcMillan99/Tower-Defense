@@ -5,6 +5,8 @@ import math
 import os
 import pygame
 
+from ui import enemy_art
+
 _CACHE = {}
 _SIZE = 32
 
@@ -19,14 +21,8 @@ _TOWER_PALETTE = {
     "Nanite Swarm": ((20, 20, 24), (70, 70, 80)),
 }
 
-# Virus silhouettes — match renderer enemy_accents, not tower chip colors
-_ENEMY_PALETTE = {
-    "Drone": ((0, 80, 40), (0, 210, 90)),
-    "Scout": ((20, 90, 70), (90, 255, 170)),
-    "Harvester": ((80, 90, 10), (190, 220, 50)),
-    "Adaptor": ((10, 80, 90), (40, 190, 210)),
-    "Assimilator": ((80, 20, 100), (210, 80, 255)),
-}
+# Enemy silhouettes live in ui/enemy_art.py
+_ENEMY_PALETTE = enemy_art.PALETTE
 
 ENEMY_STAMP_ORDER = ("Drone", "Scout", "Harvester", "Adaptor", "Assimilator")
 
@@ -91,37 +87,8 @@ def _fallback_tower(name: str, size: int) -> pygame.Surface:
 
 
 def _fallback_enemy(name: str, size: int) -> pygame.Surface:
-    """Filled virus silhouettes — no chip pins, so they do not read as towers."""
-    dark, light = _ENEMY_PALETTE.get(name, ((50, 50, 60), (180, 180, 190)))
-    surf = pygame.Surface((size, size), pygame.SRCALPHA)
-    surf.fill((0, 0, 0, 0))
-    mid = size // 2
-    if name == "Drone":
-        pts = [(mid, 4), (size - 6, 12), (size - 8, size - 6), (8, size - 6), (6, 12)]
-        pygame.draw.polygon(surf, dark, pts)
-        pygame.draw.polygon(surf, light, pts, 2)
-    elif name == "Scout":
-        pts = [(mid, 3), (size - 5, size - 6), (mid, size - 12), (5, size - 6)]
-        pygame.draw.polygon(surf, dark, pts)
-        pygame.draw.polygon(surf, light, pts, 2)
-    elif name == "Harvester":
-        pts = [(8, 8), (size - 8, 8), (size - 4, size - 6), (4, size - 6)]
-        pygame.draw.polygon(surf, dark, pts)
-        pygame.draw.polygon(surf, light, pts, 2)
-        pygame.draw.line(surf, light, (10, mid), (size - 10, mid), 2)
-    elif name == "Adaptor":
-        pts = [(mid, 4), (size - 5, mid), (mid, size - 4), (5, mid)]
-        pygame.draw.polygon(surf, dark, pts)
-        pygame.draw.polygon(surf, light, pts, 2)
-        pygame.draw.circle(surf, light, (mid, mid), 3)
-    else:
-        # Assimilator / unknown: nested hex
-        outer = [(mid, 3), (size - 5, 11), (size - 5, size - 11), (mid, size - 3), (5, size - 11), (5, 11)]
-        inner = [(mid, 10), (size - 11, 15), (size - 11, size - 15), (mid, size - 10), (11, size - 15), (11, 15)]
-        pygame.draw.polygon(surf, dark, outer)
-        pygame.draw.polygon(surf, light, outer, 2)
-        pygame.draw.polygon(surf, light, inner, 1)
-    return surf
+    """Bug silhouettes without chip pins, so they do not read as towers."""
+    return enemy_art.sprite(name, size)
 
 
 def _fallback(name: str, size: int) -> pygame.Surface:
@@ -146,11 +113,30 @@ def get_glyph(name: str, size: int = _SIZE) -> pygame.Surface:
     return surf
 
 
+_OVERRIDES = {}
+
+
+def has_override(name):
+    if name not in _OVERRIDES:
+        _OVERRIDES[name] = os.path.isfile(os.path.join(_assets_dir(), f"{_slug(name)}.png"))
+    return _OVERRIDES[name]
+
+
+def blit_enemy(screen, name, dest_rect, facing=(0, -1)):
+    """Map sprite turned along the path. PNG overrides and unknown types use blit_glyph."""
+    if enemy_art.has_art(name) and not has_override(name):
+        screen.blit(enemy_art.sprite(name, dest_rect.w, facing), dest_rect.topleft)
+    else:
+        blit_glyph(screen, name, dest_rect, pad=0, valign="center")
+
+
 def blit_glyph(screen, name, dest_rect, pad=4, valign="top"):
     """Draw a glyph in dest_rect. Shop/bench use top pad; map units use center."""
     inner = max(12, min(dest_rect.w, dest_rect.h) - pad * 2)
-    glyph = get_glyph(name, 32)
-    scaled = pygame.transform.scale(glyph, (inner, inner))
+    if enemy_art.has_art(name) and not has_override(name):
+        scaled = enemy_art.sprite(name, inner)
+    else:
+        scaled = pygame.transform.scale(get_glyph(name, 32), (inner, inner))
     x = dest_rect.x + (dest_rect.w - inner) // 2
     if valign == "center":
         y = dest_rect.y + (dest_rect.h - inner) // 2

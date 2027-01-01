@@ -46,7 +46,7 @@ def test_panel_draws_scrolls_and_hovers():
     pygame.init()
     game = _game()
     renderer = Renderer(game)
-    renderer.screen = pygame.Surface((1280, 720))
+    renderer.screen = pygame.Surface((1280, 640))
     renderer.update_dimensions()
     game.open_inspector("stats")
     renderer.draw(10)

@@ -62,7 +62,7 @@ def test_short_window_inspector_covers_guide_until_closed():
     assert L.inspector_content_rect().h >= L.INSPECTOR_MIN_CONTENT_H
     assert L.inspector_rect().y >= L.speed_button_rects(show_spl=True)[0].bottom
     game.close_inspector()
-    assert L.inspector_rect().y >= L.round_guide_rect().bottom
+    assert L.inspector_rect().y >= L.round_guide_rect().y + L.GUIDE_H
     tall = UILayout(game, viewport=(1920, 1080))
     game.open_inspector("stats")
     assert not tall.inspector_covers_guide()
