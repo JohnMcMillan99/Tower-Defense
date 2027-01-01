@@ -218,3 +218,54 @@ def test_gold_and_hp_stay_frozen():
     assert WAVE_CONFIG["hp_mult"] == 6.0
     assert ECONOMY_CONFIG["kill_gold_mult"] == 0.18
     assert ECONOMY_CONFIG["wave_bonus_mult"] == 0.18
+
+
+def test_stun_cannot_refresh_and_grants_immunity():
+    enemy = Enemy([(i, 0) for i in range(200)], "Drone", 1)
+    frames = int(STUN_CONFIG["stun_frames"])
+    immune = int(STUN_CONFIG["immune_frames"])
+    enemy.apply_debuff("stun", 1, frames)
+    enemy.move()
+    enemy.apply_debuff("stun", 1, frames)
+    assert enemy.debuffs["stun"]["frames_left"] == frames - 1
+    for _ in range(frames - 1):
+        enemy.move()
+    assert "stun" not in enemy.debuffs
+    for _ in range(immune):
+        enemy.apply_debuff("stun", 1, frames)
+        assert "stun" not in enemy.debuffs
+        enemy.move()
+    enemy.apply_debuff("stun", 1, frames)
+    assert "stun" in enemy.debuffs
+
+
+def _stun_uptime(tower_type, upgrade, enemy_type, copies=1, total=2400):
+    game = _Game()
+    enemy = Enemy([(3, 2)], enemy_type, 1)
+    enemy.health = enemy.max_health = 10**9
+    game.add(enemy, 3, 2)
+    towers = []
+    for i in range(copies):
+        tower = Tower(2, 2 + i, tower_type)
+        tower.upgrades = [upgrade]
+        tower._calculate_stats()
+        tower.cooldown = i * 7
+        towers.append(tower)
+    stunned = 0
+    for frame in range(total):
+        for tower in towers:
+            tower.update(game.enemies, current_frame=frame, game=game)
+        enemy.move_counter = 0
+        stunned += "stun" in enemy.debuffs
+        enemy.move()
+    return stunned / total
+
+
+def test_stun_uptime_is_capped_at_thirty_percent():
+    for args in (
+        ("Plasma Capacitor", "charge_2", "Drone"),
+        ("Plasma Capacitor", "charge_2", "Drone", 3),
+        ("Quantum Field Gen", "filter_2", "Scout"),
+    ):
+        uptime = _stun_uptime(*args)
+        assert 0.2 < uptime <= 0.30 + 1e-9

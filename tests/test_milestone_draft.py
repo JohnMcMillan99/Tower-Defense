@@ -197,3 +197,27 @@ def test_bot_picks_usable_upgrade_else_tile():
     PlayBot("idle").act(game)
     assert draft_is_open(game) is False
     assert any(isinstance(s, dict) and s.get("name") == "Left Turn" for s in game.loot_bag)
+
+
+def _emp_seen(game, wave, rolls=400):
+    kind = game.economy._milestone_kind(wave)
+    return any("charge_2" in game.economy._roll_milestone_offers(kind, wave) for _ in range(rolls))
+
+
+def test_emp_only_in_mini_boss_drafts_from_wave_15():
+    game = Game(minimal_mode=True)
+    random.seed(11)
+    for wave in (5, 10, 20, 40, 60, 80):
+        assert not _emp_seen(game, wave)
+    for wave in (15, 25, 75):
+        assert _emp_seen(game, wave)
+
+
+def test_wave_clear_passes_wave_to_emp_gate(monkeypatch):
+    game = Game(minimal_mode=True)
+    monkeypatch.setattr(random, "choice", lambda pool: "charge_2" if "charge_2" in pool else pool[0])
+    game.economy.grant_wave_upgrade_rewards(10)
+    assert "charge_2" not in game.milestone_draft["offers"]
+    game.milestone_draft = None
+    game.economy.grant_wave_upgrade_rewards(15)
+    assert "charge_2" in game.milestone_draft["offers"]

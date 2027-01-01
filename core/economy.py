@@ -219,9 +219,11 @@ class EconomyManager:
             return "mini_boss"
         return None
 
-    def _roll_milestone_offers(self, kind):
+    def _roll_milestone_offers(self, kind, wave_num=None):
         """One path tile plus unique upgrades, capped by draft_offer_count."""
         is_boss = kind == "boss"
+        emp_min = int(REWARD_CONFIG.get("emp_min_wave", 15) or 0)
+        gated = [] if (kind == "mini_boss" and int(wave_num or 0) >= emp_min) else ["charge_2"]
         tile_count = int(
             (REWARD_CONFIG.get("boss_tile_count", 0) if is_boss
              else REWARD_CONFIG.get("mini_boss_tile_count", 0)) or 0
@@ -245,7 +247,7 @@ class EconomyManager:
                 upgrade_slots = min(cap, max(upgrade_slots, 2 if cap >= 2 else cap))
         chosen = []
         for _ in range(upgrade_slots):
-            uid = self._pick_upgrade_reward(prefer_wildcard=is_boss, exclude=chosen)
+            uid = self._pick_upgrade_reward(prefer_wildcard=is_boss, exclude=chosen + gated)
             if uid is None:
                 break
             chosen.append(uid)
@@ -272,7 +274,7 @@ class EconomyManager:
             self._set_reward_toast("Loot bag full — draft lost")
             return 0
 
-        offers = self._roll_milestone_offers(kind)
+        offers = self._roll_milestone_offers(kind, wave_num)
         if not offers:
             return 0
 

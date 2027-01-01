@@ -34,6 +34,7 @@ REWARD_CONFIG = {
     "mini_boss_upgrade_count": 1,
     "boss_upgrade_count": 1,  # was 2 — tighter bag pressure
     "boss_prefer_wildcard_chance": 0.55,
+    "emp_min_wave": 15,             # EMP Discharge only in mini-boss drafts from here on
     "draft_offer_count": 3,         # milestone 1-of-3 slate size
     # Combat scale on those same waves. Loot is separate. Event yaml may
     # replace the roster on 10/15/20; HP/speed on milestone numbers come from
@@ -115,6 +116,7 @@ HEAT_CONFIG = {
 # Enemy stun from EMP Discharge / EMI Filter. Gold / HP stay elsewhere.
 STUN_CONFIG = {
     "stun_frames": 36,
+    "immune_frames": 84,         # after a stun ends; 36 of 120 frames caps stun at 30%
     "emi_fast_speed_max": 8,     # move_speed 8 or lower; lower is faster
 }
 

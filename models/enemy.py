@@ -30,6 +30,7 @@ class Enemy:
         self.move_counter = 0.0
         self.is_egrem_spawned = is_egrem_spawned
         self.debuffs = {}
+        self.stun_immune_frames = 0
         self.resistances = {}  # tag -> damage multiplier (< 1.0 = resistant)
         self.speed_mult = 1.0  # adaptation speed modifier
         self.web_mode = web_mode
@@ -54,13 +55,23 @@ class Enemy:
         self.display_name = base_stats["display"]
         self.symbol = base_stats["symbol"]
 
-    def move(self):
-        if not self.alive or self.leaked:
-            return
+    def tick_stun(self):
+        """Advance stun and post-stun immunity by one frame. True while stunned."""
         if "stun" in self.debuffs:
             self.debuffs["stun"]["frames_left"] -= 1
             if self.debuffs["stun"]["frames_left"] <= 0:
                 del self.debuffs["stun"]
+                from config import STUN_CONFIG
+                self.stun_immune_frames = max(0, int(STUN_CONFIG.get("immune_frames", 84) or 0))
+            return True
+        if self.stun_immune_frames > 0:
+            self.stun_immune_frames -= 1
+        return False
+
+    def move(self):
+        if not self.alive or self.leaked:
+            return
+        if self.tick_stun():
             return
         increment = self.speed_mult
         if 'slow' in self.debuffs:
@@ -148,6 +159,8 @@ class Enemy:
         return mult
 
     def apply_debuff(self, debuff_type, amount, duration):
+        if debuff_type == "stun" and ("stun" in self.debuffs or self.stun_immune_frames > 0):
+            return  # a stun cannot be refreshed or chained
         if debuff_type not in self.debuffs:
             self.debuffs[debuff_type] = {'amount': amount, 'frames_left': duration}
         else:
