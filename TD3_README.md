@@ -84,9 +84,9 @@ Defaults live in `BINDINGS_CONFIG`. **Settings** (main menu or pause) remaps key
 
 | Tower | Color | DMG | Range | Fire rate | Fire type | Role |
 |-------|-------|-----|-------|-----------|-----------|------|
-| Neural Processor | Blue | 6 | 2 | 1 | TargetBeam | Single-target beam. Modes: First / Last / Strong / Assim |
+| Neural Processor | Blue | 14 | 3 | 1 | TargetBeam | Single-target beam. Modes: First / Last / Strong / Assim |
 | Plasma Capacitor | Hot pink | 10 | 2 | 4 | Ball | Burst. Hits `plasma_burst_count` ranked enemies |
-| Thermal Regulator | Bright orange | 4 | 3 | 2 | DirectionalBeam | Line clearer. Aim the beam |
+| Thermal Regulator | Bright orange | 4 | 4 | 2 | DirectionalBeam | Line clearer. Aim the beam |
 | Signal Router | Purple | 7 | 2 chain | 2 | Track | Chain relay. Hits every enemy along the path both ways from the aimed adjacent tile |
 | Quantum Field Gen | Yellow | 180 | 99 | 120 | Overwatch | Sniper. One heavy shot anywhere. Default: Strong |
 | Interlink Scanner | Red | 0 | 3 | 140 | Scan | Debuffer. Marks enemies to take more damage |
@@ -94,20 +94,33 @@ Defaults live in `BINDINGS_CONFIG`. **Settings** (main menu or pause) remaps key
 
 Inspect and placement overlays use the live hit shape: Manhattan diamond, aimed line, or path chain. Shot FX, slow/stun/mark indicators (slow and mark in Scanner red), a splitting Plasma orb, and a Scanner sweep, and inspector job copy make that job readable on the board. Hybrid hover names the job the hybrid actually fires.
 
-**Signal Router chain** reaches 2 tiles each way at T0 and gains 1 per tier up to 7 (`router_chain_*` in `TOWER_CONFIG`).
+**Neural ramp** (`RAMP_CONFIG`, `core/neural.py`) climbs linearly from 1x to 3x over 200 frames and applies to every TargetBeam tower. The beam holds its target. The ramp resets on a kill, a target mode change, a latch, a new wave, or more than 20 frames out of range.
+
+**Range and damage by tier** (`RANGE_CONFIG`, `TIER_DAMAGE_CONFIG`), T0 to T5. Upgrade range bonuses add on top. Tiers above T5 use T5.
+
+| Tower | Range | Damage multiplier |
+|-------|-------|-------------------|
+| Neural Processor | 3 3 4 5 6 7 | 2.4 3.9 3.6 3 3 3 |
+| Plasma Capacitor | 2 3 3 4 5 6 | 1 1.25 1.25 1.1 1 1 |
+| Thermal Regulator | 4 5 6 7 8 10 | 1 |
+| Signal Router (chain each way) | 2 3 3 4 5 6 | 1 1.2 from T2 |
+| Cortex Assimilator | 3 3 4 5 6 7 | 3 |
+| Thermal Plasma Core | 3 4 4 5 6 7 | 1 |
+| Thermal Router | 4 5 6 7 8 10 | 1 |
+| Neural Field Generator | Global | 5 |
 
 **Quantum sniper** (`SNIPER_CONFIG`, `core/sniper.py`) fires every 120 frames at every tier, with the first shot of each wave immediate. Damage per shot from T0 to T5 is 180, 1200, 3600, 10500, 17000, 26000. Strong mode holds its target until it dies or leaks. Quantum Burst Engine hits 3 targets for 40% each. Inductive Trap refunds 40% of the cooldown on a kill, and Nanite Antivirus is blocked.
 
-**Interlink Scanner** (`SCANNER_CONFIG`, `core/scanner.py`) pulses every 140 frames at every tier and marks for 160 frames. Effects are cumulative:
+**Interlink Scanner** (`SCANNER_CONFIG`, `core/scanner.py`) pulses every 140 frames, or 120 from T2, and marks for 160 frames. Effects are cumulative:
 
 | Tier | Targets | Range | Damage taken | Unlock |
 |------|---------|-------|--------------|--------|
 | T0 | 1 | 3 | +20% | Mark |
-| T1 | 2 | 4 | +25% | |
-| T2 | 3 | 5 | +30% | Strip half of resistance |
-| T3 | 4 | 6 | +30% | Jam: no new latch, 2x retune lead, then 160 frames immune |
-| T4 | 6 | 10 | +30% | 25% slow |
-| T5+ | 8 | 12 | +30% | |
+| T1 | 2 | 3 | +25% | |
+| T2 | 3 | 4 | +30% | Strip half of resistance |
+| T3 | 4 | 5 | +30% | Jam: no new latch, 2x retune lead, then 160 frames immune |
+| T4 | 6 | 8 | +30% | 25% slow |
+| T5+ | 8 | 9 | +30% | |
 
 One mark per enemy; the highest tier wins. The mark and Assimilator weakness use whichever is larger. The Scanner is outside lineage scoring, has no hybrids, and takes only Thermal Throttle (+2s mark) and Multiplex Uplink (+1 target). Bonus damage is credited to the Scanner and ignored for retuning. `python3 -m tools.scanner_coverage` measures mark coverage.
 

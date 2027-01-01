@@ -1,7 +1,7 @@
 towers:
   Neural Processor:
     dmg: 6
-    range: 2
+    range: 3  # live range and tier damage: RANGE_CONFIG, TIER_DAMAGE_CONFIG
     fire_rate: 1
     fire_type: TargetBeam
     traits: [switch, logic]
@@ -29,7 +29,7 @@ towers:
       overclock_mult: [1.0, 1.05, 1.1, 1.15, 1.2, 1.25, 1.3, 1.35]
   Thermal Regulator:
     dmg: 4
-    range: 3
+    range: 4
     fire_rate: 2
     fire_type: DirectionalBeam
     traits: [resist, heat]

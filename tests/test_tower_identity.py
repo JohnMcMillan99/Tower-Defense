@@ -119,7 +119,7 @@ def test_signal_router_entry_stays_adjacent_and_chain_grows():
     assert t1.dmg > t0.dmg
     lines = tower_tooltip_lines("Signal Router", cost=4)
     assert "Range 2" in " ".join(lines)
-    assert [t.chain_reach() for t in (t0, t1, t1b)] == [2, 3, 4]
+    assert [t.chain_reach() for t in (t0, t1, t1b)] == [2, 3, 3]
 
 
 def test_signal_router_off_path_hits_adjacent_tile_only():
@@ -182,7 +182,7 @@ def test_shot_fx_styles_match_jobs():
     plasma.update([], current_frame=4, game=game)
     quantum.update([], current_frame=4, game=game)
     assert neural.last_shot_style == "lock_beam"
-    assert neural.last_shot_ramp >= 1
+    assert neural.last_shot_ramp == 0
     assert plasma.last_shot_style == "burst"
     assert len(plasma.last_shot_targets) == 3
     assert quantum.last_shot_style == "snipe"

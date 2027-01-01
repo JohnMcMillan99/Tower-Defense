@@ -32,7 +32,8 @@ def scanner_profile(tier, upgrades=()):
     frames = int(cfg.get("mark_frames", 160)) + sum(int(c.get("mark_frames", 0) or 0) for c in cards)
     return {
         "tier": tier,
-        "pulse": max(1, int(cfg.get("pulse_frames", 140))),
+        "pulse": max(1, int(cfg.get("fast_pulse_frames", 120) if tier >= int(cfg.get("fast_pulse_tier", 2))
+                            else cfg.get("pulse_frames", 140))),
         "frames": max(1, frames),
         "range": max(0, int(_by_tier(cfg.get("range"), tier))),
         "targets": max(0, targets),
@@ -180,11 +181,8 @@ def enemy_lines(enemy):
 
 
 def chain_reach(tier):
-    from config import TOWER_CONFIG
-    base = int(TOWER_CONFIG.get("router_chain_base", 2))
-    step = int(TOWER_CONFIG.get("router_chain_per_tier", 1))
-    cap = int(TOWER_CONFIG.get("router_chain_max", 7))
-    return max(0, min(cap, base + step * max(0, int(tier or 0))))
+    from core.neural import tier_range
+    return tier_range("Signal Router", tier) or 0
 
 
 def chain_tiles(path, entry, reach):

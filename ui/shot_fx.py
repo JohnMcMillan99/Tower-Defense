@@ -223,3 +223,15 @@ def draw_charge_bar(surf, rect, share, color=SNIPE_GOLD):
     fill.w = int(fill.w * min(1.0, max(0.0, share)))
     if fill.w > 0:
         pygame.draw.rect(surf, (255, 245, 200) if share >= 1.0 else color, fill)
+
+
+def draw_beam(surf, origin, target, share, color, zoom=1.0):
+    """Beam that thickens and brightens with ramp progress (0..1)."""
+    share = min(1.0, max(0.0, share))
+    width = max(2, int(round((2 + 9 * share) * zoom)))
+    a, b = (int(origin[0]), int(origin[1])), (int(target[0]), int(target[1]))
+    pygame.draw.line(surf, color, a, b, width)
+    if share > 0.15:
+        core = tuple(int(c + (255 - c) * share) for c in color)
+        pygame.draw.line(surf, core, a, b, max(1, width // 3))
+    pygame.draw.circle(surf, color, b, max(4, width + 2), 2)

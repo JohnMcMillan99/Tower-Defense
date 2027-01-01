@@ -78,7 +78,7 @@ def test_new_run_picks_up_slider_values():
     assert app.game.spawn_interval == 12
     assert RUN_FLOW_CONFIG["victory_waves"] == 3
     t = Tower(0, 0, "Neural Processor")
-    assert t.dmg == 15
+    assert t.dmg == 36  # 15 x the 2.4 T0 multiplier
     catalog().reset_all()
 
 

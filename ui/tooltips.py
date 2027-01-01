@@ -5,7 +5,7 @@ from data.upgrades import UPGRADE_DEFS
 from models.tower import Tower
 
 FIRE_BLURBS = {
-    "TargetBeam": "Locks one target by targeting mode. Damage ramps while the beam stays on it.",
+    "TargetBeam": "Holds one target. Damage ramps while the beam stays on it.",
     "Ball": "Burst shot. Hits several ranked enemies in range.",
     "DirectionalBeam": "Hits every enemy along the aimed line out to max range.",
     "Track": "Chains both ways along the path from the aimed tile, hitting every enemy.",
@@ -86,6 +86,10 @@ def listed_range(tower=None, tower_type=None, rng=None, fire_type=None):
     if fire_type == "Track" or tower_type == "Signal Router":
         from core.scanner import chain_reach
         return str(chain_reach(getattr(tower, "merge_generation", 0)))
+    if tower is None and fire_type in ("TargetBeam", "Ball", "DirectionalBeam"):
+        from core.neural import tier_range
+        table_range = tier_range(tower_type, 0)
+        rng = rng if table_range is None else table_range
     if fire_type == "Scan" and tower is None:
         from core.scanner import scanner_profile
         return str(scanner_profile(0)["range"])
@@ -99,6 +103,9 @@ def tower_tooltip_lines(tower_type: str, cost=None, tower=None) -> list[str]:
     )
     fire_type = getattr(tower, "fire_type", None) or base.get("fire_type", "Ball")
     dmg = getattr(tower, "dmg", base.get("dmg", 0))
+    if tower is None:
+        from core.neural import tier_damage
+        dmg = tier_damage(tower_type, 0, dmg)
     rng = getattr(tower, "range", base.get("range", 0))
     fire_rate = getattr(tower, "fire_rate", base.get("fire_rate", 0))
     lines = [
@@ -114,6 +121,9 @@ def tower_tooltip_lines(tower_type: str, cost=None, tower=None) -> list[str]:
         lines[3:] = [f"{summary_line(p)}   Range {p['range']}", timing_line(p), *effect_names(p)]
         if next_unlock(p["tier"]):
             lines.append(next_unlock(p["tier"]))
+    if fire_type in ("Beam", "TargetBeam"):
+        from core.neural import ramp_line
+        lines.append(ramp_line())
     if fire_type == "Overwatch":
         from core.sniper import default_mode, sniper_profile, timing_line
         p = sniper_profile(tower_type, getattr(tower, "merge_generation", 0), getattr(tower, "upgrades", ()))

@@ -90,7 +90,7 @@ def test_shop_merge_and_no_hybrids(game):
     assert resolve_shop_lineages([NAME]) == [NAME]
 
 
-def test_ladder_is_cumulative_with_fixed_pulse():
+def test_ladder_is_cumulative_with_faster_pulse_from_t2():
     rows = [scanner.scanner_profile(t) for t in range(7)]
     assert [r["pct"] for r in rows[:3]] == [20, 25, 30]
     assert [bool(r["strip"]) for r in rows] == [False, False] + [True] * 5
@@ -99,7 +99,7 @@ def test_ladder_is_cumulative_with_fixed_pulse():
     assert rows[6]["targets"] == rows[5]["targets"]
     for t in range(6):
         s = make(t)
-        assert (s.dmg, s.fire_rate, s.range) == (0, SCANNER_CONFIG["pulse_frames"], rows[t]["range"])
+        assert (s.dmg, s.fire_rate, s.range) == (0, 140 if t < 2 else 120, rows[t]["range"])
 
 
 def test_pulse_marks_without_damage_and_prefers_unmarked():
@@ -250,7 +250,7 @@ def test_dev_tools_expose_and_apply_live(game):
         assert (key,) in paths
     for key in ("range", "targets", "mark_pct"):
         assert (key, "t4") in paths
-    assert ("router_chain_base",) in {leaf.path for leaf in cat.leaves("tower_roles")}
+    assert ("router_chain", "t0") in {leaf.path for leaf in cat.leaves("tower_range")}
     assert any(leaf.path[0] == NAME for leaf in cat.leaves("shop"))
     try:
         cat.set("scanner", ("range", "t0"), 5)
@@ -274,7 +274,7 @@ def test_router_chain_follows_bends_both_ways():
     assert all(not e.debuffs for e in crowd)
     tiles = r.hit_tiles(12, 12, path=PATH)
     assert tiles[0] == (5, 6) and set(tiles) == set(PATH[4:9])
-    assert [scanner.chain_reach(t) for t in range(7)] == [2, 3, 4, 5, 6, 7, 7]
+    assert [scanner.chain_reach(t) for t in range(7)] == [2, 3, 3, 4, 5, 6, 6]
     assert "router_slow_pct" not in TOWER_CONFIG
 
 

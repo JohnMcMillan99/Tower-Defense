@@ -14,9 +14,9 @@ class Tower:
     default_target_mode = "first"
 
     BASE_TYPES = {
-        "Neural Processor": {"dmg": 6,  "range": 2, "fire_rate": 1, "display": "Neural Processor", "fire_type": "TargetBeam"},
+        "Neural Processor": {"dmg": 6,  "range": 3, "fire_rate": 1, "display": "Neural Processor", "fire_type": "TargetBeam"},
         "Plasma Capacitor":  {"dmg": 10, "range": 2, "fire_rate": 4, "display": "Plasma Capacitor", "fire_type": "Ball"},
-        "Thermal Regulator":   {"dmg": 4,  "range": 3, "fire_rate": 2, "display": "Thermal Regulator", "fire_type": "DirectionalBeam"},
+        "Thermal Regulator":   {"dmg": 4,  "range": 4, "fire_rate": 2, "display": "Thermal Regulator", "fire_type": "DirectionalBeam"},
         "Signal Router":      {"dmg": 7,  "range": 1, "fire_rate": 2, "display": "Signal Router", "fire_type": "Track"},
         "Quantum Field Gen":   {"dmg": 180, "range": 99, "fire_rate": 120, "display": "Quantum Field Gen", "fire_type": "Overwatch"},
         "Interlink Scanner":   {"dmg": 0,  "range": 3, "fire_rate": 140, "display": "Interlink Scanner", "fire_type": "Scan"},
@@ -51,7 +51,8 @@ class Tower:
         self.last_shot_targets = []
         self.last_shot_frame = 0
         self.last_shot_style = None  # None | "flame_beam" | "lock_beam" | "burst" | "tile_pulse" | "map_pulse"
-        self.last_shot_ramp = 1
+        self.last_shot_ramp = 0.0   # beam ramp progress, 0..1
+        self.beam_lock = None       # held beam target and when the ramp began
         self.gold_invested = 0
         self.upgrades = []          # list of upgrade ids
         from config import HEAT_CONFIG
@@ -246,6 +247,12 @@ class Tower:
 
         self._apply_lineage_bonuses()
 
+        from core.neural import tier_damage, tier_range
+        self.dmg = tier_damage(self.base_type, merge_level, self.dmg)
+        table_range = tier_range(self.base_type, merge_level)
+        if table_range is not None:
+            self.range = table_range
+
         for uid in self.upgrades:
             u = UPGRADE_DEFS.get(uid, {})
             self.dmg = max(1, int(self.dmg * (1 + u.get("dmg_mult", 0))))
@@ -414,6 +421,9 @@ class Tower:
     def update(self, enemies, current_frame, game):
         from core.latch_convert import tower_is_soaking
         if tower_is_soaking(game, self):
+            if self.beam_lock is not None:
+                from core.neural import reset
+                reset(self)
             if self.cooldown > 0:
                 self.cooldown -= 1
             self._cool_heat()
@@ -546,29 +556,8 @@ class Tower:
             return (None, killed_any) if (killed_any or hit_any) else None
 
         elif self.fire_type in ("Beam", "TargetBeam"):
-            target = self._pick_mode_target(game)
-            if target:
-                enemy_id = id(target)
-                if enemy_id in self.beam_targets:
-                    dmg_mult, frames = self.beam_targets[enemy_id]
-                    dmg_mult += 0.5
-                    frames += 1
-                else:
-                    dmg_mult = 1.0
-                    frames = 1
-                actual_dmg = int(self.dmg * dmg_mult)
-                killed = self._damage_enemy(target, actual_dmg, attacker_tags)
-                self.beam_targets = {enemy_id: (dmg_mult, frames)}
-                self._commit_shot()
-                self._apply_stun_upgrades([target], game)
-                self.last_shot_target = target.get_position()
-                self.last_shot_targets = [target.get_position()]
-                self.last_shot_frame = current_frame
-                self.last_shot_style = "lock_beam"
-                self.last_shot_ramp = frames
-                return (target, killed)
-            self.beam_targets.clear()
-            return None
+            from core.neural import fire
+            return fire(self, current_frame, game, attacker_tags)
 
         elif self.fire_type == "Overwatch":
             from core.sniper import fire
@@ -662,8 +651,14 @@ class Tower:
 
     def cycle_target_mode(self) -> str:
         from core.targeting import next_mode
-        self.target_mode = next_mode(getattr(self, "target_mode", "first"))
+        self.set_target_mode(next_mode(getattr(self, "target_mode", "first")))
         return self.target_mode
+
+    def set_target_mode(self, mode):
+        if mode != getattr(self, "target_mode", "first") and getattr(self, "beam_lock", None) is not None:
+            from core.neural import reset
+            reset(self)
+        self.target_mode = mode
 
     def _enemies_in_range(self, game, reach):
         found = []
@@ -678,10 +673,6 @@ class Tower:
                         if e.alive and not e.leaked:
                             found.append(e)
         return found
-
-    def _pick_mode_target(self, game):
-        from core.targeting import pick_target
-        return pick_target(self._enemies_in_range(game, self.range), getattr(self, "target_mode", "first"))
 
     def can_be_latched(self):
         """Assimilators stick to base and hybrid. Pure merges and egrems are immune."""
