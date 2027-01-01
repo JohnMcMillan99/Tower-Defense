@@ -451,6 +451,7 @@ class EconomyManager:
         if Tower.can_merge(t1, t2):
             self.game.merge_preview = Tower.merge_towers(t1, t2)
             self.game.egrem_preview = False
+            self.game.incompatible_preview = False
             self.reset_egrem_consecutive()
             return True
         if t1.base_type == "Nanite Swarm" and t2.base_type == "Nanite Swarm":
@@ -605,6 +606,23 @@ class EconomyManager:
         self.game.incompatible_preview = False
         return True
 
+    def can_auto_merge(self):
+        """True when the pending merge joins two pure towers of one type and tier."""
+        g = self.game
+        if not g.merge_preview or g.merge_tower_1 is None or g.merge_tower_2 is None:
+            return False
+        t1, t2 = g.bench[g.merge_tower_1], g.bench[g.merge_tower_2]
+        if t1 is None or t2 is None:
+            return False
+        return (t1.base_type == t2.base_type and t1.get_merge_tier() == t2.get_merge_tier()
+                and g.merge_preview.get_merge_type() == "pure")
+
+    def try_auto_merge(self):
+        """Confirm a pending pure merge when auto-merge is on. Short on gold keeps the preview."""
+        if not getattr(self.game, "auto_merge", False) or not self.can_auto_merge():
+            return False
+        return self.confirm_merge()
+
     def cancel_merge(self):
         self.game.merge_tower_1 = self.game.merge_tower_2 = self.game.merge_preview = self.game.selected_tower = None
         self.game.current_merge_cost = 0
@@ -642,14 +660,47 @@ class EconomyManager:
         self.reset_egrem_consecutive()
         return True
 
+    @staticmethod
+    def bench_sell_value(t):
+        value = int((2 + t.get_merge_tier() * 2) * ECONOMY_CONFIG.get("sell_bench_mult", 0.5))
+        return max(1, value)
+
+    def bench_sell_target(self):
+        """Index of the single selected bench tower, or None."""
+        idx = self.game.merge_tower_1
+        if idx is None or self.game.merge_tower_2 is not None:
+            return None
+        if not 0 <= idx < self._tower_bench_size() or self.game.bench[idx] is None:
+            return None
+        return idx
+
+    def bench_sell_armed(self):
+        idx = self.bench_sell_target()
+        armed = getattr(self.game, "bench_sell_armed", None)
+        return idx is not None and armed is not None and armed is self.game.bench[idx]
+
+    def press_bench_sell(self):
+        """First press arms the sale of the selected tower, the second sells it."""
+        idx = self.bench_sell_target()
+        if idx is None or not self._rules().shop:
+            self.game.bench_sell_armed = None
+            return False
+        if not self.bench_sell_armed():
+            self.game.bench_sell_armed = self.game.bench[idx]
+            return False
+        self.game.bench_sell_armed = None
+        value = self.bench_sell_value(self.game.bench[idx])
+        self.sell_from_bench(idx)
+        self._set_reward_toast(f"Sold for ${value}")
+        return True
+
     def sell_from_bench(self, idx):
         if not self._rules().shop:
             return
         if idx < 0 or idx >= self._tower_bench_size() or self.game.bench[idx] is None:
             return
         t = self.game.bench.pop(idx)
-        value = int((2 + t.get_merge_tier() * 2) * ECONOMY_CONFIG.get("sell_bench_mult", 0.5))
-        self.game.gold += max(1, value)
+        self.game.gold += self.bench_sell_value(t)
         self.game.bench.insert(idx, None)
         self.game.selected_tower = self.game.merge_tower_1 = self.game.merge_tower_2 = self.game.merge_preview = None
         self.game.egrem_preview = False

@@ -149,7 +149,7 @@ class UILayout:
         bench = pygame.Rect(0, self.SHOP_H, self.GRID_W, self.BENCH_H)
         _header, body = header_and_body(bench)
         slots = max(5, self.tower_slots)
-        max_w = 108
+        max_w = 128
         gap = GAP
         total_w = min(body.w, slots * max_w + (slots - 1) * gap)
         area = pygame.Rect(body.x, body.y, total_w, body.h)
@@ -191,6 +191,11 @@ class UILayout:
         if 0 <= i < len(self._bench_cards):
             return self._bench_cards[i].copy()
         return pygame.Rect(-100, -100, 1, 1)
+
+    def bench_controls(self):
+        """(title, sell, auto-merge) rects along the bench header."""
+        title, (sell, auto) = header_actions(self.bench_header_rect(), 2, 150)
+        return title, sell, auto
 
     def bench_card_center(self, i):
         r = self.bench_card_rect(i)
