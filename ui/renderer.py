@@ -116,6 +116,7 @@ class Renderer:
         log_debug("Renderer initialization complete", location="renderer.py")
 
         self.swarm_fx = SwarmFXManager()
+        self._fx_frame = None
         self._fps_clock = pygame.time.Clock()
         self._show_fps = getattr(game, 'show_fps', False)
 
@@ -213,7 +214,7 @@ class Renderer:
 
         # Tier 4: Aura particles
         if tier >= 4:
-            import random
+            random = self._fx_random(rect.x, rect.y)
             for _ in range(5 + tier):  # More particles for higher tiers
                 px = center_x + random.randint(-width//2, width//2)
                 py = center_y + random.randint(-height//2, height//2)
@@ -222,7 +223,7 @@ class Renderer:
     def _draw_egrem_swirls(self, x, y, width, height):
         """Draw chaotic swirl effects for Egrem towers."""
         import math
-        import random
+        random = self._fx_random(x, y)
 
         # Create a surface for the swirl overlay
         swirl_surface = pygame.Surface((width, height), pygame.SRCALPHA)
@@ -312,6 +313,7 @@ class Renderer:
         except Exception as e:
             log_debug("Screen fill failed", {"error": str(e)}, location="renderer.py:draw")
 
+        self._advance_fx(frame)
         self._draw_shop()
         self._draw_bench(frame)
         self._draw_loot_bag()
@@ -441,10 +443,21 @@ class Renderer:
         text_surface = self.font_s.render(fps_text, True, (0, 255, 0))
         self.screen.blit(text_surface, (5, self.HEIGHT - 18))
 
+    def _advance_fx(self, frame):
+        """Move effects by the sim frames elapsed since the last draw."""
+        frame = int(frame or 0)
+        if self._fx_frame is not None and frame > self._fx_frame:
+            self.swarm_fx.update(float(frame - self._fx_frame))
+        self._fx_frame = frame
+        self.swarm_fx.frame = frame
+
+    def _fx_random(self, x, y):
+        """Jitter that changes once per sim frame."""
+        import random
+        return random.Random(f"{self._fx_frame}:{x}:{y}")
+
     def _draw_latch_effects(self):
         """Draw assimilator latch effects."""
-        # Update swarm effects
-        self.swarm_fx.update(1.0)  # Assuming 1 frame per update
 
         # Draw latch effects for latched assimilators
         for enemy in self.game.enemies:

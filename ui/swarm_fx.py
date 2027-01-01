@@ -111,9 +111,7 @@ class SwarmCluster:
 
     def update(self, dt):
         """Update pulsing animation."""
-        self.pulse_timer += self.pulse_rate
-        if self.pulse_timer > 2 * math.pi:
-            self.pulse_timer -= 2 * math.pi
+        self.pulse_timer = (self.pulse_timer + self.pulse_rate * dt) % (2 * math.pi)
 
     def draw(self, surface):
         """Draw the swarm cluster with pulsing effect."""
@@ -190,7 +188,7 @@ class TraceGlow:
 
     def update(self, dt):
         """Update glow animation."""
-        self.glow_timer += self.glow_rate
+        self.glow_timer += self.glow_rate * dt
 
     def draw(self, surface):
         """Draw glowing trace segment."""
@@ -250,6 +248,8 @@ class SwarmFXManager:
         self.swarm_clusters = []
         self.trace_glows = []
         self.damage_numbers = []
+        self.frame = 0
+        self._rng = random.Random(0)
 
     def add_latch_effect(self, pos, stack_count):
         """
@@ -358,6 +358,8 @@ class SwarmFXManager:
         assim_screen = (int(assim_screen[0]), int(assim_screen[1]))
         target_screen = (int(target_screen[0]), int(target_screen[1]))
         stack_count = max(1, int(stack_count or 1))
+        # Jitter changes once per sim frame.
+        self._rng.seed(f"{self.frame}:{assim_screen}:{target_screen}")
 
         # Draw tendrils - red curved lines from assimilator to target
         if GFXDRAW_AVAILABLE:
@@ -427,8 +429,8 @@ class SwarmFXManager:
 
         for i in range(tendril_count):
             # Simple straight lines with slight randomization
-            offset_x = random.randint(-3, 3)
-            offset_y = random.randint(-3, 3)
+            offset_x = self._rng.randint(-3, 3)
+            offset_y = self._rng.randint(-3, 3)
             pygame.draw.line(surface, color,
                            (start_x + offset_x, start_y + offset_y),
                            (end_x + offset_x, end_y + offset_y), 2)
@@ -456,12 +458,12 @@ class SwarmFXManager:
         # Draw individual particles
         for i in range(particle_count):
             angle = (i / particle_count) * 2 * math.pi
-            distance = random.uniform(base_radius * 0.5, base_radius * 1.5)
+            distance = self._rng.uniform(base_radius * 0.5, base_radius * 1.5)
             x = int(center_x + math.cos(angle) * distance)
             y = int(center_y + math.sin(angle) * distance)
 
-            size = max(1, int(random.uniform(1, 3)))
-            color = (255, random.randint(50, 150), 50)
+            size = max(1, int(self._rng.uniform(1, 3)))
+            color = (255, self._rng.randint(50, 150), 50)
 
             if GFXDRAW_AVAILABLE:
                 pygame.gfxdraw.filled_circle(surface, x, y, size, color)

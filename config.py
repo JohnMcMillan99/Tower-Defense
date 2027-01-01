@@ -228,7 +228,7 @@ INTEL_CONFIG = {
 RUN_FLOW_CONFIG = {
     "mode": "live_always",  # live_always | tft_timer | auto_chain
     "prep_seconds": 12,     # unused until tft_timer
-    "clear_beat_seconds": 2,  # Auto gap after a clear; 0 = instant chain
+    "clear_beat_seconds": 2,  # Auto gap after a clear, 60 sim frames per unit (3 s at 1x); 0 = instant chain
     "shop_during_combat": True,
     "place_towers_during_combat": True,
     "place_tiles_during_combat": True,
