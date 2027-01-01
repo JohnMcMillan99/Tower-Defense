@@ -126,3 +126,11 @@ def loot_tooltip_lines(item) -> list[str]:
         lines.append("Traits: " + ", ".join(traits))
     lines.append("Click to select, then click a tower")
     return lines
+
+
+INSPECTOR_UPGRADE_HINT = "Pick an upgrade from Loot, then click this tower"
+
+
+def applied_upgrade_tooltip_lines(upgrade_id) -> list[str]:
+    """Hover text for an upgrade already on a tower."""
+    return loot_tooltip_lines(upgrade_id)[:-1]

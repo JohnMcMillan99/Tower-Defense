@@ -55,6 +55,7 @@ class UILayout:
     GUIDE_H = 206
     GUIDE_NEXT_STAMP = 26
     GUIDE_PIP_STAMP = 14
+    INSPECTOR_MIN_CONTENT_H = 220
 
     def __init__(self, game, viewport=None):
         self.viewport = viewport
@@ -291,7 +292,7 @@ class UILayout:
             out.append(r)
         return out
 
-    def inspector_rect(self):
+    def _inspector_docked_rect(self):
         bottom_margin = 16
         guide = self.round_guide_rect()
         top = guide.bottom + 8
@@ -302,6 +303,27 @@ class UILayout:
             max(80, self.HEIGHT - top - bottom_margin),
         )
 
+    @staticmethod
+    def _inspector_body(outer):
+        _header, body = header_and_body(outer, header_h=26, pad=8, gap=6)
+        return pygame.Rect(body.x, body.y, body.w, max(20, body.h - 32))
+
+    def inspector_covers_guide(self):
+        """On short windows an open inspector takes over the Round Guide area."""
+        mode = getattr(self.game, "inspector_mode", None)
+        if not isinstance(mode, str) or not mode:
+            return False
+        return self._inspector_body(self._inspector_docked_rect()).h < self.INSPECTOR_MIN_CONTENT_H
+
+    def inspector_rect(self):
+        if not self.inspector_covers_guide():
+            return self._inspector_docked_rect()
+        guide = self.round_guide_rect()
+        # Keep the speed buttons clickable when they sit below the core rail.
+        speeds = self.speed_button_rects(show_spl=self.show_spl())
+        top = max(guide.y, speeds[0].bottom + 6)
+        return pygame.Rect(guide.x, top, guide.w, max(80, self.HEIGHT - top - 16))
+
     def inspector_tab_rects(self):
         outer = self.inspector_rect()
         header, _body = header_and_body(outer, header_h=26, pad=6, gap=4)
@@ -309,9 +331,7 @@ class UILayout:
         return {"tower": cells[0], "enemy": cells[1], "stats": cells[2]}
 
     def inspector_content_rect(self):
-        outer = self.inspector_rect()
-        _header, body = header_and_body(outer, header_h=26, pad=8, gap=6)
-        return pygame.Rect(body.x, body.y, body.w, max(20, body.h - 32))
+        return self._inspector_body(self.inspector_rect())
 
     def inspector_close_rect(self):
         outer = self.inspector_rect()
@@ -337,6 +357,17 @@ class UILayout:
 
     def inspector_target_rects(self):
         return grid(self.inspector_action_band(48), 2, 2, gap=6)
+
+    def inspector_tower_text_rect(self, tower):
+        """Text area of the tower tab, ending above the aim or target buttons."""
+        content = self.inspector_content_rect()
+        sell, _close = self.inspector_sell_close_rects()
+        bottom = sell.y
+        if getattr(tower, "fire_type", None) in ("Track", "DirectionalBeam"):
+            bottom = self.inspector_action_band(22).y
+        elif hasattr(tower, "uses_target_mode") and tower.uses_target_mode():
+            bottom = self.inspector_action_band(48).y
+        return pygame.Rect(content.x, content.y, content.w, max(0, bottom - 4 - content.y))
 
     def draft_panel_rect(self):
         w = min(640, max(360, self.WIDTH - 80))

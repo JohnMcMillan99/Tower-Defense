@@ -10,7 +10,7 @@ from ui.glyphs import blit_glyph, ordered_composition_names
 from ui.chrome import BORDER, BORDER_COLOR, RADIUS, draw_box, draw_card
 from ui.flex import CARD_PAD, TEXT_PAD, header_and_body, inset
 from ui.text import blit_in, blit_wrapped, ellipsize, wrap_lines
-from ui.tooltips import inspector_job, listed_range, loot_tooltip_lines, tower_tooltip_lines
+from ui.tooltips import INSPECTOR_UPGRADE_HINT, applied_upgrade_tooltip_lines, inspector_job, listed_range, loot_tooltip_lines, tower_tooltip_lines
 from core.milestone_draft import draft_is_open, offer_label
 from config import log_debug, HUD_CONFIG
 
@@ -359,6 +359,18 @@ class Renderer:
         for i, item in enumerate(bag):
             if item is not None and L.loot_card_rect(i).collidepoint(mx, my):
                 return loot_tooltip_lines(item)
+        return self._inspector_tooltip_lines(mx, my)
+
+    def _inspector_tooltip_lines(self, mx, my):
+        mode = getattr(self.game, "inspector_mode", None)
+        tower = getattr(self.game, "inspector_tower", None)
+        if mode == "tower" and tower is not None:
+            area = self.layout.inspector_tower_text_rect(tower)
+            if not area.collidepoint(mx, my):
+                return None
+            for rect, _text, _color, uid in self._tower_inspector_rows(tower):
+                if uid and rect.collidepoint(mx, my):
+                    return applied_upgrade_tooltip_lines(uid)
         return None
 
     def _draw_hover_tooltip(self):
@@ -380,6 +392,10 @@ class Renderer:
         y = min(my + 16, self.HEIGHT - height - 6)
         x = max(6, x)
         y = max(6, y)
+        if getattr(self.game, "inspector_mode", None) and mx >= self.layout.GRID_W:
+            # Sit beside the inspector so the hovered row stays readable.
+            x = max(6, self.layout.inspector_rect().x - width - 8)
+            y = max(6, min(my - height // 2, self.HEIGHT - height - 6))
         box = pygame.Rect(x, y, width, height)
         draw_box(self.screen, box, (18, 20, 28), border=(180, 190, 210), width=BORDER, radius=RADIUS)
         ty = box.y + pad
@@ -951,7 +967,8 @@ class Renderer:
         for label, rect, choice in zip(("0.5x", "1x", "1.5x"), L.speed_button_rects(show_spl=show_spl), (0.5, 1.0, 1.5)):
             self._hud_chip(rect, label, on=abs(speed - choice) < 0.01)
 
-        self._draw_round_guide()
+        if not L.inspector_covers_guide():
+            self._draw_round_guide()
 
     def _draw_round_guide(self):
         """Scout strip: Sort identity first, then upcoming waves."""
@@ -1123,35 +1140,22 @@ class Renderer:
         used = 16 if self.font_s.size(str(text))[0] <= content.w else 32
         return y + used
 
-    def _draw_inspector_tower(self, content):
-        t = self.game.inspector_tower
-        if t is None:
-            blit_in(self.screen, self.font_s, "Select a tower", pygame.Rect(content.x, content.y, content.w, 16), (160, 160, 180), pad=0)
-            return
-
+    def _tower_inspector_entries(self, t):
+        """(text, color, upgrade id or None) for the tower tab, top to bottom."""
         dname = t.get_display_name() if hasattr(t, "get_display_name") else t.base_type
-        sell_r, _ = self.layout.inspector_sell_close_rects()
-        action_top = sell_r.y
-        y = content.y
-
-        def add_line(text, color):
-            nonlocal y
-            if y >= action_top:
-                return False
-            y = self._inspector_line(content, y, text, color)
-            return True
-
-        add_line(dname, self.TEXT)
-        add_line(
-            f"{inspector_job(t)} · D:{t.dmg} R:{listed_range(tower=t)} FR:{t.fire_rate}",
-            (170, 200, 230),
-        )
+        entries = [
+            (dname, self.TEXT, None),
+            (f"{inspector_job(t)} · D:{t.dmg} R:{listed_range(tower=t)} FR:{t.fire_rate}", (170, 200, 230), None),
+        ]
         cap_col = (180, 180, 200) if len(t.upgrades) < t.UPGRADE_CAPACITY else (255, 150, 150)
-        add_line(f"Upgrades {len(t.upgrades)}/{t.UPGRADE_CAPACITY}", cap_col)
+        entries.append((f"Upgrades {len(t.upgrades)}/{t.UPGRADE_CAPACITY}", cap_col, None))
+        for uid in t.upgrades:
+            name = UPGRADE_DEFS.get(uid, {}).get("name", uid)
+            entries.append((f"+ {name}", (220, 180, 255), uid))
         heat_line = f"Heat {t.heat:.1f}/{t.max_heat}"
         if float(getattr(t, "heat", 0) or 0) >= float(getattr(t, "max_heat", 10) or 10):
             heat_line += " · overheat"
-        add_line(heat_line, self.TEXT)
+        entries.append((heat_line, self.TEXT, None))
         mtype = t.get_merge_type() if hasattr(t, "get_merge_type") else "base"
         if mtype == "pure":
             latch_txt, latch_col = "Pure · latch immune", (200, 220, 200)
@@ -1164,26 +1168,65 @@ class Renderer:
             latch_col = (220, 150, 120)
         else:
             latch_txt, latch_col = "Latch vulnerable", (180, 180, 190)
-        add_line(latch_txt, latch_col)
+        entries.append((latch_txt, latch_col, None))
         if mtype == "egrem":
             from core.swarm_spawn import inspector_lines
-            for line in inspector_lines(t):
-                add_line(line, (180, 220, 160))
+            entries.extend((line, (180, 220, 160), None) for line in inspector_lines(t))
         from core.latch_view import tower_latch_lines, tower_latch_state
         for line in tower_latch_lines(tower_latch_state(self.game, t)):
-            add_line(line, (230, 140, 255) if "soak" in line.lower() else (200, 210, 230))
-        hint = "Bench upgrade, then click tower"
-        hint_h = 16 if self.font_s.size(hint)[0] <= content.w else 32
-        if y + hint_h <= action_top - 4:
-            blit_wrapped(
-                self.screen,
-                self.font_s,
-                hint,
-                pygame.Rect(content.x, y, content.w, hint_h),
-                (160, 160, 180),
-                pad=0,
-                max_lines=2,
-            )
+            entries.append((line, (230, 140, 255) if "soak" in line.lower() else (200, 210, 230), None))
+        if not t.upgrades:
+            entries.append((INSPECTOR_UPGRADE_HINT, (160, 160, 180), None))
+        return entries
+
+    def _tower_inspector_layout(self, t):
+        """Wrapped rows relative to the text area, plus their total height."""
+        area = self.layout.inspector_tower_text_rect(t)
+        line_h = max(16, self.font_s.get_height())
+        rows, y = [], 0
+        for text, color, uid in self._tower_inspector_entries(t):
+            for line in wrap_lines(self.font_s, text, max(1, area.w - 8), max_lines=4):
+                rows.append((pygame.Rect(area.x, y, area.w - 8, line_h), line, color, uid))
+                y += line_h
+        return area, rows, y
+
+    def tower_inspector_max_scroll(self):
+        t = getattr(self.game, "inspector_tower", None)
+        if getattr(self.game, "inspector_mode", None) != "tower" or t is None:
+            return 0
+        area, _rows, total = self._tower_inspector_layout(t)
+        return max(0, total - area.h)
+
+    def _tower_inspector_rows(self, t):
+        area, rows, total = self._tower_inspector_layout(t)
+        scroll = max(0, min(max(0, total - area.h), int(getattr(self.game, "inspector_scroll", 0) or 0)))
+        return [(rect.move(0, area.y - scroll), text, color, uid) for rect, text, color, uid in rows]
+
+    def _draw_scrollbar(self, area, total, scroll):
+        if total <= area.h or area.h <= 0:
+            return
+        track = pygame.Rect(area.right - 4, area.y, 4, area.h)
+        pygame.draw.rect(self.screen, (50, 52, 68), track, border_radius=2)
+        thumb_h = max(16, area.h * area.h // total)
+        offset = (area.h - thumb_h) * scroll // max(1, total - area.h)
+        pygame.draw.rect(self.screen, (130, 140, 170), (track.x, track.y + offset, 4, thumb_h), border_radius=2)
+
+    def _draw_inspector_tower(self, content):
+        t = self.game.inspector_tower
+        if t is None:
+            blit_in(self.screen, self.font_s, "Select a tower", pygame.Rect(content.x, content.y, content.w, 16), (160, 160, 180), pad=0)
+            return
+
+        area, _rows, total = self._tower_inspector_layout(t)
+        scroll = max(0, min(max(0, total - area.h), int(self.game.inspector_scroll or 0)))
+        self.game.inspector_scroll = scroll
+        prev_clip = self.screen.get_clip()
+        self.screen.set_clip(area)
+        for rect, text, color, _uid in self._tower_inspector_rows(t):
+            if rect.bottom > area.y and rect.y < area.bottom:
+                self.screen.blit(self.font_s.render(text, True, color), rect.topleft)
+        self.screen.set_clip(prev_clip)
+        self._draw_scrollbar(area, total, scroll)
 
         if t.fire_type in ("Track", "DirectionalBeam"):
             labels = ["W", "E", "N", "S"]
