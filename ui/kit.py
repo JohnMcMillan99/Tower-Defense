@@ -8,11 +8,11 @@ import pygame
 from ui.shop_card import _font as card_font, _greedy, _mix as mix  # noqa: F401
 from ui.text import ellipsize
 
-TEXT = (232, 235, 238)
-MUTED = (152, 160, 170)
-INK = (12, 12, 18)
-WELL = (10, 11, 13)
-EDGE = (74, 82, 92)
+TEXT = (238, 242, 239)
+MUTED = (158, 170, 162)
+INK = (6, 8, 7)
+WELL = (4, 6, 5)
+EDGE = (70, 92, 78)
 GOLD = (240, 200, 80)
 DANGER = (255, 110, 110)
 
@@ -85,7 +85,7 @@ def box(surf, rect, fill, edge=None, width=2, radius=6):
     return draw_box(surf, rect, fill, edge, width if edge else 0, radius)
 
 
-def bar(surf, rect, ratio, color, track=(44, 49, 56)):
+def bar(surf, rect, ratio, color, track=(36, 50, 41)):
     """Segmented gauge."""
     rect = pygame.Rect(rect)
     surf.fill(track, rect)

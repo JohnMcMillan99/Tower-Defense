@@ -11,7 +11,7 @@ from ui import chrome, kit
 from ui.flex import row
 from ui.glyphs import blit_glyph, ordered_composition_names
 
-ON_FILL, ON_EDGE = (40, 64, 108), chrome.SIGNAL
+ON_FILL, ON_EDGE = chrome.SIGNAL_FILL, chrome.SIGNAL
 OFF_FILL = chrome.PLATE
 TELL = (220, 150, 120)
 RESIST, WEAK = (255, 130, 110), (235, 250, 255)
@@ -21,7 +21,7 @@ GROUPS = {"Assimilators": "Assimilators", "Others": "Other enemies", "Adapted": 
 def toggle(surf, rect, label, on):
     kit.box(surf, rect, ON_FILL if on else OFF_FILL, ON_EDGE if on else kit.EDGE, 2 if on else 1, 5)
     lamp = (rect.x + 7, rect.centery - 4, 6, 8)
-    pygame.draw.rect(surf, (150, 200, 255) if on else (96, 104, 114), lamp, 0 if on else 1)
+    pygame.draw.rect(surf, chrome.SIGNAL if on else (104, 120, 110), lamp, 0 if on else 1)
     kit.text(surf, label, (rect.centerx + 6, rect.centery), 12, kit.TEXT if on else kit.MUTED, on, "center")
 
 
@@ -34,7 +34,7 @@ def draw_reroll(r, rect, cost):
     """Square reroll control: a broken ring with an arrowhead, the key, and the price."""
     surf = r.screen
     ok = r.game.gold >= cost
-    col = chrome.SIGNAL if ok else (96, 104, 114)
+    col = chrome.SIGNAL if ok else (104, 120, 110)
     chrome.draw_box(surf, rect, chrome.PLATE, col if ok else chrome.STEEL_LO, 2, 8)
     rad = 14
     cx, cy = rect.centerx, rect.centery - 12
@@ -48,7 +48,7 @@ def draw_reroll(r, rect, cost):
 
 def draw_core(r):
     L, surf, game = r.layout, r.screen, r.game
-    r._hud_panel(L.core_rail_rect(), r.PANEL_BG, "CORE", accent=chrome.SIGNAL)
+    r._hud_panel(L.core_rail_rect(), r.PANEL_BG, "CORE")
     stats = (("GOLD", f"${game.gold}", kit.GOLD), ("LIVES", game.lives, kit.DANGER), ("WAVE", game.round_num, kit.TEXT))
     for rect, (label, value, color) in zip(L.core_stat_rects(), stats):
         kit.box(surf, rect, kit.WELL, chrome.STEEL_LO, 1)
@@ -64,17 +64,17 @@ def draw_core(r):
         x = L.core_xp_rect()
         kit.text(surf, f"Shop level {game.shop_power_level}", x.topleft, 12, kit.MUTED)
         kit.text(surf, f"{game.xp}/{game.xp_to_next} XP", x.topright, 12, kit.MUTED, anchor="topright")
-        kit.bar(surf, (x.x, x.y + 18, x.w, 6), game.xp / game.xp_to_next if game.xp_to_next > 0 else 0, (110, 160, 230))
+        kit.bar(surf, (x.x, x.y + 18, x.w, 6), game.xp / game.xp_to_next if game.xp_to_next > 0 else 0, chrome.SIGNAL)
 
     menu, nxt, auto = L.panel_control_rects(show_spl=show_spl)
     if getattr(game, "wave_active", False):
-        kit.box(surf, nxt, (22, 30, 44), (70, 96, 140), 2, 9)
-        kit.text(surf, f"Wave {game.round_num} in progress", nxt.center, 15, (150, 170, 210), True, "center")
+        kit.box(surf, nxt, (10, 28, 17), (40, 120, 70), 2, 9)
+        kit.text(surf, f"Wave {game.round_num} in progress", nxt.center, 15, (150, 220, 175), True, "center")
     else:
-        kit.box(surf, nxt, (52, 104, 196), (170, 205, 255), 2, 9)
+        kit.box(surf, nxt, (22, 120, 62), (150, 250, 180), 2, 9)
         for i in range(3):
             x0 = nxt.right - 34 + i * 8
-            pygame.draw.polygon(surf, (110, 160, 240), [(x0, nxt.bottom - 8), (x0 + 4, nxt.bottom - 8), (x0 + 10, nxt.y + 8), (x0 + 6, nxt.y + 8)])
+            pygame.draw.polygon(surf, (60, 180, 105), [(x0, nxt.bottom - 8), (x0 + 4, nxt.bottom - 8), (x0 + 10, nxt.y + 8), (x0 + 6, nxt.y + 8)])
         label = kit.text(surf, f"Start wave {game.round_num}", (nxt.centerx + 10, nxt.centery), 17, (255, 255, 255), True, "center")
         ax, ay = label.x - 20, nxt.centery
         pygame.draw.polygon(surf, (255, 255, 255), [(ax, ay - 8), (ax, ay + 8), (ax + 12, ay)])
@@ -183,10 +183,10 @@ def draw_guide(r):
     layer = getattr(r, "_guide_layer", None)
     if layer is None or layer.get_size() != room.size:
         layer = r._guide_layer = pygame.Surface(room.size)
-    layer.fill(chrome.HULL)
+    layer.blit(chrome.texture(room.size), (0, 0))
     used = _guide_body(r, layer, preview, room.w, room.h, False)
     if used is None:
-        layer.fill(chrome.HULL)
+        layer.blit(chrome.texture(room.size), (0, 0))
         used = _guide_body(r, layer, preview, room.w, room.h, True)
     rect = pygame.Rect(room.x, room.y, room.w, min(room.h, max(used, 80)))
     chrome.draw_panel(r.screen, rect, chrome.HULL)
@@ -202,7 +202,7 @@ def _guide_body(r, s, pv, W, H, compact):
     gap = 5 if compact else 10
 
     hint = str(pv.get("directive_hint") or "???")
-    y = kit.para(s, hint, (x, y), w, 14 if compact else 16, (160, 165, 180) if hint == "???" else (140, 200, 160),
+    y = kit.para(s, hint, (x, y), w, 14 if compact else 16, kit.MUTED if hint == "???" else (140, 200, 160),
                  True, max_lines=1 if compact else 2)
     blurb = pv.get("directive_blurb") or ""
     if blurb and (H >= 300 or hint == "???"):
@@ -210,7 +210,7 @@ def _guide_body(r, s, pv, W, H, compact):
                      max_lines=2 if compact else 3)
     mods = pv.get("modifier_labels") or []
     if mods:
-        kit.text(s, "+" + " · ".join(m.split()[0] for m in mods), (x, y + 1), 12, (180, 160, 220), max_w=w)
+        kit.text(s, "+" + " · ".join(m.split()[0] for m in mods), (x, y + 1), 12, (200, 214, 205), max_w=w)
         y += 16
     y += gap
     if not compact:
@@ -229,12 +229,12 @@ def _guide_body(r, s, pv, W, H, compact):
     y += 2 if compact else 6
 
     warn = pv.get("bag_pressure")
-    rect = kit.box(s, (x - 4, y, w + 8, loot_h), (60, 30, 36) if warn else (50, 36, 70),
-                   (200, 90, 90) if warn else (140, 90, 190), 1, 5)
+    rect = kit.box(s, (x - 4, y, w + 8, loot_h), (60, 30, 36) if warn else (12, 44, 25),
+                   (200, 90, 90) if warn else (50, 170, 95), 1, 5)
     msg = loot_text(pv)
     if kit.font(12, True).size(msg)[0] > rect.w - 8:
         msg = msg.replace(" draft", "").replace(" waves", "").replace(" wave", "")
-    kit.text(s, msg, rect.center, 12, (255, 190, 180) if warn else (220, 190, 255), True, "center", max_w=rect.w - 8)
+    kit.text(s, msg, rect.center, 12, (255, 190, 180) if warn else (190, 250, 208), True, "center", max_w=rect.w - 8)
     y += loot_h + gap
 
     if not compact and y > limit:
@@ -251,8 +251,8 @@ def _guide_body(r, s, pv, W, H, compact):
     left = f"Intel {intel}/{top} · {pv.get('tier_label', 'Contact')}"
     if kit.font(12).size(left)[0] > rr.x - x - 6:
         left = f"{intel}/{top} {pv.get('tier_label', 'Contact')}"
-    kit.text(s, left, (x, y), 12, (170, 180, 200), max_w=rr.x - x - 4)
-    kit.bar(s, (x, y + 17, w, 5), intel / top, (80, 180, 220))
+    kit.text(s, left, (x, y), 12, (190, 204, 195), max_w=rr.x - x - 4)
+    kit.bar(s, (x, y + 17, w, 5), intel / top, chrome.SIGNAL)
     return y + foot - 4
 
 
@@ -340,13 +340,13 @@ def _adaptation(r, s, pv, x, y, w, limit, compact):
 
 
 def _adapt_row(r, s, x, y, w, label, tag, val, is_speed):
-    swatch = r.lineage_color(tag) if tag else (170, 175, 190)
+    swatch = r.lineage_color(tag) if tag else (180, 190, 184)
     kit.box(s, (x, y + 3, 10, 10), swatch, radius=2)
     kit.text(s, label, (x + 16, y), 13, kit.TEXT, max_w=100)
     good = val > 0 and not is_speed
     color = WEAK if good else RESIST
     mid = x + 156
-    pygame.draw.line(s, (80, 82, 100), (mid, y + 1), (mid, y + 14))
+    pygame.draw.line(s, (90, 108, 96), (mid, y + 1), (mid, y + 14))
     ln = max(2, min(34, int(abs(val) * 0.7)))
     s.fill(color, (mid + 1 if good else mid - ln, y + 4, ln, 8))
     kit.text(s, f"{val:+d}%", (x + w, y), 13, color, anchor="topright")

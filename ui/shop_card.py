@@ -11,7 +11,7 @@ from ui.glyphs import get_glyph
 from ui.text import ellipsize, wrap_lines
 
 INK = (14, 14, 20)
-STRIP = (30, 30, 42)
+STRIP = (18, 24, 20)
 NAME = (240, 240, 245)
 NAME_DIM = (160, 160, 170)
 TOO_PRICEY = (255, 95, 95)
@@ -194,7 +194,7 @@ def draw_shop_card(screen, rect, name, cost, color=None, affordable=True, locked
 
 PURE_STRIP = (236, 236, 242)
 HYBRID_STRIP = (120, 80, 50)
-SELECTED = (120, 190, 255)
+SELECTED = (70, 235, 120)
 _BENCH = {}
 
 

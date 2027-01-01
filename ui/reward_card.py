@@ -12,9 +12,9 @@ from ui.chrome import BORDER, SELECT_COLOR
 from ui.shop_card import INK, NAME, STRIP, fit_name
 from ui.tower_art import draw_tower_art
 
-TILE_C = (100, 170, 220)
-UPG_C = (170, 120, 230)
-ICON = (228, 205, 255)
+TILE_C = (200, 210, 204)
+UPG_C = (70, 220, 118)
+ICON = (225, 255, 234)
 
 _ICONS = {
     "switch_1": "up", "switch_2": "fast", "charge_1": "range", "charge_2": "bolt",
@@ -56,7 +56,7 @@ def draw_shape(surf, grid, area, max_cell=30):
     x0, y0 = area.centerx - cols * k // 2, area.centery - rows * k // 2
     for y in range(rows):
         for x in range(cols):
-            kit.box(surf, (x0 + x * k + 1, y0 + y * k + 1, k - 2, k - 2), (34, 38, 54), radius=3)
+            kit.box(surf, (x0 + x * k + 1, y0 + y * k + 1, k - 2, k - 2), (40, 48, 43), radius=3)
     cells = tile_cells({}, grid)
     index = {c: i for i, c in enumerate(cells)}
     links = [(i, index[n]) for c, i in index.items() for n in ((c[0] + 1, c[1]), (c[0], c[1] + 1)) if n in index]
@@ -73,9 +73,9 @@ def _icon(item, size):
     s = pygame.Surface((S, S), pygame.SRCALPHA)
     c, h = S // 2, 70
     for o in (-40, 0, 40):
-        pygame.draw.line(s, (120, 86, 165), (c + o, 4), (c + o, S - 4), 12)
-        pygame.draw.line(s, (120, 86, 165), (4, c + o), (S - 4, c + o), 12)
-    kit.box(s, (c - h, c - h, 2 * h, 2 * h), (40, 28, 58), UPG_C, 9, 18)
+        pygame.draw.line(s, (40, 140, 78), (c + o, 4), (c + o, S - 4), 12)
+        pygame.draw.line(s, (40, 140, 78), (4, c + o), (S - 4, c + o), 12)
+    kit.box(s, (c - h, c - h, 2 * h, 2 * h), (10, 40, 22), UPG_C, 9, 18)
     u, w = 44, 11
     P = lambda pts: [(c + x * u, c + y * u) for x, y in pts]  # noqa: E731
     line = lambda pts, closed=False: pygame.draw.lines(s, ICON, closed, P(pts), w)  # noqa: E731
@@ -163,7 +163,7 @@ def _render_loot(item, grid, w, h, selected):
         for row in rows:
             kit.text(surf, row, (w // 2, y), color=NAME, anchor="midtop", f=kit.card_font(size))
             y += size + 2
-    chrome.frame_card(surf, (240, 245, 255) if selected else accent, 3 if selected else BORDER)
+    chrome.frame_card(surf, SELECT_COLOR if selected else accent, 3 if selected else BORDER)
     return surf
 
 
@@ -199,7 +199,7 @@ def _draft_card(r, rect, i, item, hover):
     tile = is_tile(item)
     accent = TILE_C if tile else UPG_C
     fill = chrome.mix(chrome.PLATE, accent, 0.08)
-    kit.box(surf, rect, kit.mix(fill, accent, 0.1) if hover else fill, (235, 235, 255) if hover else accent,
+    kit.box(surf, rect, kit.mix(fill, accent, 0.1) if hover else fill, (255, 255, 255) if hover else accent,
             3 if hover else 2, 14)
     key = kit.box(surf, (rect.x + 16, rect.y + 10, 22, 22), kit.WELL, accent, 1, 4)
     kit.text(surf, i + 1, key.center, 13, kit.TEXT, True, "center")
@@ -215,13 +215,13 @@ def _draft_card(r, rect, i, item, hover):
         name_size -= 1
     need = 12 + 26 + 3 * 18 + (20 if getattr(game, "draft_traits", False) else 0) + 56
     art_h = max(40, min(120, rect.h - 40 - need))
-    art = kit.box(surf, (rect.x + 12, rect.y + 40, rect.w - 24, art_h), (16, 16, 24), chrome.STEEL_LO, 1, 8)
+    art = chrome.draw_textured(surf, (rect.x + 12, rect.y + 40, rect.w - 24, art_h), strength=70)
     draw_art(surf, item, art.inflate(-12, -12), max_icon=80, max_cell=34)
     y = art.bottom + 12
     kit.text(surf, offer_label(item), (rect.centerx, y), name_size, kit.TEXT, True, "midtop", max_w=inner_w)
-    y = kit.para(surf, desc, (rect.centerx, y + 26), inner_w, 14, (200, 202, 215), center=True, max_lines=3)
+    y = kit.para(surf, desc, (rect.centerx, y + 26), inner_w, 14, (204, 212, 207), center=True, max_lines=3)
     if traits:
-        kit.text(surf, "Traits: " + ", ".join(traits), (rect.centerx, y + 2), 13, (200, 170, 240), anchor="midtop",
+        kit.text(surf, "Traits: " + ", ".join(traits), (rect.centerx, y + 2), 13, (150, 230, 175), anchor="midtop",
                  max_w=inner_w)
 
     fy = rect.bottom - 40

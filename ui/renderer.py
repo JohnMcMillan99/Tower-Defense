@@ -57,14 +57,14 @@ class Renderer:
         self.HP_BG = (50, 50, 50)
         self.HP_FILL = (60, 220, 80)
         self.SHOP_BG = chrome.HULL
-        self.BENCH_BG = (20, 22, 27)
+        self.BENCH_BG = chrome.HULL
         self.PANEL_BG = chrome.HULL
-        self.PANEL_BTN = (32, 36, 43)
-        self.PANEL_BTN_SEL = (44, 70, 116)
+        self.PANEL_BTN = chrome.PLATE
+        self.PANEL_BTN_SEL = chrome.SIGNAL_FILL
         self.CARD_BG = chrome.PLATE
-        self.CARD_SEL = (100, 150, 255)
-        self.CARD_EMP = (12, 13, 16)
-        self.TEXT = (220, 220, 220)
+        self.CARD_SEL = chrome.SIGNAL
+        self.CARD_EMP = (5, 8, 6)
+        self.TEXT = (236, 240, 237)
 
         # Fonts (use bundled TTF in web - Font(None) can fail in wasm)
         log_debug("Font initialization start", {"web_mode": getattr(game, "web_mode", False)}, location="renderer.py")
@@ -267,8 +267,7 @@ class Renderer:
             log_debug(f"Draw method called for frame {frame}", location="renderer.py:draw")
         try:
             self.screen.fill(self.BLACK)
-            area = self.layout.board_area()
-            self.screen.blit(hull_art.board_well(area.size), area.topleft)
+            self.screen.blit(hull_art.board_well((self.WIDTH, self.HEIGHT)), (0, 0))
             if frame <= 3:
                 log_debug("Screen filled with black", location="renderer.py:draw")
         except Exception as e:
@@ -397,10 +396,10 @@ class Renderer:
             x = self.layout.dock_w + 6
             y = max(6, min(my - height // 2, self.HEIGHT - height - 6))
         box = pygame.Rect(x, y, width, height)
-        draw_box(self.screen, box, chrome.HULL, border=chrome.STEEL_HI, width=BORDER, radius=RADIUS)
+        draw_box(self.screen, box, chrome.HULL, border=chrome.SIGNAL, width=BORDER, radius=RADIUS)
         ty = box.y + pad
         for i, line in enumerate(wrapped):
-            color = self.TEXT if i == 0 else (190, 196, 210)
+            color = self.TEXT if i == 0 else (196, 206, 199)
             self.screen.blit(self.font_s.render(line, True, color), (box.x + pad, ty))
             ty += line_h
 
@@ -411,13 +410,14 @@ class Renderer:
         version_text = now.strftime("v%Y-%m-%d %H:%M")
 
         # Render text
-        text_surface = kit.render(kit.font(12), version_text, (110, 118, 126))
+        text_surface = kit.render(kit.font(12), version_text, (150, 164, 155))
         text_rect = text_surface.get_rect()
 
         # Position in top right corner
         text_rect.bottomright = (self.WIDTH - 10, self.HEIGHT - 5)
 
         # Draw text
+        self.screen.fill(chrome.VOID, text_rect.inflate(8, 2))
         self.screen.blit(text_surface, text_rect)
 
     def _draw_fps(self):
@@ -524,12 +524,16 @@ class Renderer:
                 pygame.draw.rect(self.screen, (230, 90, 255), (bar.x, bar.y, fill_w, bar.h))
 
     def _hud_panel(self, rect, bg, title=None, accent=None, title_rect=None):
-        chrome.draw_panel(self.screen, pygame.Rect(rect).inflate(-chrome.PANEL_GAP, -chrome.PANEL_GAP), bg)
+        frame = pygame.Rect(rect).inflate(-chrome.PANEL_GAP, -chrome.PANEL_GAP)
+        header, _body = header_and_body(rect)
+        chrome.draw_panel(self.screen, frame, bg, band=header.bottom - frame.y + 1 if title else 0)
         if not title:
             return
-        header, _body = header_and_body(rect)
         label = pygame.Rect(title_rect) if title_rect is not None else header
-        color = accent or chrome.STEEL
+        color = accent or chrome.SIGNAL
+        f = kit.font(13, True)
+        width = sum(kit.render(f, ch, self.TEXT).get_width() + 1 for ch in title)
+        self.screen.fill(chrome.VOID, (label.x + 3, label.centery - 9, width + 20, 18))
         self.screen.fill(color, (label.x + 6, label.centery - 6, 4, 12))
         t = menus.spaced(self.screen, title, (label.x + 18, label.centery), 13, self.TEXT, 1, "midleft")
         chrome.draw_conduit(self.screen, t.right + 12, label.centery, label.right - t.right - 18, color)
@@ -553,7 +557,7 @@ class Renderer:
         """Draw the towers-only shop section (left 5/8 of top HUD)."""
         L = self.layout
         shop = L.shop_region()
-        self._hud_panel(shop, self.SHOP_BG, "SHOP", accent=chrome.SIGNAL)
+        self._hud_panel(shop, self.SHOP_BG, "SHOP")
 
         locked = list(getattr(self.game, "shop_locked", None) or [])
         for i in range(5):
@@ -587,7 +591,7 @@ class Renderer:
         idx = eco.bench_sell_target()
         if idx is None:
             draw_box(self.screen, sell_r, self.CARD_EMP, border=chrome.STEEL_LO, width=1, radius=5)
-            blit_in(self.screen, self.font_s, "Sell", sell_r, (110, 114, 130), align="center", pad=TEXT_PAD)
+            blit_in(self.screen, self.font_s, "Sell", sell_r, (112, 124, 116), align="center", pad=TEXT_PAD)
         else:
             value = eco.bench_sell_value(self.game.bench[idx])
             if eco.bench_sell_armed():
@@ -601,7 +605,7 @@ class Renderer:
         """Draw the tower bench (full width under shop + map tiles)."""
         L = self.layout
         bench = pygame.Rect(0, self.SHOP_H, self.GRID_W, self.BENCH_H)
-        self._hud_panel(bench, self.BENCH_BG, "BENCH", accent=(200, 140, 80), title_rect=L.bench_controls()[0])
+        self._hud_panel(bench, self.BENCH_BG, "BENCH", title_rect=L.bench_controls()[0])
         self._draw_bench_controls()
 
         eco = self.game.economy
@@ -660,7 +664,7 @@ class Renderer:
             title = f"LOOT FULL {filled}/{len(bag)}"
         if misses:
             title += f" ·-{misses}"
-        accent = (200, 90, 90) if (filled >= len(bag) and bag) else (140, 90, 190)
+        accent = (200, 90, 90) if (filled >= len(bag) and bag) else chrome.SIGNAL
         selected_tile = self.game.selected_map_tile is not None
         title_rect = L.loot_title_rect() if selected_tile else L.loot_header_rect()
         if selected_tile:
@@ -891,12 +895,12 @@ class Renderer:
         dname = t.get_display_name() if hasattr(t, "get_display_name") else t.base_type
         entries = [
             (dname, self.TEXT, None),
-            (f"{inspector_job(t)} · D:{t.dmg} R:{listed_range(tower=t)} FR:{t.fire_rate}", (170, 200, 230), None),
+            (f"{inspector_job(t)} · D:{t.dmg} R:{listed_range(tower=t)} FR:{t.fire_rate}", (150, 230, 175), None),
         ]
         scan = t.fire_type == "Scan"
         if scan:
             from core.scanner import inspector_lines as scan_lines
-            entries[1] = (f"{inspector_job(t)} · R:{listed_range(tower=t)} · no damage", (170, 200, 230), None)
+            entries[1] = (f"{inspector_job(t)} · R:{listed_range(tower=t)} · no damage", (150, 230, 175), None)
             entries.extend((line, (255, 140, 140), None) for line in scan_lines(t))
         if t.fire_type in ("Beam", "TargetBeam"):
             from core.neural import inspector_lines as ramp_lines
@@ -904,13 +908,13 @@ class Renderer:
         snipe = t.fire_type == "Overwatch"
         if snipe:
             from core.sniper import inspector_lines as snipe_lines
-            entries[1] = (f"{inspector_job(t)} · D:{t.dmg} R:{listed_range(tower=t)}", (170, 200, 230), None)
+            entries[1] = (f"{inspector_job(t)} · D:{t.dmg} R:{listed_range(tower=t)}", (150, 230, 175), None)
             entries.extend((line, (255, 215, 110), None) for line in snipe_lines(t))
-        cap_col = (180, 180, 200) if len(t.upgrades) < t.UPGRADE_CAPACITY else (255, 150, 150)
+        cap_col = (186, 196, 189) if len(t.upgrades) < t.UPGRADE_CAPACITY else (255, 150, 150)
         entries.append((f"Upgrades {len(t.upgrades)}/{t.UPGRADE_CAPACITY}", cap_col, None))
         for uid in t.upgrades:
             name = UPGRADE_DEFS.get(uid, {}).get("name", uid)
-            entries.append((f"+ {name}", (220, 180, 255), uid))
+            entries.append((f"+ {name}", (110, 235, 150), uid))
         heat_line = f"Heat {t.heat:.1f}/{t.max_heat}"
         if float(getattr(t, "heat", 0) or 0) >= float(getattr(t, "max_heat", 10) or 10):
             heat_line += " · overheat"
@@ -927,16 +931,16 @@ class Renderer:
             latch_txt = "Hybrid · swarm adapts" if others_share() > 0 else "Hybrid · Assims adapt"
             latch_col = (220, 150, 120)
         else:
-            latch_txt, latch_col = "Latch vulnerable", (180, 180, 190)
+            latch_txt, latch_col = "Latch vulnerable", (186, 196, 189)
         entries.append((latch_txt, latch_col, None))
         if mtype == "egrem":
             from core.swarm_spawn import inspector_lines
             entries.extend((line, (180, 220, 160), None) for line in inspector_lines(t))
         from core.latch_view import tower_latch_lines, tower_latch_state
         for line in tower_latch_lines(tower_latch_state(self.game, t)):
-            entries.append((line, (230, 140, 255) if "soak" in line.lower() else (200, 210, 230), None))
+            entries.append((line, (230, 140, 255) if "soak" in line.lower() else (206, 216, 209), None))
         if not t.upgrades:
-            entries.append((INSPECTOR_UPGRADE_HINT, (160, 160, 180), None))
+            entries.append((INSPECTOR_UPGRADE_HINT, kit.MUTED, None))
         return entries
 
     def _tower_inspector_layout(self, t):
@@ -974,7 +978,7 @@ class Renderer:
     def _draw_inspector_tower(self, content):
         t = self.game.inspector_tower
         if t is None:
-            blit_in(self.screen, self.font_s, "Select a tower", pygame.Rect(content.x, content.y, content.w, 16), (160, 160, 180), pad=0)
+            blit_in(self.screen, self.font_s, "Select a tower", pygame.Rect(content.x, content.y, content.w, 16), kit.MUTED, pad=0)
             return
 
         area, _rows, total = self._tower_inspector_layout(t)
@@ -1006,7 +1010,7 @@ class Renderer:
     def _draw_inspector_enemy(self, content):
         e = self.game.inspector_enemy
         if e is None or not getattr(e, "alive", False):
-            blit_in(self.screen, self.font_s, "Select an enemy", pygame.Rect(content.x, content.y, content.w, 16), (160, 160, 180), pad=0)
+            blit_in(self.screen, self.font_s, "Select an enemy", pygame.Rect(content.x, content.y, content.w, 16), kit.MUTED, pad=0)
             return
         y = content.y
         blit_in(self.screen, self.font, e.display_name, pygame.Rect(content.x, y, content.w, 20), self.TEXT, pad=0)
@@ -1041,7 +1045,7 @@ class Renderer:
         dock, limits = self.layout.stats_dock_rect(), self.layout.stats_limit_rects()
         header = header_and_body(dock)[0]
         header.w = limits[True].x - header.x
-        self._hud_panel(dock, self.PANEL_BG, "TOWER DAMAGE", accent=(235, 190, 90), title_rect=header)
+        self._hud_panel(dock, self.PANEL_BG, "TOWER DAMAGE", title_rect=header)
         for top_only, rect in limits.items():
             on = top_only == self.game.tower_stats_top_only
             kit.box(self.screen, rect, sidebar.ON_FILL if on else sidebar.OFF_FILL, sidebar.ON_EDGE if on else kit.EDGE, 1, 4)
@@ -1049,7 +1053,7 @@ class Renderer:
         content = self.layout.stats_content_rect()
         self.game.tower_stats_scroll = max(0, min(self.tower_stats_max_scroll(), self.game.tower_stats_scroll))
         snap = damage_snapshot(self.game)
-        muted = (160, 160, 180)
+        muted = kit.MUTED
         title = "This wave" if snap["live"] else "Last wave"
         self.screen.blit(self.font_s.render(title, True, self.TEXT), (content.x, content.y))
         total = self.font_s.render(f"{compact(snap['total'])} dmg", True, self.TEXT)
@@ -1076,7 +1080,7 @@ class Renderer:
             if t is picked:
                 draw_box(self.screen, rect, (20, 70, 90), border=HIGHLIGHT, width=1, radius=4)
             elif body.collidepoint(mouse) and rect.collidepoint(mouse):
-                draw_box(self.screen, rect, (40, 44, 52), width=0, radius=4)
+                draw_box(self.screen, rect, (34, 48, 39), width=0, radius=4)
             icon = pygame.Rect(rect.x + 2, rect.y + 3, 22, 22)
             # The row already prints the tier beside the icon.
             draw_tower_art(self.screen, t, icon, self.tower_colors, glyph_pad=3, badge=False)
@@ -1088,10 +1092,10 @@ class Renderer:
             self.screen.blit(dmg, (x + max(26, tier.get_width() + 6), rect.y + 1))
             share = self.font_s.render(f"{row['share'] * 100:.0f}%", True, self.TEXT)
             self.screen.blit(share, (rect.right - 4 - share.get_width(), rect.y + 1))
-            dps = self.font_s.render(f"{compact(row['dps'])}/s", True, (170, 200, 230))
+            dps = self.font_s.render(f"{compact(row['dps'])}/s", True, (150, 230, 175))
             self.screen.blit(dps, (rect.right - 44 - dps.get_width(), rect.y + 1))
             track = pygame.Rect(x, rect.y + 19, rect.right - 4 - x, 6)
-            pygame.draw.rect(self.screen, (40, 44, 52), track)
+            pygame.draw.rect(self.screen, (34, 48, 39), track)
             fill = int(round(track.w * row["share"]))
             if row["damage"] > 0:
                 bar = pygame.Rect(track.x, track.y, max(3, fill), track.h)
@@ -1647,7 +1651,7 @@ class Renderer:
         area = self.layout.board_area()
         max_w = max(80, area.w - 48)
         for i, text in enumerate(lines):
-            color = (100, 255, 140) if i == 0 else (200, 180, 255)
+            color = (100, 255, 140) if i == 0 else (236, 240, 237)
             shown = text
             txt = self.font.render(shown, True, color)
             if txt.get_width() > max_w:

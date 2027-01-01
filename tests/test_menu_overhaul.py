@@ -113,3 +113,12 @@ def test_damage_dock_works_beside_an_open_inspector(monkeypatch):
     assert game.tower_stats_scroll > 0 and game.inspector_scroll == 0
     ev._handle_left_click(*r.layout.stats_toggle_rect().center, 7)
     _assert_centered(game, r)
+
+
+def test_hull_background_fills_behind_both_docks():
+    from ui import hull_art
+    game, r = _renderer((1280, 720))
+    r.draw(5)
+    well = hull_art.board_well((1280, 720))
+    for pos in ((100, 700), (1050, 700)):
+        assert r.screen.get_at(pos)[:3] == well.get_at(pos)[:3]

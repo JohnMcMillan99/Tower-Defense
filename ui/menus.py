@@ -11,8 +11,8 @@ from ui import chrome, hull_art, kit
 from ui.chrome import HULL, PLATE, SIGNAL, STEEL, STEEL_HI, STEEL_LO, SWARM, mix
 from ui.flex import center_box, row, stack
 
-TEXT, MUTED, DIM = (232, 236, 238), (160, 168, 176), (105, 112, 120)
-CRYSTAL = (235, 150, 230)
+TEXT, MUTED, DIM = (238, 242, 239), (162, 174, 166), (110, 122, 114)
+CRYSTAL = (190, 255, 210)
 ALERT = (255, 120, 100)
 _CURVES = {}
 
@@ -133,13 +133,13 @@ def spaced(surf, s, pos, size, color, track=3, anchor="topleft"):
 def button(surf, rect, label, kind="normal", enabled=True, live=True, size=17, note=None):
     rect = pygame.Rect(rect)
     hot = enabled and _hover(rect, live)
-    accent = {"primary": SIGNAL, "danger": ALERT, "crystal": CRYSTAL, "on": SIGNAL}.get(kind, STEEL_HI)
+    accent = {"primary": SIGNAL, "danger": ALERT, "crystal": CRYSTAL, "on": SIGNAL}.get(kind, SIGNAL if hot else STEEL_HI)
     if not enabled:
-        chrome.draw_button(surf, rect, (14, 15, 18), (44, 48, 54))
+        chrome.draw_button(surf, rect, (8, 11, 9), (38, 50, 42))
         color = DIM
     else:
         strong = kind in ("primary", "on")
-        fill = mix(PLATE, accent, (0.32 if strong else 0.06) + (0.14 if hot else 0))
+        fill = mix(PLATE, accent, (0.26 if strong else 0.04) + (0.12 if hot else 0))
         edge = accent if strong or hot or kind == "danger" else STEEL
         chrome.draw_button(surf, rect, fill, edge, accent if strong or hot or kind in ("danger", "crystal") else None)
         color = (255, 255, 255) if strong or hot else TEXT
@@ -151,7 +151,7 @@ def button(surf, rect, label, kind="normal", enabled=True, live=True, size=17, n
 
 
 def window(surf, panel, title, sub="", accent=SIGNAL, center=False):
-    chrome.draw_panel(surf, panel, HULL, STEEL, 22, True)
+    chrome.draw_panel(surf, panel, HULL, STEEL_HI, 22, True, 0 if center else (95 if sub else 74))
     if center:
         t = spaced(surf, title, (panel.centerx, panel.y + 28), 30, TEXT, 5, "midtop")
         chrome.draw_conduit(surf, panel.centerx - 80, t.bottom + 10, 160, accent)
@@ -164,7 +164,7 @@ def window(surf, panel, title, sub="", accent=SIGNAL, center=False):
 
 def section(surf, label, pos, w, color=MUTED):
     t = spaced(surf, label, pos, 13, color, 2)
-    chrome.draw_conduit(surf, t.right + 12, t.centery, pos[0] + w - t.right - 12, STEEL)
+    chrome.draw_conduit(surf, t.right + 12, t.centery, pos[0] + w - t.right - 12, mix(SIGNAL, HULL, 0.3))
 
 
 def _live(app):
@@ -185,7 +185,7 @@ def _shell(app, surf, kicker, title, sub):
     else:
         t = spaced(surf, title, (c.x + 2, c.y + 104), size, (240, 244, 244), 3, "bottomleft")
     chrome.draw_conduit(surf, c.x + 4, t.bottom + 14, c.w - 8, SWARM)
-    chrome.draw_panel(surf, _console(surf.get_size()), HULL, STEEL, 20, True)
+    chrome.draw_panel(surf, _console(surf.get_size()), HULL, STEEL_HI, 20, True)
     return c
 
 
@@ -207,7 +207,7 @@ def draw_main(app, surf):
         hot = _hover(r, live)
         chrome.draw_box(surf, r, mix(PLATE, SIGNAL, 0.16) if hot else PLATE, SIGNAL if hot else STEEL, 2 if hot else 1, 10)
         bay = pygame.Rect(r.x + 10, r.y + 10, 52, r.h - 20)
-        chrome.draw_box(surf, bay, (10, 11, 13), STEEL_LO, 1, 6)
+        chrome.draw_box(surf, bay, (4, 6, 5), STEEL_LO, 1, 6)
         kit.text(surf, f"0{i + 1}", bay.center, 22, SIGNAL if hot else (DIM if fresh else STEEL_HI), True, "center")
         x = bay.right + 16
         kit.text(surf, f"Slot {i + 1}", (x, r.centery - 20), 19, TEXT, True)
@@ -228,7 +228,7 @@ def draw_run_select(app, surf):
     stats = (("RUNS", p.runs_played, TEXT), ("WINS", p.runs_won, TEXT), ("UNLOCKS", len(p.unlock_ids or []), TEXT),
              (CURRENCY.upper(), p.dilithium, CRYSTAL))
     for r, (label, val, col) in zip(row(pygame.Rect(body.x, body.y, body.w, 76), 4, gap=8), stats):
-        chrome.draw_box(surf, r, (10, 11, 13), STEEL_LO, 1, 6)
+        chrome.draw_box(surf, r, (4, 6, 5), STEEL_LO, 1, 6)
         kit.text(surf, val, (r.centerx, r.y + 14), 24, col, True, "midtop", max_w=r.w - 8)
         kit.text(surf, label, (r.centerx, r.bottom - 24), 12, MUTED, anchor="midtop", max_w=r.w - 6)
     rs = run_select_rects(size)
@@ -294,7 +294,7 @@ def draw_offer(app, surf):
     peak = (min(vals), max(vals))
     for i, (name, r) in enumerate(zip(offer.directives, L["cards"])):
         on, hot = i == offer.selected, _hover(r)
-        chrome.draw_box(surf, r, mix(PLATE, SWARM, 0.1) if on else (PLATE if hot else (21, 23, 27)),
+        chrome.draw_box(surf, r, mix(PLATE, SWARM, 0.1) if on else (PLATE if hot else (13, 17, 14)),
                         SWARM if on else (STEEL_HI if hot else STEEL_LO), 2 if on or hot else 1, 14)
         inner = r.inflate(-32, -32)
         kit.text(surf, f"DIRECTIVE {i + 1:02d}", inner.topleft, 12, SWARM if on else DIM, True)
@@ -302,7 +302,7 @@ def draw_offer(app, surf):
         size = 22 if inner.w > 220 else 18
         y = kit.para(surf, label, (inner.x, inner.y + 24), inner.w, size, TEXT, True, lh=size + 5, max_lines=2)
         y = max(y, inner.y + 24 + (size + 5) * (1 if inner.w > 260 else 2))
-        kit.para(surf, DIRECTIVE_BLURBS.get(name, ""), (inner.x, y + 8), inner.w, 15, (190, 196, 202), lh=20, max_lines=3)
+        kit.para(surf, DIRECTIVE_BLURBS.get(name, ""), (inner.x, y + 8), inner.w, 15, (196, 206, 199), lh=20, max_lines=3)
         top = y + 8 + 70
         _curve(surf, pygame.Rect(inner.x, top, inner.w, max(60, inner.bottom - 40 - top)), name, peak, on)
         tag = pygame.Rect(inner.x, inner.bottom - 26, inner.w, 26)
@@ -328,23 +328,23 @@ def draw_collective(app, surf):
         sold = bool(i < len(closed) and closed[i])
         can = bool(card) and not sold and profile.dilithium >= card["cost"]
         hot = can and _hover(r)
-        edge = SWARM if sold else CRYSTAL if can else STEEL_LO
-        chrome.draw_box(surf, r, mix(PLATE, edge, 0.18 if hot else 0.08) if can or sold else (21, 23, 27), edge, 2 if can else 1, 12)
+        edge = STEEL if sold else SIGNAL if can else STEEL_LO
+        chrome.draw_box(surf, r, mix(PLATE, edge, 0.18 if hot else 0.08) if can or sold else (13, 17, 14), edge, 2 if can else 1, 12)
         if not card:
             kit.text(surf, "Empty", r.center, 16, DIM, anchor="center")
             continue
         price = pygame.Rect(r.right - 150, r.y + 14, 134, r.h - 28)
-        chrome.draw_box(surf, price, (10, 11, 13), mix(edge, HULL, 0.4), 1, 6)
+        chrome.draw_box(surf, price, (4, 6, 5), mix(edge, HULL, 0.4), 1, 6)
         if sold:
-            kit.text(surf, "SOLD", price.center, 20, SWARM, True, "center")
+            kit.text(surf, "SOLD", price.center, 20, STEEL_HI, True, "center")
         else:
             kit.text(surf, card["cost"], (price.centerx, price.centery - 10), 26, CRYSTAL if can else ALERT, True, "center")
             kit.text(surf, CURRENCY, (price.centerx, price.centery + 16), 13, MUTED, anchor="center")
         x, w = r.x + 22, price.x - r.x - 40
         kit.text(surf, card["name"], (x, r.y + 16), 20, TEXT, True, max_w=w)
-        kit.para(surf, card["blurb"], (x, r.y + 46), w, 15, (196, 202, 208), lh=19, max_lines=2)
+        kit.para(surf, card["blurb"], (x, r.y + 46), w, 15, (200, 210, 203), lh=19, max_lines=2)
         kit.text(surf, "Refreshes after this run" if sold else card["effect"], (x, r.bottom - 28), 13,
-                 SWARM if sold else (140, 150, 160), max_w=w)
+                 STEEL_HI if sold else (146, 160, 151), max_w=w)
     if app.collective_status:
         kit.text(surf, app.collective_status, L["status"].center, 15, TEXT, True, "center", max_w=L["status"].w)
 
@@ -379,7 +379,7 @@ def draw_settings(app, surf, size):
         kit.text(surf, labels.get(action, action), (r.x + 14, r.centery), 15, TEXT, anchor="midleft", max_w=r.w - 150)
         bound = app.bindings.key_for(action)
         cap = pygame.Rect(r.right - 124, r.y + 4, 116, r.h - 8)
-        chrome.draw_box(surf, cap, (10, 11, 13), SIGNAL if on else STEEL, 1, 4)
+        chrome.draw_box(surf, cap, (4, 6, 5), SIGNAL if on else STEEL, 1, 4)
         kit.text(surf, "PRESS KEY" if on else (bound.upper() if bound else "UNBOUND"), cap.center, 13,
                  SIGNAL if on else (TEXT if bound else ALERT), True, "center", max_w=cap.w - 8)
     if app.settings_status:
@@ -398,7 +398,7 @@ def draw_game_over(r):
     }.get(reason, ("RUN FAILED", (255, 90, 90), "The swarm reached the core."))
     dim(surf, 200)
     p = center_box(pygame.Rect(0, 0, r.WIDTH, r.HEIGHT), 600, 360)
-    chrome.draw_panel(surf, p, HULL, mix(STEEL, color, 0.5), 24, True)
+    chrome.draw_panel(surf, p, HULL, mix(STEEL_HI, color, 0.5), 24, True)
     t = spaced(surf, title, (p.centerx, p.y + 44), 44, color, 4, "midtop")
     chrome.draw_conduit(surf, p.centerx - 140, t.bottom + 14, 280, color)
     kit.text(surf, sub, (p.centerx, t.bottom + 32), 16, MUTED, anchor="midtop")
@@ -406,7 +406,7 @@ def draw_game_over(r):
     stats = [("WAVE", getattr(g, "final_wave", g.round_num), TEXT), ("GOLD", f"${getattr(g, 'final_gold', g.gold)}", kit.GOLD),
              ("TOWERS", len(getattr(g, "towers", []) or []), TEXT)]
     for cell, (label, val, col) in zip(row(pygame.Rect(p.x + 50, p.y + 170, p.w - 100, 80), 3, gap=12), stats):
-        chrome.draw_box(surf, cell, (10, 11, 13), STEEL_LO, 1, 8)
+        chrome.draw_box(surf, cell, (4, 6, 5), STEEL_LO, 1, 8)
         kit.text(surf, val, (cell.centerx, cell.y + 14), 28, col, True, "midtop")
         kit.text(surf, label, (cell.centerx, cell.bottom - 24), 13, MUTED, anchor="midtop")
     if setup is not None and not getattr(setup, "directive_hidden", True):

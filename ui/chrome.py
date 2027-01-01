@@ -10,17 +10,18 @@ CARD_RADIUS = 7
 BORDER = 2
 PANEL_GAP = 6  # space between neighbouring HUD panels
 BORDER_SELECTED = 3
-BORDER_COLOR = (112, 122, 132)
-BORDER_EMPTY = (58, 64, 72)
-SELECT_COLOR = (120, 168, 255)
+BORDER_COLOR = (120, 130, 124)
+BORDER_EMPTY = (44, 70, 54)
+SELECT_COLOR = (70, 235, 120)
 
-VOID = (7, 8, 10)
-HULL = (17, 19, 23)
-PLATE = (27, 30, 36)
-STEEL = (112, 122, 132)
-STEEL_HI = (176, 186, 194)
-STEEL_LO = (52, 58, 66)
-SIGNAL = (110, 165, 255)   # player side
+VOID = (4, 6, 5)
+HULL = (9, 12, 10)
+PLATE = (20, 26, 22)
+STEEL = (112, 124, 116)
+STEEL_HI = (205, 214, 208)
+STEEL_LO = (46, 64, 52)
+SIGNAL = (70, 235, 120)    # interface accent
+SIGNAL_FILL = (18, 78, 42)  # fill behind white text on active controls
 SWARM = (70, 235, 120)     # enemy side
 
 _CACHE = {}
@@ -156,17 +157,60 @@ def greeble(surf, rect, seed, base=(30, 34, 38), glow=None, density=1.0, scale=1
     surf.set_clip(prev)
 
 
-def _panel(w, h, fill, edge, cut, heavy):
+def _texture(w, h, fill, strength, seed=5):
+    """Hull plating faded into a flat fill so text stays readable over it."""
+    def build():
+        t = pygame.Surface((640, 640))
+        greeble(t, t.get_rect(), seed, base=(70, 80, 74), glow=SWARM, density=0.9, scale=0.9)
+        return t
+    tile = cached(("tex", seed), build)
+    s = pygame.Surface((max(1, w), max(1, h)))
+    s.fill(fill)
+    tile.set_alpha(strength)
+    for x in range(0, w, 640):
+        for y in range(0, h, 640):
+            s.blit(tile, (x, y))
+    return s
+
+
+def texture(size, fill=HULL, strength=34):
+    return cached(("texture", tuple(size), tuple(fill), strength), lambda: _texture(size[0], size[1], fill, strength))
+
+
+def draw_textured(surf, rect, fill=HULL, strength=60, edge=STEEL_LO, radius=8):
+    """Chamfered well showing the hull pattern."""
+    rect = pygame.Rect(rect)
+    cut = int(radius * 1.25)
+
+    def build():
+        s = pygame.Surface(rect.size, pygame.SRCALPHA)
+        s.blit(_texture(rect.w, rect.h, fill, strength, 9), (0, 0))
+        frame_card(s, edge, 1, cut)
+        return s
+    surf.blit(cached(("well_tex", rect.size, tuple(fill), strength, tuple(edge), cut), build), rect.topleft)
+    return rect
+
+
+def _panel(w, h, fill, edge, cut, heavy, band):
     s = pygame.Surface((w, h), pygame.SRCALPHA)
     r = s.get_rect()
-    pygame.draw.polygon(s, (4, 5, 6), chamfer(r, cut, 3))
-    pygame.draw.polygon(s, fill, chamfer(r.inflate(-4, -4), cut - 1, 2))
-    _stroke(s, r.inflate(-2, -2), cut, mix(edge, fill, 0.45), 1, 3)
-    _stroke(s, r.inflate(-10, -10), max(2, cut - 3), mix(edge, fill, 0.82), 1, 1)
+    pygame.draw.polygon(s, (2, 3, 2), chamfer(r, cut, 3))
+    inner = r.inflate(-4, -4)
+    body = pygame.Surface((w, h), pygame.SRCALPHA)
+    body.blit(_texture(w, h, fill, 34), (0, 0))
+    if band:
+        body.blit(_texture(w, band, fill, 80, 9), (0, 0))
+        body.fill(mix(SIGNAL, fill, 0.7), (0, band, w, 1))
+    mask = pygame.Surface((w, h), pygame.SRCALPHA)
+    pygame.draw.polygon(mask, (255, 255, 255, 255), chamfer(inner, cut - 1, 2))
+    body.blit(mask, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
+    s.blit(body, (0, 0))
+    _stroke(s, r.inflate(-2, -2), cut, mix(SIGNAL, fill, 0.6), 1, 3)
+    _stroke(s, r.inflate(-10, -10), max(2, cut - 3), mix(edge, fill, 0.8), 1, 1)
     # Heavy brackets on the two square corners, lit bevel on the cut corners.
     k = min(34 if heavy else 20, w // 4, h // 4)
     t = 4 if heavy else 3
-    hi = mix(edge, (255, 255, 255), 0.25)
+    hi = mix(edge, (255, 255, 255), 0.3)
     s.fill(edge, (w - k, 0, k, t))
     s.fill(edge, (w - t, 0, t, k))
     s.fill(edge, (0, h - t, k, t))
@@ -186,13 +230,14 @@ def _panel(w, h, fill, edge, cut, heavy):
     return s
 
 
-def draw_panel(surf, rect, fill=HULL, edge=STEEL, cut=12, heavy=False):
+def draw_panel(surf, rect, fill=HULL, edge=STEEL_HI, cut=12, heavy=False, band=0):
     rect = pygame.Rect(rect)
     if rect.w < 8 or rect.h < 8:
         return rect
     cut = min(cut, rect.h // 3, rect.w // 3)
-    key = ("panel", rect.w, rect.h, tuple(fill), tuple(edge), cut, heavy)
-    surf.blit(cached(key, lambda: _panel(rect.w, rect.h, fill, edge, cut, heavy)), rect.topleft)
+    band = min(band, rect.h)
+    key = ("panel", rect.w, rect.h, tuple(fill), tuple(edge), cut, heavy, band)
+    surf.blit(cached(key, lambda: _panel(rect.w, rect.h, fill, edge, cut, heavy, band)), rect.topleft)
     return rect
 
 

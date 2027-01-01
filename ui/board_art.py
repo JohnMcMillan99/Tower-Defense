@@ -5,10 +5,10 @@ import pygame
 
 from ui import chrome, kit
 
-FLOOR = (12, 13, 16)
-FLOOR_ALT = (15, 17, 20)
-TICK = (54, 60, 68)
-FRAME = (96, 106, 116)
+FLOOR = (11, 13, 12)
+FLOOR_ALT = (14, 17, 15)
+TICK = (52, 66, 57)
+FRAME = (60, 130, 88)
 LANE_EDGE = (170, 108, 60)
 LANE = (72, 48, 34)
 ARROW = (215, 145, 85)

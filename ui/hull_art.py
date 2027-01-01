@@ -210,7 +210,7 @@ def backdrop(size, art=True):
 
 def _well(w, h):
     s = pygame.Surface((w, h))
-    chrome.greeble(s, s.get_rect(), 77, base=(24, 27, 31), glow=(20, 70, 45), density=0.8, scale=1.3)
+    chrome.greeble(s, s.get_rect(), 77, base=(23, 28, 25), glow=(24, 90, 52), density=0.8, scale=1.3)
     s.fill((150, 150, 150), special_flags=pygame.BLEND_RGB_MULT)
     return s
 

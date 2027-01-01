@@ -12,17 +12,17 @@ from ui.text import blit_in
 
 BG = (10, 10, 15)
 PANEL = chrome.HULL
-RAIL = (11, 12, 15)
+RAIL = (4, 6, 5)
 ROW = chrome.PLATE
 ROW_DIRTY = (42, 38, 28)
 TEXT = (220, 220, 220)
-MUTED = (152, 160, 170)
-ACCENT = (52, 92, 160)
+MUTED = (158, 170, 162)
+ACCENT = chrome.SIGNAL_FILL
 EDGE = chrome.STEEL
-ON = (80, 180, 120)
-OFF = (90, 70, 70)
-TRACK = (52, 58, 66)
-FILL = (90, 145, 230)
+ON = (28, 130, 70)
+OFF = (70, 76, 72)
+TRACK = (46, 60, 51)
+FILL = (50, 190, 100)
 HEADER = chrome.HULL
 
 ROW_H = 40
@@ -243,7 +243,7 @@ class DevToolsPanel:
         font, font_s = self._fonts()
 
         menus.dim(surf, 215)
-        chrome.draw_panel(surf, panel, PANEL, EDGE, 16, True)
+        chrome.draw_panel(surf, panel, PANEL, chrome.STEEL_HI, 16, True)
         pygame.draw.rect(surf, RAIL, rail.clip(panel.inflate(-12, -12)))
         pygame.draw.line(surf, chrome.STEEL_LO, (rail.right, rail.top), (rail.right, rail.bottom), 1)
         chrome.draw_conduit(surf, header.left + 16, header.bottom, header.w - 32, chrome.SIGNAL)
@@ -297,7 +297,7 @@ class DevToolsPanel:
             active = i == self.section
             draw_box(surf, r, ACCENT if active else ROW, border=None, width=0, radius=4)
             if active:
-                surf.fill((170, 205, 255), (r.x, r.y + 6, 3, r.h - 8))
+                surf.fill(chrome.SIGNAL, (r.x, r.y + 6, 3, r.h - 8))
             blit_in(surf, font_s, t.title, r, TEXT if active else MUTED, pad=8)
         if self._rail_max_scroll(rail, cat) > 0:
             hint = font_s.render("scroll", True, MUTED)
