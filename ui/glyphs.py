@@ -11,15 +11,15 @@ _SIZE = 32
 # Identity accents (lineage white/brown stay out of these)
 _TOWER_PALETTE = {
     "Neural Processor": ((40, 70, 140), (90, 160, 255)),
-    "Plasma Capacitor": ((30, 90, 40), (80, 220, 120)),
-    "Thermal Regulator": ((120, 50, 20), (230, 130, 50)),
+    "Plasma Capacitor": ((110, 25, 80), (255, 110, 200)),
+    "Thermal Regulator": ((120, 60, 10), (255, 160, 50)),
     "Signal Router": ((70, 30, 110), (190, 110, 255)),
     "Quantum Field Gen": ((90, 80, 20), (255, 210, 60)),
     "Interlink Scanner": ((60, 8, 12), (255, 90, 90)),
     "Nanite Swarm": ((20, 20, 24), (70, 70, 80)),
 }
 
-# Virus silhouettes — match renderer enemy_accents, not tower chip greens
+# Virus silhouettes — match renderer enemy_accents, not tower chip colors
 _ENEMY_PALETTE = {
     "Drone": ((0, 80, 40), (0, 210, 90)),
     "Scout": ((20, 90, 70), (90, 255, 170)),
@@ -62,8 +62,8 @@ def _fallback_tower(name: str, size: int) -> pygame.Surface:
         pygame.draw.line(surf, light, (mid, 10), (mid, size - 8), 2)
         pygame.draw.rect(surf, light, (mid - 3, size - 12, 6, 6))
     elif name == "Plasma Capacitor":
-        pygame.draw.circle(surf, light, (mid, mid), size // 4, 2)
-        pygame.draw.circle(surf, light, (mid, mid), 3)
+        for dx, dy in ((0, -6), (-6, 5), (6, 5)):
+            pygame.draw.circle(surf, light, (mid + dx, mid + dy), 4)
     elif name == "Thermal Regulator":
         pygame.draw.polygon(surf, light, [(mid, 7), (size - 8, size - 8), (8, size - 8)], 2)
     elif name == "Signal Router":
@@ -74,14 +74,15 @@ def _fallback_tower(name: str, size: int) -> pygame.Surface:
         pygame.draw.line(surf, light, (8, 8), (size - 8, size - 8), 1)
         pygame.draw.line(surf, light, (size - 8, 8), (8, size - 8), 1)
     elif name == "Interlink Scanner":
-        # Crosshair inside a broken ring.
-        ring = pygame.Rect(mid - 11, mid - 11, 22, 22)
-        for q in range(4):
-            start = q * math.pi / 2 + 0.4
-            pygame.draw.arc(surf, light, ring, start, start + math.pi / 2 - 0.8, 3)
-        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            pygame.draw.line(surf, light, (mid + dx * 5, mid + dy * 5), (mid + dx * 12, mid + dy * 12), 3)
-        pygame.draw.circle(surf, (255, 220, 220), (mid, mid), 3)
+        # Broadcast antenna: a mast sending arcs to both sides.
+        c = (mid, 13)
+        pygame.draw.polygon(surf, light, [c, (mid - 5, 26), (mid + 5, 26)], 2)
+        pygame.draw.line(surf, light, c, (mid, 26), 2)
+        pygame.draw.circle(surf, (255, 220, 220), c, 3)
+        for r in (6, 10):
+            for side in (1, -1):
+                pts = [(c[0] + side * r * math.cos(a / 10), c[1] + r * math.sin(a / 10)) for a in range(-8, 9, 2)]
+                pygame.draw.lines(surf, light, False, pts, 2)
     else:
         pygame.draw.lines(surf, light, True, [(mid, 6), (size - 8, 12), (size - 10, size - 8), (10, size - 8), (8, 12)], 2)
     return surf

@@ -4,6 +4,7 @@ import json
 from datetime import datetime
 from models.tower import Tower
 from data.upgrades import UPGRADE_DEFS
+from ui import shot_fx
 from ui.swarm_fx import SwarmFXManager
 from ui.tower_art import HIGHLIGHT, border_color, draw_tower_art, hybrid_parents
 from ui.layout import UILayout
@@ -132,16 +133,16 @@ class Renderer:
 
         self.tower_colors = {
             "Neural Processor": (70, 130, 255),
-            "Plasma Capacitor": (100, 255, 100),
-            "Thermal Regulator": (220, 120, 60),
+            "Plasma Capacitor": (255, 90, 190),
+            "Thermal Regulator": (255, 145, 30),
             "Signal Router": (200, 100, 255),
             "Quantum Field Gen": (255, 200, 50),
             "Interlink Scanner": (240, 45, 50),
             "Nanite Swarm": (40, 40, 45),
-            "Thermal Plasma Core": (255, 140, 80),
-            "Cortex Assimilator": (120, 180, 255),
+            "Thermal Plasma Core": (255, 125, 90),
+            "Cortex Assimilator": (165, 110, 225),
             "Thermal Router": (230, 140, 200),
-            "Quantum Burst Engine": (200, 230, 80),
+            "Quantum Burst Engine": (255, 170, 150),
             "Neural Field Generator": (100, 180, 200),
         }
 
@@ -332,6 +333,7 @@ class Renderer:
         self._draw_towers()
         self._draw_placement_ghost()
         self._draw_enemies()
+        self._draw_plasma_orbs(frame)
         self._flush_combat_pops()
         self._draw_latch_effects()
         self._draw_latch_status()
@@ -1466,8 +1468,7 @@ class Renderer:
         fill_a = 90 if strong else 55
         border_a = 210 if strong else 150
         if getattr(tower, "fire_type", None) == "Scan":
-            fill_a = 45 if strong else 28  # keep red marks readable over a wide red area
-            base = (150, 40, 45) if strong else (100, 30, 35)
+            fill_a = 30 if strong else 18  # keep red marks readable over a wide red area
         return (*base, fill_a), (*base, border_a)
 
     def _draw_hit_tiles(self, tiles, fill, border, width=2):
@@ -1480,11 +1481,23 @@ class Renderer:
             self.screen.blit(layer, rect.topleft)
             pygame.draw.rect(self.screen, border[:3], rect, max(1, int(width * self.zoom_level)))
 
+    def _cell_rects(self, tiles):
+        """Edge-to-edge rects so neighbouring tiles join without seams."""
+        out = {}
+        for gx, gy in tiles:
+            x0, y0 = self.world_to_screen(gx, gy)
+            x1, y1 = self.world_to_screen(gx + 1, gy + 1)
+            out[(gx, gy)] = pygame.Rect(int(x0), int(y0), int(x1) - int(x0), int(y1) - int(y0))
+        return out
+
     def _draw_tower_hit_shape(self, tower, origin=None, strong=False):
         if tower is None or tower.hit_shape_kind() == "none":
             return
         tiles = tower.hit_tiles(self.game.width, self.game.height, origin=origin, path=self.game.path)
         fill, border = self._overlay_colors(tower, strong=strong)
+        if tower.fire_type == "Scan":
+            shot_fx.draw_outline(self.screen, self._cell_rects(tiles), fill, border, 2 if strong else 1)
+            return
         self._draw_hit_tiles(tiles, fill, border, width=2 if strong else 1)
         if tower.hit_shape_kind() == "tile" and len(tiles) > 1:
             pygame.draw.rect(self.screen, (245, 220, 255), self._tile_rect(*tiles[0]), max(2, int(3 * self.zoom_level)))
@@ -1647,6 +1660,10 @@ class Renderer:
             if locked:
                 self._draw_lock_beam(t, max(0, age))
                 continue
+            if style == "scan_pulse":
+                if 0 <= age < shot_fx.SCAN_FRAMES:
+                    self._draw_scan_pulse(t, age)
+                continue
             if not style or age >= 18:
                 continue
             if style == "flame_beam" or t.fire_type == "DirectionalBeam":
@@ -1654,10 +1671,6 @@ class Renderer:
                     tx, ty = self._tower_center(t)
                     exx, eyy = self._tile_center(*t.last_shot_target)
                     self._draw_flame_beam(tx, ty, exx, eyy, age, frame)
-            elif style == "burst" or t.fire_type == "Ball":
-                self._draw_burst_marks(t, age)
-            elif style == "scan_pulse":
-                self._draw_scan_pulse(t, age)
             elif style == "tile_pulse" or t.fire_type == "Track":
                 self._draw_tile_pulse(t, age)
                 chain_age = int(frame) - int(getattr(t, "last_chain_frame", -100))
@@ -1678,16 +1691,17 @@ class Renderer:
         pygame.draw.line(self.screen, col[:3], (tx, ty), (exx, eyy), width)
         pygame.draw.circle(self.screen, col[:3], (int(exx), int(eyy)), max(4, width + 2), 2)
 
-    def _draw_burst_marks(self, tower, age):
-        color = self.tower_colors.get(tower.base_type, (100, 255, 100))
-        fade = max(40, 220 - age * 10)
-        radius = max(6, int((12 - age // 3) * self.zoom_level))
-        for pos in list(getattr(tower, "last_shot_targets", None) or []):
-            if not pos:
+    def _draw_plasma_orbs(self, frame):
+        """Drawn over enemies so the split and the impacts stay visible."""
+        for t in self.game.towers:
+            if getattr(t, "last_shot_style", None) != "burst":
                 continue
-            cx, cy = self._tile_center(*pos)
-            pygame.draw.circle(self.screen, color, (int(cx), int(cy)), radius, 2)
-            pygame.draw.circle(self.screen, color, (int(cx), int(cy)), max(2, radius // 3))
+            volley = shot_fx.plasma_volley(t, int(frame))
+            if volley is None:
+                continue
+            age, tiles = volley
+            shot_fx.draw_plasma(self.screen, self._tower_center(t), [self._tile_center(*p) for p in tiles], age,
+                                self.tower_colors.get(t.base_type, (255, 90, 190)), self.TILE * self.zoom_level)
 
     def _live_track_tile(self, tower):
         """Aimed adjacent tile the Track shot hits. Ignore a stale or off-board mark."""
@@ -1712,17 +1726,10 @@ class Renderer:
         pygame.draw.rect(self.screen, color, pulse, max(2, int(3 * self.zoom_level)))
 
     def _draw_scan_pulse(self, tower, age):
-        """Expanding red ring from the Scanner and a lock line to each marked enemy."""
-        color = self.tower_colors.get(tower.base_type, (240, 45, 50))
-        tx, ty = (int(v) for v in self._tower_center(tower))
-        reach = self.TILE * self.zoom_level * min(4, max(1, tower.range))
-        radius = max(4, int(reach * (age + 2) / 20))
-        layer = pygame.Surface((radius * 2 + 6, radius * 2 + 6), pygame.SRCALPHA)
-        pygame.draw.circle(layer, (*color, max(0, 200 - age * 10)), (radius + 3, radius + 3), radius, max(2, int(3 * self.zoom_level)))
-        self.screen.blit(layer, (tx - radius - 3, ty - radius - 3))
-        if age < 12:
-            for pos in tower.last_shot_targets or []:
-                pygame.draw.line(self.screen, color, (tx, ty), self._tile_center(*pos), max(1, int(2 * self.zoom_level)))
+        """Sweep across the Scanner's live range. Targets show only through their debuff."""
+        tiles = tower.hit_tiles(self.game.width, self.game.height)
+        shot_fx.draw_scan_sweep(self.screen, self._cell_rects(tiles), self._tower_center(tower), (int(tower.range) + 1) * self.TILE * self.zoom_level, age,
+                                self.tower_colors.get(tower.base_type, shot_fx.SCAN_RED))
 
     def _draw_chain(self, tower, age):
         """Zigzag current running along the path from the Router's aimed tile."""
@@ -1935,19 +1942,13 @@ class Renderer:
         cx, cy = int(center[0]), int(center[1])
         radius = max(8, size // 2 + 3)
         if "mark" in marks:
-            # Red ring with crosshair ticks, outside the shield and slow rings.
-            r = max(radius, int(size * 0.62)) + 5
-            pygame.draw.circle(self.screen, (10, 10, 14), (cx, cy), r + 1, 5)
-            pygame.draw.circle(self.screen, (255, 50, 55), (cx, cy), r, 3)
-            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                pygame.draw.line(self.screen, (255, 50, 55), (cx + dx * (r - 4), cy + dy * (r - 4)), (cx + dx * (r + 5), cy + dy * (r + 5)), 3)
+            shot_fx.draw_debuff(self.screen, (cx, cy), size, enemy.debuffs["mark"], "jam" in enemy.debuffs)
         if "slow" in marks:
-            pygame.draw.circle(self.screen, (180, 90, 255), (cx, cy), radius, 2)
-            pygame.draw.polygon(
-                self.screen,
-                (200, 140, 255),
-                [(cx - 5, cy + radius - 1), (cx + 5, cy + radius - 1), (cx, cy + radius + 6)],
-            )
+            # Slow comes from the Scanner, so it shares that red.
+            top = cy + radius - 2
+            arrow = [(cx - 6, top), (cx + 6, top), (cx, top + 8)]
+            pygame.draw.polygon(self.screen, (255, 90, 90), arrow)
+            pygame.draw.polygon(self.screen, (10, 10, 14), arrow, 1)
         if "stun" in marks:
             pygame.draw.circle(self.screen, (255, 220, 70), (cx, cy), radius + (4 if "slow" in marks else 0), 2)
             for dx, dy in ((0, -radius - 6), (5, -radius - 2), (-5, -radius - 2)):
