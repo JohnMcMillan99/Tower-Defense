@@ -3,6 +3,7 @@ from __future__ import annotations
 
 CURRENT_PLAY_SPEED = 1.5
 DEFAULT_SIM_SPEED = 1.0
+SIM_FPS = 40  # simulation frames per second at 1x
 SPEED_CHOICES = (0.5, 1.0, 1.5)
 
 

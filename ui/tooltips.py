@@ -134,3 +134,25 @@ INSPECTOR_UPGRADE_HINT = "Pick an upgrade from Loot, then click this tower"
 def applied_upgrade_tooltip_lines(upgrade_id) -> list[str]:
     """Hover text for an upgrade already on a tower."""
     return loot_tooltip_lines(upgrade_id)[:-1]
+
+
+def damage_row_tooltip_lines(row, live) -> list[str]:
+    """Full name and detail for one damage panel row."""
+    t = row["tower"]
+    when = "This wave" if live else "Last wave"
+    purity = f"{t.calculate_purity()}%" if t.merge_generation >= 1 else "-"
+    lines = [
+        str(t.get_display_name()),
+        f"{when}: {row['damage']} dmg ({row['share'] * 100:.0f}%)",
+        f"{row['dps']:.1f} DPS · {row['kills']} kills",
+        f"{t.base_type} | {t.fire_type} @({t.x},{t.y})",
+        f"D:{t.dmg} R:{listed_range(tower=t)} FR:{t.fire_rate}",
+        f"Heat {t.heat:.1f}/{t.max_heat:.0f}  CD:{t.cooldown}",
+        f"T{t.merge_generation} Purity:{purity} ${t.gold_invested}",
+    ]
+    if t.fire_rate > 0 and t.fire_type not in ("Radius", "Spawner", "Beam", "TargetBeam"):
+        from core.sim_clock import SIM_FPS
+        lines.append(f"Paper DPS~{t.dmg * SIM_FPS / t.fire_rate:.1f}")
+    for uid in t.upgrades:
+        lines.append(f"+ {UPGRADE_DEFS.get(uid, {}).get('name', uid)}")
+    return lines

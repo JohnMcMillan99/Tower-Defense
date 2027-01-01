@@ -10,7 +10,8 @@ from ui.glyphs import blit_glyph, ordered_composition_names
 from ui.chrome import BORDER, BORDER_COLOR, RADIUS, draw_box, draw_card
 from ui.flex import CARD_PAD, TEXT_PAD, header_and_body, inset
 from ui.text import blit_in, blit_wrapped, ellipsize, wrap_lines
-from ui.tooltips import INSPECTOR_UPGRADE_HINT, applied_upgrade_tooltip_lines, inspector_job, listed_range, loot_tooltip_lines, tower_tooltip_lines
+from ui.damage_panel import TOP_N as DAMAGE_TOP_N, compact, damage_snapshot
+from ui.tooltips import damage_row_tooltip_lines, INSPECTOR_UPGRADE_HINT, applied_upgrade_tooltip_lines, inspector_job, listed_range, loot_tooltip_lines, tower_tooltip_lines
 from core.milestone_draft import draft_is_open, offer_label
 from config import log_debug, HUD_CONFIG
 
@@ -363,6 +364,14 @@ class Renderer:
 
     def _inspector_tooltip_lines(self, mx, my):
         mode = getattr(self.game, "inspector_mode", None)
+        if mode == "stats":
+            body = self._damage_body_rect()
+            if body.collidepoint(mx, my):
+                snap = damage_snapshot(self.game)
+                for rect, row in self._damage_row_rects(snap):
+                    if rect.collidepoint(mx, my):
+                        return damage_row_tooltip_lines(row, snap["live"])
+            return None
         tower = getattr(self.game, "inspector_tower", None)
         if mode == "tower" and tower is not None:
             area = self.layout.inspector_tower_text_rect(tower)
@@ -876,49 +885,29 @@ class Renderer:
     def tower_stats_close_rect(self):
         return self.layout.inspector_close_rect()
 
-    def _tower_stats_lines_for_tower(self, t, total_last_damage, dur_frames):
-        lines = []
-        dname = t.get_display_name() if hasattr(t, "get_display_name") else t.base_type
-        lines.append(f"{dname} @({t.x},{t.y})")
-        lines.append(f"{t.base_type} | {t.fire_type}")
-        rng = listed_range(tower=t)
-        lines.append(f"D:{t.dmg} R:{rng} FR:{t.fire_rate}")
-        lines.append(f"Heat {t.heat:.1f}/{t.max_heat:.0f}  CD:{t.cooldown}")
-        purity_s = f"{t.calculate_purity()}%" if t.merge_generation >= 1 else "-"
-        lines.append(f"T{t.merge_generation} Purity:{purity_s} ${t.gold_invested}")
-        if dur_frames > 0:
-            dps = t.damage_dealt_last_wave * 60.0 / max(1, dur_frames)
-            lines.append(f"LastW: {t.damage_dealt_last_wave} dmg  DPS~{dps:.1f}")
-        else:
-            lines.append("LastW: -  DPS: -")
-        lines.append(f"Kills L/W:{t.kills_last_wave}  Now:{t.damage_dealt_this_wave}d/{t.kills_this_wave}k")
-        if total_last_damage > 0:
-            pct = 100.0 * t.damage_dealt_last_wave / total_last_damage
-            lines.append(f"Share last W: {pct:.0f}%")
-        if t.fire_rate > 0 and t.fire_type not in ("Radius", "Spawner", "Beam", "TargetBeam"):
-            paper = t.dmg * 60.0 / t.fire_rate
-            lines.append(f"Paper DPS~{paper:.1f} (60fps)")
-        for uid in t.upgrades[:4]:
-            nm = UPGRADE_DEFS.get(uid, {}).get("name", uid)
-            lines.append(f"+ {nm}"[:24])
-        if len(t.upgrades) > 4:
-            lines.append(f"+ {len(t.upgrades) - 4} more")
-        return lines
+    DAMAGE_HEADER_H = 38
+    DAMAGE_ROW_H = 28
+
+    def _damage_body_rect(self):
+        inner = self.layout.inspector_content_rect()
+        return pygame.Rect(inner.x, inner.y + self.DAMAGE_HEADER_H, inner.w, max(0, inner.h - self.DAMAGE_HEADER_H))
 
     def _tower_stats_content_height(self):
-        towers = sorted(self.game.towers, key=lambda t: (t.y, t.x))
-        dur = getattr(self.game, "last_wave_duration_frames", 0)
-        total_ld = sum(t.damage_dealt_last_wave for t in towers)
-        h = 14 * 2 + 4
-        for t in towers:
-            h += len(self._tower_stats_lines_for_tower(t, total_ld, dur)) * 14 + 6
-        return h
+        return min(len(self.game.towers), DAMAGE_TOP_N) * self.DAMAGE_ROW_H
 
     def tower_stats_max_scroll(self):
         if self.game.inspector_mode != "stats":
             return 0
-        inner = self.layout.inspector_content_rect()
-        return max(0, self._tower_stats_content_height() - inner.height)
+        return max(0, self._tower_stats_content_height() - self._damage_body_rect().h)
+
+    def _damage_row_rects(self, snap):
+        body = self._damage_body_rect()
+        total = len(snap["rows"]) * self.DAMAGE_ROW_H
+        scroll = max(0, min(max(0, total - body.h), int(self.game.inspector_scroll or 0)))
+        return [
+            (pygame.Rect(body.x, body.y - scroll + i * self.DAMAGE_ROW_H, body.w - 8, self.DAMAGE_ROW_H), row)
+            for i, row in enumerate(snap["rows"])
+        ]
 
     def _draw_right_panel(self):
         """Draw the right panel with game stats and controls."""
@@ -1273,34 +1262,55 @@ class Renderer:
             y += 16
 
     def _draw_inspector_stats(self, content):
-        max_s = self.tower_stats_max_scroll()
-        self.game.inspector_scroll = max(0, min(max_s, self.game.inspector_scroll))
+        """Top towers by damage, each with an icon and a share bar."""
+        self.game.inspector_scroll = max(0, min(self.tower_stats_max_scroll(), self.game.inspector_scroll))
+        snap = damage_snapshot(self.game)
+        muted = (160, 160, 180)
+        title = "This wave" if snap["live"] else "Last wave"
+        self.screen.blit(self.font_s.render(title, True, self.TEXT), (content.x, content.y))
+        total = self.font_s.render(f"{compact(snap['total'])} dmg", True, self.TEXT)
+        self.screen.blit(total, (content.right - 8 - total.get_width(), content.y))
+        shown = len(snap["rows"])
+        count = f"Top {shown} of {snap['count']} towers" if snap["count"] > shown else f"{snap['count']} tower{'s' if snap['count'] != 1 else ''}"
+        self.screen.blit(self.font_s.render(count, True, muted), (content.x, content.y + 17))
 
-        towers = sorted(self.game.towers, key=lambda t: (t.y, t.x))
-        dur = self.game.last_wave_duration_frames
-        total_ld = sum(t.damage_dealt_last_wave for t in towers)
+        body = self._damage_body_rect()
+        if not snap["rows"]:
+            self.screen.blit(self.font_s.render("No towers on map.", True, muted), body.topleft)
+            return
 
+        mouse = pygame.mouse.get_pos()
         prev_clip = self.screen.get_clip()
-        self.screen.set_clip(content)
-        y = content.y - self.game.inspector_scroll
-        x = content.x + 2
+        self.screen.set_clip(body)
+        for rect, row in self._damage_row_rects(snap):
+            if rect.bottom <= body.y or rect.y >= body.bottom:
+                continue
+            t = row["tower"]
+            color = self.tower_colors.get(t.base_type, (150, 150, 150))
+            bar_color = (80, 255, 80) if t.base_type == "Nanite Swarm" else color
+            if body.collidepoint(mouse) and rect.collidepoint(mouse):
+                pygame.draw.rect(self.screen, (44, 46, 64), rect, border_radius=4)
+            icon = pygame.Rect(rect.x + 2, rect.y + 3, 22, 22)
+            pygame.draw.rect(self.screen, color, icon)
+            blit_glyph(self.screen, t.base_type, icon, pad=2, valign="center")
+            pygame.draw.rect(self.screen, self._tower_border_color(t), icon, 1)
 
-        blit_in(self.screen, self.font_s, f"Count: {len(towers)}", pygame.Rect(x, y, content.w - 4, 14), self.TEXT, pad=0)
-        y += 14
-        blit_in(self.screen, self.font_s, f"Total last wave dmg: {total_ld}", pygame.Rect(x, y, content.w - 4, 14), self.TEXT, pad=0)
-        y += 18
-
-        if not towers:
-            blit_in(self.screen, self.font_s, "No towers on map.", pygame.Rect(x, y, content.w - 4, 14), (160, 160, 180), pad=0)
-
-        for t in towers:
-            for line in self._tower_stats_lines_for_tower(t, total_ld, dur):
-                if y + 14 > content.y and y < content.bottom:
-                    blit_in(self.screen, self.font_s, line, pygame.Rect(x, y, content.w - 4, 14), self.TEXT, pad=0)
-                y += 14
-            y += 6
-
+            x = icon.right + 6
+            tier = self.font_s.render(f"T{t.merge_generation}", True, bar_color)
+            self.screen.blit(tier, (x, rect.y + 1))
+            dmg = self.font_s.render(compact(row["damage"]), True, self.TEXT)
+            self.screen.blit(dmg, (x + max(26, tier.get_width() + 6), rect.y + 1))
+            share = self.font_s.render(f"{row['share'] * 100:.0f}%", True, self.TEXT)
+            self.screen.blit(share, (rect.right - 2 - share.get_width(), rect.y + 1))
+            dps = self.font_s.render(f"{compact(row['dps'])}/s", True, (170, 200, 230))
+            self.screen.blit(dps, (rect.right - 44 - dps.get_width(), rect.y + 1))
+            track = pygame.Rect(x, rect.y + 19, rect.right - 2 - x, 6)
+            pygame.draw.rect(self.screen, (50, 52, 68), track, border_radius=3)
+            fill = int(round(track.w * row["share"]))
+            if row["damage"] > 0:
+                pygame.draw.rect(self.screen, bar_color, (track.x, track.y, max(3, fill), track.h), border_radius=3)
         self.screen.set_clip(prev_clip)
+        self._draw_scrollbar(body, len(snap["rows"]) * self.DAMAGE_ROW_H, self.game.inspector_scroll)
 
     def _draw_grid(self):
         """Draw the game grid."""
@@ -1644,6 +1654,16 @@ class Renderer:
             )
         self.screen.blit(surf, (min_x, min_y))
 
+    @staticmethod
+    def _tower_border_color(t):
+        """White for pure, brown for hybrid, green for egrem, light blue for base."""
+        merge_type = t.get_merge_type() if hasattr(t, "get_merge_type") else "base"
+        return {
+            "pure": (255, 255, 255),
+            "hybrid": (160, 110, 60),
+            "egrem": (80, 255, 80),
+        }.get(merge_type, (220, 220, 255))
+
     def _draw_towers(self):
         """Draw towers on the grid."""
         for t in self.game.towers:
@@ -1660,17 +1680,7 @@ class Renderer:
                 border = (100, 255, 100) if can else (255, 100, 100)
                 pygame.draw.rect(self.screen, border, r, max(2, int(4 * self.zoom_level)))
             else:
-                # Use merge type to determine border color
-                merge_type = t.get_merge_type()
-                if merge_type == "pure":
-                    border_color = (255, 255, 255)  # white for pure
-                elif merge_type == "hybrid":
-                    border_color = (160, 110, 60)  # brown for hybrid
-                elif merge_type == "egrem":
-                    border_color = (80, 255, 80)  # green for egrem
-                else:
-                    border_color = (220, 220, 255)  # light blue for base
-                pygame.draw.rect(self.screen, border_color, r, max(1, int(2 * self.zoom_level)))
+                pygame.draw.rect(self.screen, self._tower_border_color(t), r, max(1, int(2 * self.zoom_level)))
 
             if t.fire_type == "Radius":
                 self._draw_tower_hit_shape(t, strong=False)
