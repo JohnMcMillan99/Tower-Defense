@@ -3,9 +3,9 @@ import asyncio
 import sys
 import pygame
 from core.app import App
-from config import log_debug
+from config import GAME_TITLE, log_debug
 
-parser = argparse.ArgumentParser(description="Tower Defense 3: Borg Assimilation")
+parser = argparse.ArgumentParser(description=GAME_TITLE)
 parser.add_argument("--minimal", action="store_true", help="Use minimal mode (reduced features)")
 args = parser.parse_args()
 FEATURE_MODE = "minimal" if args.minimal else "full"

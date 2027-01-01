@@ -17,6 +17,7 @@ class UILayout:
     SHOP_H = 156
     BENCH_H = 128
     PANEL_RIGHT_W = 280
+    PANEL_LEFT_W = 256  # damage dock
 
     # Top-row column split (shop : map tiles)
     TOP_SHOP_RATIO = 5
@@ -69,6 +70,7 @@ class UILayout:
         if viewport is not None:
             self.viewport = viewport
         self._size_hud_bands()
+        self.dock_w = self.PANEL_LEFT_W if getattr(game, "tower_stats_open", True) is not False else 0
         if self.viewport:
             from config import DISPLAY_CONFIG
             vw, vh = self.viewport
@@ -77,7 +79,7 @@ class UILayout:
             self.GRID_W = max(1, self.WIDTH - self.PANEL_RIGHT_W)
             avail_h = max(1, self.HEIGHT - self.SHOP_H - self.BENCH_H)
             margin = 16  # room for the board housing
-            tile_w = max(1, self.GRID_W - margin) // max(1, int(game.width))
+            tile_w = max(1, self.GRID_W - self.dock_w - margin) // max(1, int(game.width))
             tile_h = max(1, avail_h - margin) // max(1, int(game.height))
             lo = int(DISPLAY_CONFIG.get("min_tile", 16))
             hi = int(DISPLAY_CONFIG.get("max_tile", 56))
@@ -88,12 +90,12 @@ class UILayout:
                 self.TILE = max(1, fitted)
         else:
             self.TILE = type(self).TILE
-            self.GRID_W = game.width * self.TILE
+            self.GRID_W = self.dock_w + game.width * self.TILE
             self.WIDTH = self.GRID_W + self.PANEL_RIGHT_W
             self.HEIGHT = self.SHOP_H + self.BENCH_H + game.height * self.TILE
         self.grid_y = self.SHOP_H + self.BENCH_H
-        # The board sits centered in the space under the HUD.
-        self.board_x = max(0, (self.GRID_W - int(game.width) * self.TILE) // 2)
+        # The board sits centered in the space under the HUD, between the side docks.
+        self.board_x = self.dock_w + max(0, (self.GRID_W - self.dock_w - int(game.width) * self.TILE) // 2)
         self.board_y = self.grid_y + max(0, (self.HEIGHT - self.grid_y - int(game.height) * self.TILE) // 2)
 
         total = self.TOP_SHOP_RATIO + self.TOP_MAP_RATIO
@@ -240,6 +242,18 @@ class UILayout:
     def upgrade_bench_region(self):
         return pygame.Rect(-100, -100, 1, 1)
 
+    def board_area(self):
+        """Free space the board is centered in."""
+        return pygame.Rect(self.dock_w, self.grid_y, max(1, self.GRID_W - self.dock_w), max(1, self.HEIGHT - self.grid_y))
+
+    def stats_dock_rect(self):
+        if not self.dock_w:
+            return pygame.Rect(-100, -100, 0, 0)
+        return pygame.Rect(0, self.grid_y, self.dock_w, max(80, self.HEIGHT - self.grid_y))
+
+    def stats_content_rect(self):
+        return header_and_body(self.stats_dock_rect())[1]
+
     def core_rail_rect(self):
         return pygame.Rect(self.GRID_W, 0, self.PANEL_RIGHT_W, self._core_rows(self.show_spl())["actions"].bottom + PAD)
 
@@ -351,8 +365,8 @@ class UILayout:
     def inspector_tab_rects(self):
         outer = self.inspector_rect()
         header, _body = header_and_body(outer, header_h=26, pad=6, gap=4)
-        cells = row(header, 3, gap=4)
-        return {"tower": cells[0], "enemy": cells[1], "stats": cells[2]}
+        cells = row(header, 2, gap=4)
+        return {"tower": cells[0], "enemy": cells[1]}
 
     def inspector_content_rect(self):
         return self._inspector_body(self.inspector_rect())

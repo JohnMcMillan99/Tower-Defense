@@ -1,4 +1,4 @@
-"""Ranked damage panel in the Stats tab."""
+"""Ranked damage panel docked left of the board."""
 import pygame
 
 from core.game import Game
@@ -48,7 +48,6 @@ def test_panel_draws_scrolls_and_hovers():
     renderer = Renderer(game)
     renderer.screen = pygame.Surface((1280, 640))
     renderer.update_dimensions()
-    game.open_inspector("stats")
     renderer.draw(10)
     assert renderer.tower_stats_max_scroll() > 0
     rect, row = renderer._damage_row_rects(damage_snapshot(game))[0]

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pygame
 
-from config import play_rules, wave_is_live
+from config import GAME_TITLE, play_rules, wave_is_live
 from core.bindings import BindingsStore, default_bindings_path
 from core.display import SIZE_CHOICES, DisplayStore, default_display_path, desktop_size, resolve_mode
 from core.checkpoint import restore_run, snapshot_run
@@ -86,7 +86,7 @@ class App:
             web_mode=self.web_mode,
         )
         self._menu_surface = pygame.display.set_mode(size or (MENU_W, MENU_H), flags)
-        pygame.display.set_caption("Tower Defense 3: Borg Assimilation")
+        pygame.display.set_caption(GAME_TITLE)
 
     def apply_display(self):
         """Recreate the window from the saved mode and refit the live layout."""
@@ -100,7 +100,7 @@ class App:
             web_mode=self.web_mode,
         )
         surf = pygame.display.set_mode(size or (MENU_W, MENU_H), flags)
-        pygame.display.set_caption("Tower Defense 3: Borg Assimilation")
+        pygame.display.set_caption(GAME_TITLE)
         if self.screen_id == SCREEN_IN_RUN and self.renderer is not None:
             self.renderer.screen = surf
             self.renderer._display_flags = flags

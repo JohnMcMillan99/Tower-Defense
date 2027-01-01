@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import pygame
 
+from config import GAME_TITLE
 from core.bindings import ACTION_META
 from core.collective import CURRENCY, ensure_shop, shop_offerings
 from core.display import SIZE_CHOICES
@@ -175,7 +176,7 @@ def _shell(app, surf, kicker, title, sub):
     c = column(surf.get_size())
     spaced(surf, kicker, (c.x + 4, c.y + 6), 14, SWARM, 4)
     size = 46
-    while size > 28 and (kit.font(size, True).size(title)[0] + 3 * len(title)) > c.w:
+    while size > 16 and (kit.font(size, True).size(title)[0] + 3 * len(title)) > c.w:
         size -= 2
     t = spaced(surf, title, (c.x + 2, c.y + 34), size, (240, 244, 244), 3)
     chrome.draw_conduit(surf, c.x + 4, t.bottom + 14, c.w - 8, SWARM)
@@ -192,7 +193,7 @@ def _plural(n, word):
 
 def draw_main(app, surf):
     size, live = surf.get_size(), _live(app)
-    _shell(app, surf, "TOWER DEFENSE 3", "BORG ASSIMILATION", "Hold the circuit. The swarm adapts.")
+    _shell(app, surf, "TOWER DEFENSE", GAME_TITLE.upper(), "Hold the circuit. The swarm adapts.")
     body = _console(size).inflate(-40, -40)
     section(surf, "SELECT SAVE SLOT", (body.x, body.y + 2), body.w)
     for i, r in enumerate(slot_rects(size)):
@@ -217,7 +218,7 @@ def draw_main(app, surf):
 
 def draw_run_select(app, surf):
     size, live = surf.get_size(), _live(app)
-    _shell(app, surf, "BORG ASSIMILATION", "RUN SELECT", f"Save slot {app.slot + 1}")
+    _shell(app, surf, GAME_TITLE.upper(), "RUN SELECT", f"Save slot {app.slot + 1}")
     p = app.save_store.profile(app.slot)
     body = _console(size).inflate(-40, -40)
     stats = (("RUNS", p.runs_played, TEXT), ("WINS", p.runs_won, TEXT), ("UNLOCKS", len(p.unlock_ids or []), TEXT),

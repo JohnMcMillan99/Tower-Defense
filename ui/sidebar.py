@@ -87,7 +87,7 @@ def draw_core(r):
         toggle(surf, hud[key], label, bool(HUD_CONFIG.get(cfg, True)))
     toggle(surf, L.radius_toggle_rect(show_spl=show_spl), "Range", bool(getattr(game, "show_tower_radius", False)))
     toggle(surf, auto, "Auto", bool(game.auto_mode))
-    toggle(surf, L.stats_toggle_rect(), "Stats", game.inspector_mode == "stats")
+    toggle(surf, L.stats_toggle_rect(), "Stats", game.tower_stats_open)
     button(surf, menu, "Menu")
 
 

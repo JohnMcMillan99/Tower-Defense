@@ -8,6 +8,7 @@ from core.game import Game
 from core.sort_directives import list_directives
 from models.tower import Tower
 from ui import menus
+from ui.damage_panel import damage_snapshot
 from ui.events import EventHandler
 from ui.renderer import Renderer
 
@@ -25,7 +26,7 @@ def _renderer(size):
 
 def _assert_centered(game, r):
     L = r.layout
-    left, right = L.board_x, L.GRID_W - (L.board_x + game.width * L.TILE)
+    left, right = L.board_x - L.dock_w, L.GRID_W - (L.board_x + game.width * L.TILE)
     top, bottom = L.board_y - L.grid_y, L.HEIGHT - (L.board_y + game.height * L.TILE)
     assert min(left, right, top, bottom) >= 0
     assert abs(left - right) <= 1 and abs(top - bottom) <= 1
@@ -42,7 +43,7 @@ def test_board_is_centered_before_and_after_expansion(size):
 
 def test_clicks_follow_the_centered_board():
     game, r = _renderer((1280, 720))
-    assert r.layout.board_x > 0
+    assert r.layout.board_x > r.layout.dock_w > 0
     game.bench[0] = Tower(0, 0, "Neural Processor")
     game.selected_tower = 0
     ev = EventHandler(game, r)
@@ -86,3 +87,29 @@ def test_game_over_draws(reason):
     game, r = _renderer((1280, 720))
     game.game_over, game.run_over_reason, game.final_wave, game.final_gold = True, reason, 9, 30
     r.draw(5)
+
+
+def test_title_comes_from_one_constant():
+    from config import GAME_TITLE
+    assert GAME_TITLE and "borg" not in GAME_TITLE.lower() and "assimilation" not in GAME_TITLE.lower()
+
+
+def test_damage_dock_works_beside_an_open_inspector(monkeypatch):
+    game, r = _renderer((1280, 720))
+    game.towers = [Tower(i, 0, "Neural Processor") for i in range(10)]
+    ev = EventHandler(game, r)
+    game.open_inspector("tower", game.towers[0])
+    r.draw(5)
+    pos = r._damage_row_rects(damage_snapshot(game))[1][0].center
+    assert r.layout.stats_dock_rect().collidepoint(pos)
+    monkeypatch.setattr(pygame.mouse, "get_pos", lambda: pos)
+    assert r._hover_tooltip_lines()
+    ev._handle_left_click(*pos, 6)
+    assert r.stats_highlight() is not None and game.inspector_mode == "tower"
+    r.screen = pygame.Surface((1280, 600))
+    r.update_dimensions()
+    pos = r._damage_body_rect().center
+    ev._handle_mousewheel(pygame.event.Event(pygame.MOUSEWHEEL, x=0, y=-1))
+    assert game.tower_stats_scroll > 0 and game.inspector_scroll == 0
+    ev._handle_left_click(*r.layout.stats_toggle_rect().center, 7)
+    _assert_centered(game, r)

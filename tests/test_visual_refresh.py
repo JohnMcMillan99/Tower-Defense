@@ -84,7 +84,7 @@ def test_guide_keeps_waves_and_fits_every_size(board, monkeypatch, mode):
         for intel in (0, 30, 60, 100):
             game.intel = intel
             for opened in (False, True):
-                game.open_inspector("stats") if opened else game.close_inspector()
+                game.open_inspector("enemy") if opened else game.close_inspector()
                 seen.clear()
                 r._draw_right_panel()
                 if r.layout.inspector_covers_guide():
@@ -99,7 +99,9 @@ def test_sidebar_controls_still_work(board, monkeypatch):
     h._handle_left_click(*L.hud_toggle_rects()["names"].center, 1)
     assert HUD_CONFIG["enemy_names"] is False
     h._handle_left_click(*L.stats_toggle_rect().center, 1)
-    assert game.inspector_mode == "stats"
+    assert not game.tower_stats_open and L.dock_w == 0 and game.inspector_mode is None
+    h._handle_left_click(*L.stats_toggle_rect().center, 1)
+    assert game.tower_stats_open and L.dock_w > 0
     _menu, nxt, auto = L.panel_control_rects(show_spl=True)
     before = game.auto_mode
     h._handle_left_click(*auto.center, 1)

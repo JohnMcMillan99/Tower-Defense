@@ -1,6 +1,6 @@
 event_waves:
   - wave: 10
-    name: "Borg Surge"
+    name: "Adaptor Surge"
     description: "A massive wave of adapted enemies"
     composition:
       Adaptor: 5

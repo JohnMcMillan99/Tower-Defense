@@ -132,7 +132,7 @@ def test_inspector_tabs_are_wide_enough_for_full_labels():
     game.minimal_mode = True
     L = UILayout(game, viewport=(1280, 728))
     tabs = L.inspector_tab_rects()
-    for name, label in (("tower", "Tower"), ("enemy", "Enemy"), ("stats", "Stats")):
+    for name, label in (("tower", "Tower"), ("enemy", "Enemy")):
         assert tabs[name].w >= font_s.size(label)[0] + 8
     content = L.inspector_content_rect()
     from data.upgrades import UPGRADE_DEFS
@@ -159,10 +159,10 @@ def test_inspector_tabs_cover_width():
     L = UILayout(game)
     tabs = L.inspector_tab_rects()
     outer = L.inspector_rect()
-    assert set(tabs) == {"tower", "enemy", "stats"}
+    assert set(tabs) == {"tower", "enemy"}
     assert tabs["tower"].x >= outer.x
-    assert tabs["stats"].right <= outer.right
-    assert outer.contains(tabs["tower"]) and outer.contains(tabs["stats"])
+    assert tabs["enemy"].right <= outer.right
+    assert outer.contains(tabs["tower"]) and outer.contains(tabs["enemy"])
 
 
 def test_guide_next_stamps_fit_five_types():
@@ -223,11 +223,11 @@ def test_game_inspector_aliases():
     from core.game import Game
 
     g = Game(minimal_mode=True)
-    g.open_inspector("stats")
     assert g.tower_stats_open is True
-    assert g.inspector_mode == "stats"
+    g.open_inspector("enemy", object())
     g.tower_stats_open = False
-    assert g.inspector_mode is None
+    assert g.tower_stats_open is False and g.inspector_mode == "enemy"
+    g.close_inspector()
     g.open_inspector("enemy", object())
     assert g.selected_enemy is not None
     g.selected_enemy = None

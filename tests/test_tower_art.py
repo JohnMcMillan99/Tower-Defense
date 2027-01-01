@@ -81,7 +81,6 @@ def panel():
     g.towers = [Tower(3, 3), Tower(8, 6, "Plasma Capacitor")]
     g.towers[0].damage_dealt_last_wave, g.towers[1].damage_dealt_last_wave = 200, 100
     g.last_wave_duration_frames = 40
-    g.open_inspector("stats")
     return g, r, EventHandler(g, r)
 
 
@@ -90,7 +89,7 @@ def test_row_click_highlights_tower_and_survives_reranking(panel):
     first, second = g.towers
     rows = r._damage_row_rects(damage_snapshot(g))
     handler._handle_left_click(*rows[1][0].center, 1)
-    assert g.inspector_mode == "stats" and r.stats_highlight() is second
+    assert g.inspector_mode is None and r.stats_highlight() is second
     second.damage_dealt_last_wave = 500
     assert r._damage_row_rects(damage_snapshot(g))[0][1]["tower"] is second
     assert r.stats_highlight() is second
@@ -105,12 +104,12 @@ def test_row_click_highlights_tower_and_survives_reranking(panel):
     assert r.stats_highlight() is None
 
 
-def test_highlight_clears_when_tower_or_tab_goes(panel):
+def test_highlight_clears_when_tower_or_dock_goes(panel):
     g, r, _h = panel
     g.stats_selected_tower = g.towers[0]
     g.towers.pop(0)
     assert r.stats_highlight() is None
     g.stats_selected_tower = g.towers[0]
-    g.close_inspector()
-    g.open_inspector("stats")
+    g.tower_stats_open = False
+    g.tower_stats_open = True
     assert r.stats_highlight() is None

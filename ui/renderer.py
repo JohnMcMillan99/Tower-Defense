@@ -16,7 +16,7 @@ from ui.text import blit_in, blit_wrapped, ellipsize, wrap_lines
 from ui.damage_panel import TOP_N as DAMAGE_TOP_N, compact, damage_snapshot
 from ui.tooltips import damage_row_tooltip_lines, INSPECTOR_UPGRADE_HINT, applied_upgrade_tooltip_lines, inspector_job, listed_range, loot_tooltip_lines, tower_tooltip_lines
 from core.milestone_draft import draft_is_open
-from config import log_debug, HUD_CONFIG
+from config import GAME_TITLE, log_debug, HUD_CONFIG
 
 
 class Renderer:
@@ -150,7 +150,7 @@ class Renderer:
         log_debug("Creating pygame display", {"width": self.WIDTH, "height": self.HEIGHT}, location="renderer.py")
         try:
             self.screen = pygame.display.set_mode((self.WIDTH, self.HEIGHT), getattr(self, "_display_flags", 0))
-            pygame.display.set_caption("Borg TD Prototype")
+            pygame.display.set_caption(GAME_TITLE)
             log_debug("Display created successfully", {"surface_size": self.screen.get_size()}, location="renderer.py")
         except Exception as e:
             log_debug("Display creation failed", {"error": str(e)}, location="renderer.py")
@@ -267,7 +267,8 @@ class Renderer:
             log_debug(f"Draw method called for frame {frame}", location="renderer.py:draw")
         try:
             self.screen.fill(self.BLACK)
-            self.screen.blit(hull_art.board_well((self.GRID_W, self.HEIGHT - self.grid_y)), (0, self.grid_y))
+            area = self.layout.board_area()
+            self.screen.blit(hull_art.board_well(area.size), area.topleft)
             if frame <= 3:
                 log_debug("Screen filled with black", location="renderer.py:draw")
         except Exception as e:
@@ -296,6 +297,7 @@ class Renderer:
         self._draw_latch_effects()
         self._draw_latch_status()
         self._draw_stats_highlight()
+        self._draw_stats_dock()
         self._draw_wave_bonus(frame)
         self._draw_milestone_draft()
         self._draw_game_over()
@@ -352,13 +354,11 @@ class Renderer:
 
     def _inspector_tooltip_lines(self, mx, my):
         mode = getattr(self.game, "inspector_mode", None)
-        if mode == "stats":
-            body = self._damage_body_rect()
-            if body.collidepoint(mx, my):
-                snap = damage_snapshot(self.game)
-                for rect, row in self._damage_row_rects(snap):
-                    if rect.collidepoint(mx, my):
-                        return damage_row_tooltip_lines(row, snap["live"])
+        if self.game.tower_stats_open and self._damage_body_rect().collidepoint(mx, my):
+            snap = damage_snapshot(self.game)
+            for rect, row in self._damage_row_rects(snap):
+                if rect.collidepoint(mx, my):
+                    return damage_row_tooltip_lines(row, snap["live"])
             return None
         tower = getattr(self.game, "inspector_tower", None)
         if mode == "tower" and tower is not None:
@@ -392,6 +392,9 @@ class Renderer:
         if mx >= self.layout.GRID_W:
             # Sit beside the inspector so the hovered row stays readable.
             x = max(6, self.layout.inspector_rect().x - width - 8)
+            y = max(6, min(my - height // 2, self.HEIGHT - height - 6))
+        elif self.layout.stats_dock_rect().collidepoint(mx, my):
+            x = self.layout.dock_w + 6
             y = max(6, min(my - height // 2, self.HEIGHT - height - 6))
         box = pygame.Rect(x, y, width, height)
         draw_box(self.screen, box, chrome.HULL, border=chrome.STEEL_HI, width=BORDER, radius=RADIUS)
@@ -521,7 +524,7 @@ class Renderer:
                 pygame.draw.rect(self.screen, (230, 90, 255), (bar.x, bar.y, fill_w, bar.h))
 
     def _hud_panel(self, rect, bg, title=None, accent=None, title_rect=None):
-        chrome.draw_panel(self.screen, rect, bg)
+        chrome.draw_panel(self.screen, pygame.Rect(rect).inflate(-chrome.PANEL_GAP, -chrome.PANEL_GAP), bg)
         if not title:
             return
         header, _body = header_and_body(rect)
@@ -788,33 +791,30 @@ class Renderer:
     def stats_toggle_rect(self):
         return self.layout.stats_toggle_rect()
 
-    def tower_stats_close_rect(self):
-        return self.layout.inspector_close_rect()
-
     DAMAGE_HEADER_H = 38
     DAMAGE_ROW_H = 28
 
     def _damage_body_rect(self):
-        inner = self.layout.inspector_content_rect()
+        inner = self.layout.stats_content_rect()
         return pygame.Rect(inner.x, inner.y + self.DAMAGE_HEADER_H, inner.w, max(0, inner.h - self.DAMAGE_HEADER_H))
 
     def _tower_stats_content_height(self):
         return min(len(self.game.towers), DAMAGE_TOP_N) * self.DAMAGE_ROW_H
 
     def tower_stats_max_scroll(self):
-        if self.game.inspector_mode != "stats":
+        if not self.game.tower_stats_open:
             return 0
         return max(0, self._tower_stats_content_height() - self._damage_body_rect().h)
 
     def stats_highlight(self):
         """Tower picked in the damage panel, while it is still on the board."""
         t = getattr(self.game, "stats_selected_tower", None)
-        if t is None or self.game.inspector_mode != "stats":
+        if t is None or not self.game.tower_stats_open:
             return None
         return t if any(other is t for other in self.game.towers) else None
 
     def damage_row_tower_at(self, mx, my):
-        if self.game.inspector_mode != "stats" or not self._damage_body_rect().collidepoint(mx, my):
+        if not self.game.tower_stats_open or not self._damage_body_rect().collidepoint(mx, my):
             return None
         for rect, row in self._damage_row_rects(damage_snapshot(self.game)):
             if rect.collidepoint(mx, my):
@@ -824,7 +824,7 @@ class Renderer:
     def _damage_row_rects(self, snap):
         body = self._damage_body_rect()
         total = len(snap["rows"]) * self.DAMAGE_ROW_H
-        scroll = max(0, min(max(0, total - body.h), int(self.game.inspector_scroll or 0)))
+        scroll = max(0, min(max(0, total - body.h), int(self.game.tower_stats_scroll or 0)))
         return [
             (pygame.Rect(body.x, body.y - scroll + i * self.DAMAGE_ROW_H, body.w - 8, self.DAMAGE_ROW_H), row)
             for i, row in enumerate(snap["rows"])
@@ -848,7 +848,7 @@ class Renderer:
         return y
 
     def _draw_inspector(self):
-        """Single inspector panel: tower | enemy | stats tabs."""
+        """Single inspector panel: tower | enemy tabs."""
         mode = self.game.inspector_mode
         if mode is None:
             return
@@ -863,15 +863,13 @@ class Renderer:
 
         for name, tab in tabs.items():
             active = mode == name
-            label = {"tower": "Tower", "enemy": "Enemy", "stats": "Stats"}[name]
+            label = {"tower": "Tower", "enemy": "Enemy"}[name]
             self._hud_button(tab, self.PANEL_BTN_SEL if active else self.PANEL_BTN, label)
 
         if mode == "tower":
             self._draw_inspector_tower(content)
         elif mode == "enemy":
             self._draw_inspector_enemy(content)
-        else:
-            self._draw_inspector_stats(content)
 
         self._hud_button(close_r, self.PANEL_BTN, "Close")
 
@@ -1036,9 +1034,13 @@ class Renderer:
             blit_in(self.screen, self.font_s, line, pygame.Rect(content.x, y, content.w, 16), self.TEXT, pad=0)
             y += 16
 
-    def _draw_inspector_stats(self, content):
-        """Top towers by damage, each with an icon and a share bar."""
-        self.game.inspector_scroll = max(0, min(self.tower_stats_max_scroll(), self.game.inspector_scroll))
+    def _draw_stats_dock(self):
+        """Top towers by damage, each with an icon and a share bar, docked left of the board."""
+        if not self.layout.dock_w:
+            return
+        self._hud_panel(self.layout.stats_dock_rect(), self.PANEL_BG, "TOWER DAMAGE", accent=(235, 190, 90))
+        content = self.layout.stats_content_rect()
+        self.game.tower_stats_scroll = max(0, min(self.tower_stats_max_scroll(), self.game.tower_stats_scroll))
         snap = damage_snapshot(self.game)
         muted = (160, 160, 180)
         title = "This wave" if snap["live"] else "Last wave"
@@ -1094,7 +1096,7 @@ class Renderer:
                 else:
                     pygame.draw.rect(self.screen, bar_color, bar)
         self.screen.set_clip(prev_clip)
-        self._draw_scrollbar(body, len(snap["rows"]) * self.DAMAGE_ROW_H, self.game.inspector_scroll)
+        self._draw_scrollbar(body, len(snap["rows"]) * self.DAMAGE_ROW_H, self.game.tower_stats_scroll)
 
     def _draw_grid(self):
         """Draw the cached board, then the endpoint labels."""
@@ -1199,7 +1201,7 @@ class Renderer:
         if getattr(self.game, "egrem_preview", False) or getattr(self.game, "incompatible_preview", False):
             return None
         mx, my = pygame.mouse.get_pos()
-        if my < self.grid_y or mx >= self.GRID_W:
+        if not self.layout.board_area().collidepoint(mx, my):
             return None
         gx, gy = self.screen_to_world(mx, my)
         gx, gy = math.floor(gx), math.floor(gy)
@@ -1261,7 +1263,7 @@ class Renderer:
         """Draw tile placement preview."""
         if self.game.selected_map_tile is not None and self.game.loot_bag[self.game.selected_map_tile]:
             mx, my = pygame.mouse.get_pos()
-            if my >= self.grid_y and mx < self.GRID_W:
+            if self.layout.board_area().collidepoint(mx, my):
                 gx, gy = self.screen_to_world(mx, my)
                 gx, gy = math.floor(gx), math.floor(gy)
                 tile_data = self.game.loot_bag[self.game.selected_map_tile]
@@ -1635,7 +1637,8 @@ class Renderer:
         if not lines:
             return
         y = self.grid_y + 16
-        max_w = max(80, self.GRID_W - 48)
+        area = self.layout.board_area()
+        max_w = max(80, area.w - 48)
         for i, text in enumerate(lines):
             color = (100, 255, 140) if i == 0 else (200, 180, 255)
             shown = text
@@ -1644,7 +1647,7 @@ class Renderer:
                 shown = ellipsize(self.font, text, max_w)
                 txt = self.font.render(shown, True, color)
             tw, th = txt.get_size()
-            box = pygame.Rect(self.GRID_W // 2 - tw // 2 - 16, y - 6, tw + 32, th + 12)
+            box = pygame.Rect(area.centerx - tw // 2 - 16, y - 6, tw + 32, th + 12)
             chrome.draw_button(self.screen, box, chrome.HULL, chrome.mix(color, chrome.HULL, 0.5), color)
             self.screen.blit(txt, (box.x + 16, y))
             y += th + 14

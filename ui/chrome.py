@@ -8,6 +8,7 @@ import pygame
 RADIUS = 8  # chamfer size
 CARD_RADIUS = 7
 BORDER = 2
+PANEL_GAP = 6  # space between neighbouring HUD panels
 BORDER_SELECTED = 3
 BORDER_COLOR = (112, 122, 132)
 BORDER_EMPTY = (58, 64, 72)

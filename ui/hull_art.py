@@ -1,4 +1,4 @@
-"""Original procedural backdrops: a machine cube lit from within, and hull plating."""
+"""Original procedural backdrops: an armored machine crawler, and hull plating."""
 from __future__ import annotations
 
 import math
@@ -39,43 +39,6 @@ def _face(n, seed, shade):
     return s
 
 
-def _project(dst, face, o, u, v):
-    """Map a square face onto the parallelogram o + u, o + v."""
-    n = face.get_width()
-    xs = [o[0], o[0] + u[0], o[0] + v[0], o[0] + u[0] + v[0]]
-    ys = [o[1], o[1] + u[1], o[1] + v[1], o[1] + u[1] + v[1]]
-    box = pygame.Rect(int(min(xs)), int(min(ys)), int(max(xs) - min(xs)) + 2, int(max(ys) - min(ys)) + 2)
-    # Affine map through rotate + non-uniform scale is awkward, so shear column by column.
-    steps = max(1, int(math.hypot(*u)))
-    length = max(1, int(math.hypot(*v)))
-    if abs(v[0]) < 0.5:  # side face: vertical columns
-        for i in range(steps):
-            f = i / steps
-            col = pygame.transform.scale(face.subsurface((min(n - 1, int(f * n)), 0, 1, n)), (2, length))
-            dst.blit(col, (int(o[0] + u[0] * f), int(o[1] + u[1] * f)))
-        return
-    # Top face: rows run along v, each row is a slanted strip.
-    rows = max(1, int(abs(v[1]) + abs(u[1])))
-    det = u[0] * v[1] - u[1] * v[0]
-    for j in range(rows):
-        y = box.y + j + 0.5
-        # Solve for the span of this scanline inside the parallelogram.
-        hits = []
-        for (ax, ay), (bx, by) in (((0, 0), u), (u, (u[0] + v[0], u[1] + v[1])), ((u[0] + v[0], u[1] + v[1]), v), (v, (0, 0))):
-            ay, by = ay + o[1], by + o[1]
-            if (ay <= y < by) or (by <= y < ay):
-                hits.append(o[0] + ax + (bx - ax) * (y - ay) / (by - ay))
-        if len(hits) < 2:
-            continue
-        x0, x1 = int(min(hits)), int(max(hits))
-        for x in range(x0, x1, 2):
-            dx, dy = x - o[0], y - o[1]
-            a = (dx * v[1] - dy * v[0]) / det
-            b = (u[0] * dy - u[1] * dx) / det
-            c = face.get_at((max(0, min(n - 1, int(a * n))), max(0, min(n - 1, int(b * n)))))
-            dst.fill(c, (x, int(y), 2, 1))
-
-
 def _glow(radius, color, strength=90):
     small = pygame.Surface((64, 64), pygame.SRCALPHA)
     for i in range(32, 0, -1):
@@ -88,51 +51,136 @@ def glow(radius, color=SWARM, strength=90):
     return chrome.cached(("glow", radius, color, strength), lambda: _glow(radius, color, strength))
 
 
-def _cube(size):
-    e = size * 0.5
-    ax, ay = e * 0.92, e * 0.36
-    bx, by = -e * 0.62, e * 0.42
-    hgt = e * 0.95
-    w, h = int(ax - bx) + 8, int(ay + by + hgt) + 8
-    s = pygame.Surface((w, h), pygame.SRCALPHA)
-    top = (4 - bx, 4)
-    left = (top[0] + bx, top[1] + by)
-    right = (top[0] + ax, top[1] + ay)
-    mid = (left[0] + ax, left[1] + ay)
-    n = 360
-    _project(s, _face(n, 11, 1.25), top, (ax, ay), (bx, by))
-    _project(s, _face(n, 23, 1.0), left, (ax, ay), (0, hgt))
-    _project(s, _face(n, 37, 0.62), mid, (-bx, -by), (0, hgt))
-    down = lambda p: (p[0], p[1] + hgt)  # noqa: E731
-    pygame.draw.lines(s, (90, 98, 96), False, [left, mid, right], 1)
-    pygame.draw.line(s, (70, 78, 76), mid, down(mid), 1)
-    pygame.draw.lines(s, (60, 110, 78), True, [top, right, down(right), down(mid), down(left), left], 1)
-    # Ragged silhouette.
-    edge = [top, right, down(right), down(mid), down(left), left]
-    rng = random.Random(3)
-    for (x0, y0), (x1, y1) in zip(edge, edge[1:] + edge[:1]):
-        for _ in range(40):
-            f = rng.random()
-            v = rng.randint(22, 60)
-            s.fill((v, v + 4, v + 2), (int(x0 + (x1 - x0) * f) - 2, int(y0 + (y1 - y0) * f) - 2, rng.randint(2, 6), rng.randint(2, 5)))
-    # Recessed emitter on the lit face.
-    cx, cy = int(left[0] + ax * 0.55), int(left[1] + ay * 0.55 + hgt * 0.45)
-    r = max(5, int(size * 0.028))
-    pygame.draw.circle(s, (5, 6, 6), (cx, cy), r + 10)
+DARK = (4, 5, 5)
+
+
+class _Hull:
+    """Builds a machine from textured plates in unit coordinates around a center."""
+
+    def __init__(self, size):
+        self.n = size
+        self.s = pygame.Surface((size, size), pygame.SRCALPHA)
+        self.tex = [_alpha(_face(420, seed, k), size)
+                    for seed, k in ((11, 1.35), (23, 0.95), (37, 0.6))]
+
+    def p(self, x, y):
+        return (self.n / 2 + x * self.n / 2, self.n / 2 + y * self.n / 2)
+
+    def w(self, v):
+        return max(1, int(v * self.n / 2))
+
+    def plate(self, pts, tex=1, edge=(104, 112, 110), depth=0.018):
+        poly = [self.p(*q) for q in pts]
+        d = self.w(depth)
+        pygame.draw.polygon(self.s, DARK, [(x + d * 0.6, y + d) for x, y in poly])
+        pygame.draw.polygon(self.s, (24, 27, 27), [(x + d * 0.3, y + d * 0.5) for x, y in poly])
+        xs, ys = [q[0] for q in poly], [q[1] for q in poly]
+        box = pygame.Rect(int(min(xs)), int(min(ys)), int(max(xs) - min(xs)) + 2, int(max(ys) - min(ys)) + 2).clip(self.s.get_rect())
+        if box.w < 1 or box.h < 1:
+            return
+        piece = self.tex[tex].subsurface(box).copy()
+        mask = pygame.Surface(box.size, pygame.SRCALPHA)
+        pygame.draw.polygon(mask, (255, 255, 255, 255), [(x - box.x, y - box.y) for x, y in poly])
+        piece.blit(mask, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
+        self.s.blit(piece, box)
+        pygame.draw.polygon(self.s, DARK, poly, 3)
+        # Light catches the edges facing up and left.
+        cx, cy = sum(xs) / len(xs), sum(ys) / len(ys)
+        for a, b in zip(poly, poly[1:] + poly[:1]):
+            mx, my = (a[0] + b[0]) / 2 - cx, (a[1] + b[1]) / 2 - cy
+            lit = -(mx * 0.6 + my * 0.8) / (math.hypot(mx, my) or 1)
+            pygame.draw.line(self.s, mix((40, 44, 44), edge, max(0.0, lit)), a, b, 2 if lit > 0.3 else 1)
+
+    def strut(self, a, b, wa, wb, tex=1):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        ln = math.hypot(dx, dy)
+        nx, ny = -dy / ln, dx / ln
+        m = (a[0] + dx * 0.3, a[1] + dy * 0.3)
+        wm = max(wa, wb) * 1.25
+        self.plate([(a[0] + nx * wa, a[1] + ny * wa), (m[0] + nx * wm, m[1] + ny * wm), (b[0] + nx * wb, b[1] + ny * wb),
+                    (b[0] - nx * wb, b[1] - ny * wb), (m[0] - nx * wm, m[1] - ny * wm), (a[0] - nx * wa, a[1] - ny * wa)], tex)
+
+    def vein(self, pts, width=0.012):
+        poly = [self.p(*q) for q in pts]
+        pygame.draw.lines(self.s, DARK, False, poly, self.w(width) * 3)
+        pygame.draw.lines(self.s, mix(SWARM, (0, 0, 0), 0.45), False, poly, self.w(width) * 2)
+        pygame.draw.lines(self.s, SWARM, False, poly, self.w(width))
+
+    def lamp(self, x, y, r):
+        c, r = self.p(x, y), max(2, self.w(r))
+        pygame.draw.circle(self.s, DARK, c, r + max(2, r // 2))
+        pygame.draw.circle(self.s, (96, 104, 102), c, r + max(2, r // 2), 2)
+        pygame.draw.circle(self.s, (18, 110, 56), c, r)
+        pygame.draw.circle(self.s, SWARM, c, max(1, r * 2 // 3))
+        pygame.draw.circle(self.s, (225, 255, 230), c, max(1, r // 3))
+        self.s.blit(glow(r * 3, SWARM, 130), (c[0] - r * 3, c[1] - r * 3))
+
+
+def _alpha(face, size):
+    out = pygame.Surface((size, size), pygame.SRCALPHA)
+    out.blit(pygame.transform.smoothscale(face, (size, size)), (0, 0))
+    return out
+
+
+def _mirror(pts, side):
+    return [(x * side, y) for x, y in pts]
+
+
+def _crawler(size):
+    """A colossal armored crawler seen from above, its core burning between split carapace plates."""
+    h = _Hull(size)
+    legs = [((0.2, -0.28), (0.55, -0.5), (0.66, -0.9)), ((0.26, -0.1), (0.7, -0.2), (0.95, -0.42)),
+            ((0.26, 0.1), (0.7, 0.2), (0.93, 0.5)), ((0.2, 0.3), (0.52, 0.52), (0.56, 0.92))]
+    for side in (-1, 1):
+        for a, b, c in legs:
+            a, b, c = _mirror((a, b, c), side)
+            h.strut(b, c, 0.045, 0.006, 2 if side > 0 else 1)
+            h.strut(a, b, 0.05, 0.04, 1 if side > 0 else 0)
+            h.vein([(a[0] + (b[0] - a[0]) * 0.35, a[1] + (b[1] - a[1]) * 0.35),
+                    (a[0] + (b[0] - a[0]) * 0.8, a[1] + (b[1] - a[1]) * 0.8)], 0.006)
+            h.lamp(*b, 0.022)
+        # Mandibles.
+        h.strut((0.1 * side, -0.5), (0.24 * side, -0.7), 0.06, 0.045, 1)
+        h.strut((0.24 * side, -0.7), (0.06 * side, -0.95), 0.05, 0.005, 0)
+        h.strut((0.08 * side, -0.56), (0.05 * side, -0.74), 0.025, 0.004, 2)
+    # Abdomen segments, tail first.
+    for i in range(5, -1, -1):
+        y, wd = 0.22 + i * 0.115, 0.3 - i * 0.045
+        h.plate([(-wd, y), (-wd * 0.6, y - 0.07), (wd * 0.6, y - 0.07), (wd, y), (wd * 0.7, y + 0.13), (0, y + 0.2),
+                 (-wd * 0.7, y + 0.13)], 1 if i % 2 else 0)
+        h.vein([(-wd * 0.4, y + 0.1), (0, y + 0.145), (wd * 0.4, y + 0.1)], 0.005)
+        h.plate([(0, y - 0.02), (0.04, y + 0.05), (0, y + 0.12), (-0.04, y + 0.05)], 0)
+    # Head.
+    h.plate([(-0.2, -0.36), (-0.22, -0.5), (-0.1, -0.64), (0.1, -0.64), (0.22, -0.5), (0.2, -0.36)], 1)
+    for x, y, r in ((0.07, -0.55, 0.026), (0.14, -0.49, 0.018), (0.06, -0.47, 0.014)):
+        for side in (-1, 1):
+            h.lamp(x * side, y, r)
+    # Thorax: dark well, burning core, then armor over its rim.
+    h.plate([(0, -0.46), (0.24, -0.36), (0.36, -0.1), (0.32, 0.16), (0.16, 0.32), (-0.16, 0.32), (-0.32, 0.16),
+             (-0.36, -0.1), (-0.24, -0.36)], 2)
+    c = h.p(0, -0.05)
+    pygame.draw.circle(h.s, (5, 14, 9), c, h.w(0.22))
+    for rad in (0.19, 0.15):
+        pygame.draw.circle(h.s, (16, 90, 46), c, h.w(rad), h.w(0.012))
+    h.s.blit(glow(h.w(0.24), SWARM, 200), (c[0] - h.w(0.24), c[1] - h.w(0.24)))
     for k in range(8):
-        a = k * math.pi / 4
-        pygame.draw.line(s, (80, 86, 84), (cx + math.cos(a) * (r + 3), cy + math.sin(a) * (r + 3)),
-                         (cx + math.cos(a) * (r + 12), cy + math.sin(a) * (r + 12)), 4)
-    pygame.draw.circle(s, (95, 102, 100), (cx, cy), r + 3, 2)
-    s.blit(glow(r * 4, SWARM, 150), (cx - r * 4, cy - r * 4))
-    pygame.draw.circle(s, (20, 120, 60), (cx, cy), r)
-    pygame.draw.circle(s, SWARM, (cx, cy), max(2, r * 2 // 3))
-    pygame.draw.circle(s, (225, 255, 230), (cx, cy), max(1, r // 3))
-    return s
+        a = k * math.pi / 4 + 0.4
+        at = lambda r, o=0: (math.cos(a + o) * r, -0.05 + math.sin(a + o) * r)  # noqa: E731
+        h.plate([at(0.27, -0.16), at(0.27, 0.16), at(0.12, 0.08), at(0.12, -0.08)], 2, depth=0.01)
+    h.lamp(0, -0.05, 0.07)
+    for side in (-1, 1):
+        t = 0 if side < 0 else 1
+        h.plate(_mirror([(0.03, -0.47), (0.26, -0.38), (0.4, -0.12), (0.24, -0.1), (0.17, -0.22), (0.03, -0.27)], side), t)
+        h.plate(_mirror([(0.4, -0.08), (0.35, 0.18), (0.18, 0.35), (0.03, 0.3), (0.03, 0.17), (0.17, 0.12), (0.24, -0.06)], side), t)
+        h.plate(_mirror([(0.27, -0.27), (0.34, -0.15), (0.27, -0.15)], side), 0, depth=0.01)
+        h.plate(_mirror([(0.28, 0.0), (0.33, -0.02), (0.3, 0.14), (0.2, 0.24), (0.2, 0.16)], side), 0, depth=0.01)
+        h.vein(_mirror([(0.08, -0.36), (0.2, -0.32), (0.25, -0.25)], side), 0.007)
+        h.vein(_mirror([(0.08, 0.22), (0.15, 0.26)], side), 0.007)
+    return pygame.transform.rotozoom(h.s, 28, 1.0)
 
 
-def cube(size):
-    return chrome.cached(("cube", size), lambda: _cube(size))
+def crawler(size):
+    return chrome.cached(("crawler", size), lambda: _crawler(size))
 
 
 def _backdrop(w, h, art):
@@ -147,10 +195,10 @@ def _backdrop(w, h, art):
         chrome.greeble(s, r, seed, base=(44, 48, 52), glow=mix(SWARM, (0, 0, 0), 0.3), density=1.4, scale=0.6)
     pygame.draw.rect(s, chrome.STEEL_LO, (band, band, w - 2 * band, h - 2 * band), 2)
     if art:
-        size = int(min(h * 0.95, w * 0.62))
-        c = cube(size)
+        size = int(min(h * 0.8, w * 0.48))
+        c = crawler(size)
         cx, cy = int(w * 0.72), h // 2
-        g = glow(int(size * 0.75), SWARM, 110)
+        g = glow(int(size * 0.65), SWARM, 110)
         s.blit(g, g.get_rect(center=(cx, cy)))
         s.blit(c, c.get_rect(center=(cx, cy)))
     return s

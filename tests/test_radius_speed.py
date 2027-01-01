@@ -98,7 +98,7 @@ def test_speed_controls_fit_with_xp_bar():
         for i, a in enumerate(rects):
             assert rail.contains(a) and a.collidelist(rects[i + 1:]) < 0
         assert L.round_guide_rect().y >= rail.bottom
-        for mode in (None, "stats"):
+        for mode in (None, "enemy"):
             if mode:
                 game.open_inspector(mode)
                 assert not L.inspector_rect().colliderect(rail)

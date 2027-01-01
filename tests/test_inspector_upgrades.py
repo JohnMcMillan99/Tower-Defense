@@ -64,7 +64,7 @@ def test_short_window_inspector_covers_guide_until_closed():
     game.close_inspector()
     assert L.inspector_rect().y >= L.round_guide_rect().y + L.GUIDE_H
     tall = UILayout(game, viewport=(1920, 1080))
-    game.open_inspector("stats")
+    game.open_inspector("enemy")
     assert not tall.inspector_covers_guide()
 
 
