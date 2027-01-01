@@ -10,6 +10,7 @@ from ui.tower_art import HIGHLIGHT, border_color, draw_tower_art, hybrid_parents
 from ui.layout import UILayout
 from ui.glyphs import blit_glyph, ordered_composition_names
 from ui.chrome import BORDER, BORDER_COLOR, RADIUS, draw_box, draw_card
+from ui.shop_card import draw_shop_card
 from ui.flex import CARD_PAD, TEXT_PAD, header_and_body, inset
 from ui.text import blit_in, blit_wrapped, ellipsize, wrap_lines
 from ui.damage_panel import TOP_N as DAMAGE_TOP_N, compact, damage_snapshot
@@ -603,37 +604,22 @@ class Renderer:
         self._hud_panel(shop, self.SHOP_BG, "SHOP", accent=(70, 120, 190))
         pygame.draw.line(self.screen, self.GRID, (shop.right, 0), (shop.right, self.SHOP_H), 1)
 
+        locked = list(getattr(self.game, "shop_locked", None) or [])
         for i in range(5):
             r = L.shop_card_rect(i)
             card = self.game.shop[i]
-            accent = self.tower_colors.get(card["type"]) if card else None
-            self._hud_card(r, self.CARD_EMP if card is None else self.CARD_BG, empty=card is None, accent=accent)
-            if card:
-                _inner, glyph, name, cost = self._card_slots(r)
-                blit_glyph(self.screen, card["type"], glyph, pad=2)
-                locked = list(getattr(self.game, "shop_locked", None) or [])
-                if i < len(locked) and locked[i]:
-                    blit_in(self.screen, self.font_s, "LOCK", pygame.Rect(r.x, r.y, r.w, 14), (230, 200, 90), align="right", pad=4)
-                blit_wrapped(
-                    self.screen,
-                    getattr(self, "font_title", self.font_s),
-                    card["type"],
-                    name,
-                    self.TEXT,
-                    pad=2,
-                    line_h=14,
-                    max_lines=2,
-                )
-                blit_in(
-                    self.screen,
-                    self.font_s,
-                    f"${card['cost']}",
-                    cost,
-                    (180, 210, 140),
-                    align="left",
-                    valign="middle",
-                    pad=CARD_PAD,
-                )
+            if card is None:
+                self._hud_card(r, self.CARD_EMP, empty=True)
+                continue
+            draw_shop_card(
+                self.screen,
+                r,
+                card["type"],
+                card["cost"],
+                self.tower_colors.get(card["type"]),
+                affordable=self.game.gold >= card["cost"],
+                locked=i < len(locked) and bool(locked[i]),
+            )
 
         rr = L.reroll_rect()
         self._hud_card(rr, self.CARD_BG)
