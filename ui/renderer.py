@@ -622,9 +622,9 @@ class Renderer:
             color = self.tower_colors.get(t.base_type)
             color2 = None
             glyph = t.base_type
-            frame = None if kind == "base" else border_color(t)
+            frame_color = None if kind == "base" else border_color(t)
             if kind == "egrem":
-                color, name, stat, tag = frame, "Egrem", "", ""
+                color, name, stat, tag = frame_color, "Egrem", "", ""
             else:
                 name = t.get_display_name() if hasattr(t, 'get_display_name') else t.base_type
                 stat = self._card_stat(t)
@@ -634,7 +634,7 @@ class Renderer:
                     color, color2 = (self.tower_colors.get(p, (150, 150, 150)) for p in parents)
                     glyph = parents
             draw_bench_card(self.screen, r, glyph, name, f"T{tier}{tag}", stat, kind, color, color2,
-                            frame, selected=selected, glow=tier if effects else 0)
+                            frame_color, selected=selected, glow=tier if effects else 0)
             if kind == "egrem":
                 art = bench_art_rect(r).inflate(-8, -6)
                 self._draw_egrem_swirls(art.x, art.y, art.w, art.h)
