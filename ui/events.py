@@ -211,6 +211,13 @@ class EventHandler:
             self.game.close_inspector()
             return
 
+        if self.game.inspector_mode == "stats":
+            picked = self.renderer.damage_row_tower_at(mx, my)
+            if picked is not None:
+                same = picked is getattr(self.game, "stats_selected_tower", None)
+                self.game.stats_selected_tower = None if same else picked
+            return
+
         if self.game.inspector_mode == "tower" and self.game.inspector_tower is not None:
             t = self.game.inspector_tower
             if t.fire_type in ("Track", "DirectionalBeam"):

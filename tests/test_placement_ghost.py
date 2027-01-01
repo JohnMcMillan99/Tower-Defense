@@ -28,7 +28,7 @@ def _ghost_pixel(renderer, cell, monkeypatch):
 
 def test_ghost_is_half_opacity_on_open_cell(monkeypatch):
     game, renderer, cell = _setup()
-    monkeypatch.setattr("ui.renderer.blit_glyph", lambda *a, **k: None)
+    monkeypatch.setattr("ui.glyphs.blit_glyph", lambda *a, **k: None)
     full = renderer.tower_colors["Plasma Capacitor"]
     px = _ghost_pixel(renderer, cell, monkeypatch)
     assert all(abs(p - (f + b) / 2) <= 3 for p, f, b in zip(px, full, renderer.BLACK)), (px, renderer.TILE)

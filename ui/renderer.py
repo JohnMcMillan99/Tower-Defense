@@ -5,6 +5,7 @@ from datetime import datetime
 from models.tower import Tower
 from data.upgrades import UPGRADE_DEFS
 from ui.swarm_fx import SwarmFXManager
+from ui.tower_art import HIGHLIGHT, border_color, draw_tower_art, hybrid_parents
 from ui.layout import UILayout
 from ui.glyphs import blit_glyph, ordered_composition_names
 from ui.chrome import BORDER, BORDER_COLOR, RADIUS, draw_box, draw_card
@@ -333,6 +334,7 @@ class Renderer:
         self._flush_combat_pops()
         self._draw_latch_effects()
         self._draw_latch_status()
+        self._draw_stats_highlight()
         self._draw_wave_bonus(frame)
         self._draw_milestone_draft()
         self._draw_game_over()
@@ -914,6 +916,21 @@ class Renderer:
             return 0
         return max(0, self._tower_stats_content_height() - self._damage_body_rect().h)
 
+    def stats_highlight(self):
+        """Tower picked in the damage panel, while it is still on the board."""
+        t = getattr(self.game, "stats_selected_tower", None)
+        if t is None or self.game.inspector_mode != "stats":
+            return None
+        return t if any(other is t for other in self.game.towers) else None
+
+    def damage_row_tower_at(self, mx, my):
+        if self.game.inspector_mode != "stats" or not self._damage_body_rect().collidepoint(mx, my):
+            return None
+        for rect, row in self._damage_row_rects(damage_snapshot(self.game)):
+            if rect.collidepoint(mx, my):
+                return row["tower"]
+        return None
+
     def _damage_row_rects(self, snap):
         body = self._damage_body_rect()
         total = len(snap["rows"]) * self.DAMAGE_ROW_H
@@ -1292,6 +1309,7 @@ class Renderer:
             return
 
         mouse = pygame.mouse.get_pos()
+        picked = self.stats_highlight()
         prev_clip = self.screen.get_clip()
         self.screen.set_clip(body)
         for rect, row in self._damage_row_rects(snap):
@@ -1300,12 +1318,14 @@ class Renderer:
             t = row["tower"]
             color = self.tower_colors.get(t.base_type, (150, 150, 150))
             bar_color = (80, 255, 80) if t.base_type == "Nanite Swarm" else color
-            if body.collidepoint(mouse) and rect.collidepoint(mouse):
+            if t is picked:
+                pygame.draw.rect(self.screen, (20, 70, 90), rect, border_radius=4)
+                pygame.draw.rect(self.screen, HIGHLIGHT, rect, 1, border_radius=4)
+            elif body.collidepoint(mouse) and rect.collidepoint(mouse):
                 pygame.draw.rect(self.screen, (44, 46, 64), rect, border_radius=4)
             icon = pygame.Rect(rect.x + 2, rect.y + 3, 22, 22)
-            pygame.draw.rect(self.screen, color, icon)
-            blit_glyph(self.screen, t.base_type, icon, pad=2, valign="center")
-            pygame.draw.rect(self.screen, self._tower_border_color(t), icon, 1)
+            # The row already prints the tier beside the icon.
+            draw_tower_art(self.screen, t, icon, self.tower_colors, glyph_pad=3, badge=False)
 
             x = icon.right + 6
             tier = self.font_s.render(f"T{t.merge_generation}", True, bar_color)
@@ -1313,14 +1333,21 @@ class Renderer:
             dmg = self.font_s.render(compact(row["damage"]), True, self.TEXT)
             self.screen.blit(dmg, (x + max(26, tier.get_width() + 6), rect.y + 1))
             share = self.font_s.render(f"{row['share'] * 100:.0f}%", True, self.TEXT)
-            self.screen.blit(share, (rect.right - 2 - share.get_width(), rect.y + 1))
+            self.screen.blit(share, (rect.right - 4 - share.get_width(), rect.y + 1))
             dps = self.font_s.render(f"{compact(row['dps'])}/s", True, (170, 200, 230))
             self.screen.blit(dps, (rect.right - 44 - dps.get_width(), rect.y + 1))
-            track = pygame.Rect(x, rect.y + 19, rect.right - 2 - x, 6)
+            track = pygame.Rect(x, rect.y + 19, rect.right - 4 - x, 6)
             pygame.draw.rect(self.screen, (50, 52, 68), track, border_radius=3)
             fill = int(round(track.w * row["share"]))
             if row["damage"] > 0:
-                pygame.draw.rect(self.screen, bar_color, (track.x, track.y, max(3, fill), track.h), border_radius=3)
+                bar = pygame.Rect(track.x, track.y, max(3, fill), track.h)
+                parents = hybrid_parents(t)
+                if parents:
+                    top, bottom = (self.tower_colors.get(p, bar_color) for p in parents)
+                    pygame.draw.rect(self.screen, top, (bar.x, bar.y, bar.w, 3))
+                    pygame.draw.rect(self.screen, bottom, (bar.x, bar.y + 3, bar.w, 3))
+                else:
+                    pygame.draw.rect(self.screen, bar_color, bar, border_radius=3)
         self.screen.set_clip(prev_clip)
         self._draw_scrollbar(body, len(snap["rows"]) * self.DAMAGE_ROW_H, self.game.inspector_scroll)
 
@@ -1503,12 +1530,13 @@ class Renderer:
         if preview is None:
             return
         t, gx, gy = preview
-        r = self._tower_rect(gx, gy)
-        layer = pygame.Surface((max(1, r.w), max(1, r.h)), pygame.SRCALPHA)
-        local = layer.get_rect()
+        r = self._tower_rect(gx, gy, t)
+        extra = self.TOWER_BADGE_OVERHANG
+        layer = pygame.Surface((max(1, r.w) + extra, max(1, r.h) + extra), pygame.SRCALPHA)
+        local = pygame.Rect(0, 0, max(1, r.w), max(1, r.h))
         self._draw_tower_body(layer, t, local)
         if not self.game.economy.can_place_tower_at(gx, gy):
-            tint = pygame.Surface(layer.get_size(), pygame.SRCALPHA)
+            tint = pygame.Surface(local.size, pygame.SRCALPHA)
             tint.fill((230, 40, 40, 170))
             layer.blit(tint, (0, 0))
             pygame.draw.rect(layer, (255, 70, 70), local, 3)
@@ -1703,28 +1731,38 @@ class Renderer:
 
     @staticmethod
     def _tower_border_color(t):
-        """White for pure, brown for hybrid, green for egrem, light blue for base."""
-        merge_type = t.get_merge_type() if hasattr(t, "get_merge_type") else "base"
-        return {
-            "pure": (255, 255, 255),
-            "hybrid": (160, 110, 60),
-            "egrem": (80, 255, 80),
-        }.get(merge_type, (220, 220, 255))
+        return border_color(t)
 
-    def _tower_rect(self, gx, gy):
+    def _tower_rect(self, gx, gy, t=None):
         tx, ty = self.world_to_screen(gx, gy)
-        return pygame.Rect(tx + 6 * self.zoom_level, ty + 6 * self.zoom_level,
-                           (self.TILE * self.zoom_level) - 12, (self.TILE * self.zoom_level) - 12)
+        # Merged towers grow a little so the thicker frame leaves room inside.
+        merged = t is not None and int(getattr(t, "merge_generation", 0) or 0) > 0
+        inset_px = 4 if merged else 6
+        return pygame.Rect(tx + inset_px * self.zoom_level, ty + inset_px * self.zoom_level,
+                           (self.TILE * self.zoom_level) - 2 * inset_px, (self.TILE * self.zoom_level) - 2 * inset_px)
+
+    TOWER_BADGE_OVERHANG = 4
 
     def _draw_tower_body(self, surf, t, r):
-        pygame.draw.rect(surf, self.tower_colors.get(t.base_type, (150, 150, 150)), r)
-        blit_glyph(surf, t.base_type, r, pad=6, valign="center")
-        pygame.draw.rect(surf, self._tower_border_color(t), r, max(1, int(2 * self.zoom_level)))
+        draw_tower_art(surf, t, r, self.tower_colors, glyph_pad=6, overhang=self.TOWER_BADGE_OVERHANG)
+
+    def _draw_stats_highlight(self):
+        """Bright outline around the tower picked in the damage panel."""
+        t = self.stats_highlight()
+        if t is None:
+            return
+        tile = int(self.TILE * self.zoom_level)
+        tx, ty = self.world_to_screen(t.x, t.y)
+        cell = pygame.Rect(int(tx), int(ty), tile, tile)
+        pulse = abs((int(self._fx_frame or 0) % 40) - 20) / 20.0
+        grow = 8 + int(6 * pulse)
+        pygame.draw.rect(self.screen, (0, 0, 0), cell.inflate(grow + 4, grow + 4), 7, border_radius=6)
+        pygame.draw.rect(self.screen, HIGHLIGHT, cell.inflate(grow, grow), 4, border_radius=5)
 
     def _draw_towers(self):
         """Draw towers on the grid."""
         for t in self.game.towers:
-            r = self._tower_rect(t.x, t.y)
+            r = self._tower_rect(t.x, t.y, t)
             self._draw_tower_body(self.screen, t, r)
 
             if self.game.selected_upgrade is not None:
