@@ -49,6 +49,7 @@ def _toggle(h):
 def test_sell_needs_selection_and_second_click(ui):
     g, _r, h = ui
     g.bench[0] = _pure()
+    g.bench[0].gold_invested = 20
     _sell(h)
     _sell(h)
     assert g.bench[0] is not None
@@ -56,7 +57,19 @@ def test_sell_needs_selection_and_second_click(ui):
     _sell(h)
     assert g.bench[0] is not None and g.economy.bench_sell_armed()
     _sell(h)
-    assert g.bench[0] is None and g.gold == 102 and g.merge_tower_1 is None
+    assert g.bench[0] is None and g.gold == 109 and g.merge_tower_1 is None
+
+
+def test_bench_and_grid_refunds_match(ui):
+    g, _r, _h = ui
+    a, b = _pure(), _pure()
+    a.gold_invested = b.gold_invested = 26
+    g.bench[0], g.bench[1] = a, b
+    g.economy.sell_from_bench(0)
+    bench_gain = g.gold - 100
+    gx, gy = next((x, y) for y in range(g.height) for x in range(g.width) if g.grid[y][x] == ".")
+    assert g.economy.place_tower(gx, gy, 1) and g.economy.sell_tower_from_grid(gx, gy)
+    assert bench_gain == 11 == g.gold - 100 - bench_gain
 
 
 def test_sell_disarms_and_ignores_double_click(ui):

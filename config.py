@@ -66,8 +66,7 @@ ECONOMY_CONFIG = {
     "wave_bonus_mult": 0.18,     # applied to clear bonus
     "wave_bonus_per_tower": 3,   # (towers * this + wave * per_wave) // 2
     "wave_bonus_per_wave": 4,
-    "sell_bench_mult": 0.5,
-    "sell_grid_refund": 0.45,    # was 0.60
+    "sell_grid_refund": 0.45,    # was 0.60; bench sales use it too
     "reroll_cost": 3,
 }
 

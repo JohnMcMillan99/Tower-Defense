@@ -662,8 +662,8 @@ class EconomyManager:
 
     @staticmethod
     def bench_sell_value(t):
-        value = int((2 + t.get_merge_tier() * 2) * ECONOMY_CONFIG.get("sell_bench_mult", 0.5))
-        return max(1, value)
+        """Same refund as selling from the grid."""
+        return int(t.gold_invested * ECONOMY_CONFIG.get("sell_grid_refund", 0.45))
 
     def bench_sell_target(self):
         """Index of the single selected bench tower, or None."""
@@ -713,7 +713,7 @@ class EconomyManager:
             return False
         for t in self.game.towers[:]:
             if t.x == gx and t.y == gy:
-                refund = int(t.gold_invested * ECONOMY_CONFIG.get("sell_grid_refund", 0.45))
+                refund = self.bench_sell_value(t)
                 self.game.gold += refund
                 self.game.towers.remove(t)
                 self.game.grid[gy][gx] = '.'
