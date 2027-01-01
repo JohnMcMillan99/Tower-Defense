@@ -135,6 +135,10 @@ class DataLoader:
                 "dmg": 2, "range": 99, "fire_rate": 10, "fire_type": "Overwatch",
                 "traits": ["filter", "magnetic"], "base_cost": 5
             },
+            "Interlink Scanner": {
+                "dmg": 0, "range": 3, "fire_rate": 140, "fire_type": "Scan",
+                "traits": ["scan", "link"], "base_cost": 4
+            },
             "Nanite Swarm": {
                 "dmg": 0, "range": 0, "fire_rate": 0, "fire_type": "Spawner",
                 "traits": ["egrem", "spawner"], "base_cost": 6

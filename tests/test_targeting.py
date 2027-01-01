@@ -115,7 +115,7 @@ def test_quantum_chips_every_enemy():
     assert b.health < 20
 
 
-def test_signal_router_slows_aimed_tile():
+def test_signal_router_hits_aimed_tile_without_slow():
     game = _Game()
     tower = Tower(2, 2, "Signal Router")
     tower.track_direction = 1  # E
@@ -125,7 +125,7 @@ def test_signal_router_slows_aimed_tile():
     game.add(enemy)
     tower.update([], current_frame=1, game=game)
     assert enemy.health < 30
-    assert enemy.debuffs.get("slow", {}).get("amount") == 30
+    assert "slow" not in enemy.debuffs
 
 
 def test_checkpoint_keeps_target_mode():

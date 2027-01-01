@@ -69,6 +69,14 @@ towers:
     tier_traits:
       immune: [4, 5, 6, 7, 8]
       overclock_mult: [1.0, 1.05, 1.1, 1.15, 1.2, 1.25, 1.3, 1.35]
+  Interlink Scanner:
+    # Live stats come from SCANNER_CONFIG in config.py.
+    dmg: 0
+    range: 3
+    fire_rate: 140
+    fire_type: Scan
+    traits: [scan, link]
+    base_cost: 4
   Nanite Swarm:
     dmg: 0
     range: 0

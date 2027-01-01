@@ -31,6 +31,8 @@ class Enemy:
         self.is_egrem_spawned = is_egrem_spawned
         self.debuffs = {}
         self.stun_immune_frames = 0
+        self.jam_immune_frames = 0
+        self.last_mark_bonus = 0    # extra HP the last hit removed because of a mark
         self.resistances = {}  # tag -> damage multiplier (< 1.0 = resistant)
         self.speed_mult = 1.0  # adaptation speed modifier
         self.web_mode = web_mode
@@ -68,9 +70,18 @@ class Enemy:
             self.stun_immune_frames -= 1
         return False
 
+    def tick_mark(self):
+        if self.jam_immune_frames > 0 or "mark" in self.debuffs:
+            from core.scanner import tick_mark
+            tick_mark(self)
+
+    def is_jammed(self):
+        return "jam" in self.debuffs
+
     def move(self):
         if not self.alive or self.leaked:
             return
+        self.tick_mark()
         if self.tick_stun():
             return
         increment = self.speed_mult
@@ -95,7 +106,16 @@ class Enemy:
 
     def take_damage(self, dmg, attacker_tags=None):
         """Apply damage, optionally reduced by resistances matching attacker_tags."""
-        if attacker_tags:
+        self.last_mark_bonus = 0
+        mark = self.debuffs.get("mark")
+        if mark is not None:
+            from core.scanner import marked_mult
+            base = int(dmg * self.get_resistance(attacker_tags)) if attacker_tags else dmg
+            resist = Enemy.get_resistance(self, attacker_tags)
+            shield = self.shield_mult(attacker_tags) if attacker_tags and getattr(self, "attuned", False) else 1.0
+            dmg = int(round(dmg * marked_mult(mark, resist, shield), 6))
+            self.last_mark_bonus = max(0, min(self.health, dmg) - min(self.health, base))
+        elif attacker_tags:
             dmg = int(dmg * self.get_resistance(attacker_tags))
         self.health -= dmg
         if self.health <= 0:

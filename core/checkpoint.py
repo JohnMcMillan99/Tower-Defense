@@ -37,6 +37,11 @@ def load_tower(blob, game):
     )
     tower.merge_generation = int(blob.get("merge_generation", 0) or 0)
     tower.upgrades = list(blob.get("upgrades") or [])
+    if tower.fire_type != "Scan" and "resist_2" in tower.upgrades:
+        # Thermal Throttle moved to the Scanner; give an old Thermal its remaining card.
+        tower.upgrades = [u for u in tower.upgrades if u != "resist_2"]
+        if tower.base_type == "Thermal Regulator" and "resist_1" not in tower.upgrades:
+            tower.upgrades.append("resist_1")
     tower.gold_invested = int(blob.get("gold_invested", 0) or 0)
     tower.heat = float(blob.get("heat", 0) or 0)
     tower.track_direction = int(blob.get("track_direction", 0) or 0)

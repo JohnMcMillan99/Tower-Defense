@@ -1,6 +1,7 @@
 """Circuit Relics — 32×32 pixel glyphs. PNG in assets/glyphs/ overrides the fallback."""
 from __future__ import annotations
 
+import math
 import os
 import pygame
 
@@ -14,6 +15,7 @@ _TOWER_PALETTE = {
     "Thermal Regulator": ((120, 50, 20), (230, 130, 50)),
     "Signal Router": ((70, 30, 110), (190, 110, 255)),
     "Quantum Field Gen": ((90, 80, 20), (255, 210, 60)),
+    "Interlink Scanner": ((60, 8, 12), (255, 90, 90)),
     "Nanite Swarm": ((20, 20, 24), (70, 70, 80)),
 }
 
@@ -71,6 +73,15 @@ def _fallback_tower(name: str, size: int) -> pygame.Surface:
         pygame.draw.rect(surf, light, (8, 8, size - 16, size - 16), 2)
         pygame.draw.line(surf, light, (8, 8), (size - 8, size - 8), 1)
         pygame.draw.line(surf, light, (size - 8, 8), (8, size - 8), 1)
+    elif name == "Interlink Scanner":
+        # Crosshair inside a broken ring.
+        ring = pygame.Rect(mid - 11, mid - 11, 22, 22)
+        for q in range(4):
+            start = q * math.pi / 2 + 0.4
+            pygame.draw.arc(surf, light, ring, start, start + math.pi / 2 - 0.8, 3)
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            pygame.draw.line(surf, light, (mid + dx * 5, mid + dy * 5), (mid + dx * 12, mid + dy * 12), 3)
+        pygame.draw.circle(surf, (255, 220, 220), (mid, mid), 3)
     else:
         pygame.draw.lines(surf, light, True, [(mid, 6), (size - 8, 12), (size - 10, size - 8), (10, size - 8), (8, 12)], 2)
     return surf

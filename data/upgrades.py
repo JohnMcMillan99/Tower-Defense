@@ -11,7 +11,9 @@ UPGRADE_DEFS = {
     "charge_1": {"name": "Supercap Patch",       "desc": "+1 range, faster charge", "cost": 4,  "traits": ["charge"],   "synergizes_with": ["charge", "burst"],   "dmg_mult": 0,    "range_bonus": 1, "fire_rate_mult": 0.15, "heat_delta": -0.5},
     "charge_2": {"name": "EMP Discharge",        "desc": "AoE stun on burst, capped at 30%",       "cost": 7,  "traits": ["charge"],   "synergizes_with": ["charge"],             "dmg_mult": 0,    "range_bonus": 0, "fire_rate_mult": 0,    "heat_delta": 1.0},
     "resist_1": {"name": "Cooling Heatsink",     "desc": "Aura: -heat nearby",      "cost": 5,  "traits": ["resist"],   "synergizes_with": ["resist", "heat"],     "dmg_mult": 0,    "range_bonus": 0, "fire_rate_mult": 0,    "heat_delta": -1.2},
-    "resist_2": {"name": "Thermal Throttle",     "desc": "Slow enemies 30%",        "cost": 6,  "traits": ["resist"],   "synergizes_with": ["resist"],             "dmg_mult": 0,    "range_bonus": 0, "fire_rate_mult": 0,    "heat_delta": 0},
+    # resist_2 keeps its old id so saved loot still loads. It moved from Thermal to the Scanner.
+    "resist_2": {"name": "Thermal Throttle",     "desc": "Scanner: +2s mark duration", "cost": 6, "traits": ["scan"], "synergizes_with": ["scan"], "dmg_mult": 0, "range_bonus": 0, "fire_rate_mult": 0, "heat_delta": 0, "mark_frames": 80},
+    "scan_1":   {"name": "Multiplex Uplink",     "desc": "Scanner: +1 mark target", "cost": 6, "traits": ["scan"], "synergizes_with": ["scan"], "dmg_mult": 0, "range_bonus": 0, "fire_rate_mult": 0, "heat_delta": 0, "mark_targets": 1},
     "block_1":  {"name": "Rectifier Shield",     "desc": "Cooling firmware",        "cost": 4,  "traits": ["block"],    "synergizes_with": ["block", "flow"],      "dmg_mult": 0,    "range_bonus": 0, "fire_rate_mult": 0,    "heat_delta": -0.8},
     "block_2":  {"name": "Laser Diode Focus",    "desc": "Focus firmware",          "cost": 6,  "traits": ["block"],    "synergizes_with": ["block"],              "dmg_mult": 0,    "range_bonus": 0, "fire_rate_mult": 0,    "heat_delta": 0.5},
     "filter_1": {"name": "Inductive Trap",       "desc": "Filter synergy firmware", "cost": 5,  "traits": ["filter"],   "synergizes_with": ["filter", "magnetic"], "dmg_mult": 0,    "range_bonus": 0, "fire_rate_mult": 0,    "heat_delta": 0},
@@ -36,4 +38,5 @@ EGREM_SPAWN_CONFIG = {
     "Thermal Regulator":   {"enemy_type": "Drone",       "base_spawn": 3, "spawn_interval": 60, "wave_scale": 0.8},
     "Signal Router":      {"enemy_type": "Scout",       "base_spawn": 2, "spawn_interval": 75, "wave_scale": 1.1},
     "Quantum Field Gen":   {"enemy_type": "Adaptor",     "base_spawn": 1, "spawn_interval": 100, "wave_scale": 1.3},
+    "Interlink Scanner":   {"enemy_type": "Scout",       "base_spawn": 1, "spawn_interval": 100, "wave_scale": 1.1},
 }

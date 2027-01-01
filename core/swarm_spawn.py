@@ -12,6 +12,7 @@ SHOP_LINEAGES = (
     "Thermal Regulator",
     "Signal Router",
     "Quantum Field Gen",
+    "Interlink Scanner",
 )
 
 
@@ -48,7 +49,7 @@ def ceiling_for_tier(tier):
 
 
 def resolve_shop_lineages(names, loader=None) -> list:
-    """Map hybrid result names back to the five shop lineages."""
+    """Map hybrid result names back to the shop lineages."""
     trees = []
     if loader is None:
         from models.tower import Tower

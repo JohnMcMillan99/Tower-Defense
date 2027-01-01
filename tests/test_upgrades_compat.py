@@ -8,21 +8,21 @@ def test_resist_upgrade_rejected_on_quantum():
     game = _make_game()
     eco = EconomyManager(game)
     qfg = Tower(0, 0, "Quantum Field Gen")
-    assert eco.can_apply_upgrade(qfg, "resist_2") is False
-    game.loot_bag[0] = "resist_2"
-    assert eco.apply_upgrade_from_bench(qfg, "resist_2", 0) is False
+    assert eco.can_apply_upgrade(qfg, "resist_1") is False
+    game.loot_bag[0] = "resist_1"
+    assert eco.apply_upgrade_from_bench(qfg, "resist_1", 0) is False
     assert qfg.upgrades == []
-    assert game.loot_bag[0] == "resist_2"
+    assert game.loot_bag[0] == "resist_1"
 
 
 def test_resist_upgrade_allowed_on_thermal():
     game = _make_game()
     eco = EconomyManager(game)
     thermal = Tower(0, 0, "Thermal Regulator")
-    assert eco.can_apply_upgrade(thermal, "resist_2") is True
-    game.loot_bag[0] = "resist_2"
-    assert eco.apply_upgrade_from_bench(thermal, "resist_2", 0) is True
-    assert "resist_2" in thermal.upgrades
+    assert eco.can_apply_upgrade(thermal, "resist_1") is True
+    game.loot_bag[0] = "resist_1"
+    assert eco.apply_upgrade_from_bench(thermal, "resist_1", 0) is True
+    assert "resist_1" in thermal.upgrades
 
 
 def test_wildcard_applies_to_any_tower():
@@ -44,7 +44,7 @@ def test_range_stays_int_after_synergy_upgrade():
 
 
 def test_aura_loop_does_not_crash_on_wide_range():
-    """Even a 99-range tower with resist_2 (legacy/bad state) must not blow up."""
+    """Even a 99-range tower with resist_1 (legacy/bad state) must not blow up."""
     from core.game import Game
 
     g = Game(minimal_mode=True)
@@ -53,7 +53,7 @@ def test_aura_loop_does_not_crash_on_wide_range():
     g.enemies = []
     g.spawn_queue = []
     t = Tower(3, 3, "Quantum Field Gen")
-    t.upgrades.append("resist_2")
+    t.upgrades.append("resist_1")
     t.range = 99.2
     g.towers = [t]
     g.wave_manager.update_wave(10)

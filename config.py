@@ -100,8 +100,28 @@ DISPLAY_CONFIG = {
 # Tower identity knobs. Dev Tools mutates this table. Gold / HP stay elsewhere.
 TOWER_CONFIG = {
     "plasma_burst_count": 3,     # Plasma Ball hits this many ranked targets
-    "router_slow_pct": 30,       # Signal Router slow amount
-    "router_slow_frames": 45,    # Signal Router slow duration
+    "router_chain_base": 2,      # Signal Router chain reach each way along the path at T0
+    "router_chain_per_tier": 1,  # extra reach each way per merge tier
+    "router_chain_max": 7,       # reach cap (T5)
+    "router_chain_dmg_mult": 1.0,  # scales Router damage after merge bonuses
+}
+
+# Interlink Scanner. Dev Tools mutates this table. 40 frames = 1s at 1x.
+# Per-tier tables use the highest listed tier for anything above T5.
+SCANNER_CONFIG = {
+    # Tuned with tools/scanner_coverage.py: ~25% of a wave marked at T0, ~100% at T4.
+    "pulse_frames": 140,         # fixed gap between pulses at every tier
+    "mark_frames": 160,          # mark duration
+    "range": {"t0": 3, "t1": 4, "t2": 5, "t3": 6, "t4": 10, "t5": 12},
+    "targets": {"t0": 1, "t1": 2, "t2": 3, "t3": 4, "t4": 6, "t5": 8},
+    "mark_pct": {"t0": 20, "t1": 25, "t2": 30, "t3": 30, "t4": 30, "t5": 30},
+    "strip_tier": 2,
+    "strip_share": 0.5,          # share of resistance removed
+    "jam_tier": 3,
+    "jam_retune_mult": 2.0,      # multiplies the retune lead
+    "jam_immune_frames": 160,    # after a jam ends
+    "slow_tier": 4,
+    "slow_pct": 25,
 }
 
 # Heat / overheat. Dev Tools mutates this table. Gold / HP stay elsewhere.
