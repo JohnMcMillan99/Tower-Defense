@@ -100,19 +100,47 @@ DISPLAY_CONFIG = {
 # Tower identity knobs. Dev Tools mutates this table. Gold / HP stay elsewhere.
 TOWER_CONFIG = {
     "plasma_burst_count": 3,     # Plasma Ball hits this many ranked targets
-    "router_chain_base": 2,      # Signal Router chain reach each way along the path at T0
-    "router_chain_per_tier": 1,  # extra reach each way per merge tier
-    "router_chain_max": 7,       # reach cap (T5)
     "router_chain_dmg_mult": 1.0,  # scales Router damage after merge bonuses
+}
+
+# Neural beam ramp, shared by its hybrids. Linear over ramp_frames of sim time (40 = 1s).
+RAMP_CONFIG = {
+    "start_mult": 1.0,
+    "cap_mult": 3.0,
+    "ramp_frames": 200,
+    "grace_frames": 20,          # time a target may leave range before the ramp resets
+}
+
+# Range per tier before upgrade bonuses. Tiers above T5 use t5.
+# router_chain is reach each way along the path. Scanner range is in SCANNER_CONFIG.
+RANGE_CONFIG = {
+    "neural": {"t0": 3, "t1": 3, "t2": 4, "t3": 5, "t4": 6, "t5": 7},
+    "plasma": {"t0": 2, "t1": 3, "t2": 3, "t3": 4, "t4": 5, "t5": 6},
+    "thermal": {"t0": 4, "t1": 5, "t2": 6, "t3": 7, "t4": 8, "t5": 10},
+    "router_chain": {"t0": 2, "t1": 3, "t2": 3, "t3": 4, "t4": 5, "t5": 6},
+    "cortex": {"t0": 3, "t1": 3, "t2": 4, "t3": 5, "t4": 6, "t5": 7},
+    "thermal_plasma": {"t0": 3, "t1": 4, "t2": 4, "t3": 5, "t4": 6, "t5": 7},
+    "thermal_router": {"t0": 4, "t1": 5, "t2": 6, "t3": 7, "t4": 8, "t5": 10},
+}
+
+# Multiplier on damage after merge bonuses, before upgrades.
+TIER_DAMAGE_CONFIG = {
+    "neural": {"t0": 2.4, "t1": 3.9, "t2": 3.6, "t3": 3.0, "t4": 3.0, "t5": 3.0},
+    "plasma": {"t0": 1.0, "t1": 1.25, "t2": 1.25, "t3": 1.1, "t4": 1.0, "t5": 1.0},
+    "router": {"t0": 1.0, "t1": 1.0, "t2": 1.2, "t3": 1.2, "t4": 1.2, "t5": 1.2},
+    "cortex": {"t0": 3.0, "t1": 3.0, "t2": 3.0, "t3": 3.0, "t4": 3.0, "t5": 3.0},
+    "neural_field": {"t0": 5.0, "t1": 5.0, "t2": 5.0, "t3": 5.0, "t4": 5.0, "t5": 5.0},
 }
 
 # Interlink Scanner. Dev Tools mutates this table. 40 frames = 1s at 1x.
 # Per-tier tables use the highest listed tier for anything above T5.
 SCANNER_CONFIG = {
     # Tuned with tools/scanner_coverage.py: ~25% of a wave marked at T0, ~100% at T4.
-    "pulse_frames": 140,         # fixed gap between pulses at every tier
+    "pulse_frames": 140,         # gap between pulses below fast_pulse_tier
+    "fast_pulse_frames": 120,    # gap from fast_pulse_tier on
+    "fast_pulse_tier": 2,
     "mark_frames": 160,          # mark duration
-    "range": {"t0": 3, "t1": 4, "t2": 5, "t3": 6, "t4": 10, "t5": 12},
+    "range": {"t0": 3, "t1": 3, "t2": 4, "t3": 5, "t4": 8, "t5": 9},
     "targets": {"t0": 1, "t1": 2, "t2": 3, "t3": 4, "t4": 6, "t5": 8},
     "mark_pct": {"t0": 20, "t1": 25, "t2": 30, "t3": 30, "t4": 30, "t5": 30},
     "strip_tier": 2,

@@ -50,6 +50,7 @@ The next phase, as stated on December 27, 2026, is to "begin to agentify this th
 - Incompatible merges should be clearly marked as incompatible. Affordability should not hide the merge or egrem preview: an earlier bug hid the egrem preview when the player lacked gold, which made egrem creation look broken.
 - The Thermal Regulator should hit every enemy along its firing line, and its visible beam should extend to the tower's maximum range.
 - On January 1, 2027, the designer approved turning Quantum Field Gen into a global sniper, because hitting every enemy at once was hard to balance and show. It fires one heavy shot anywhere every 3 seconds, defaults to Strong, and holds that target. The long cooldown and wasted overkill are its weakness. Quantum Burst Engine fires three lighter shots, Neural Field Generator is unchanged, Inductive Trap refunds cooldown on kills, EMI Filter stuns any survivor, and Nanite Antivirus is blocked. The name, gold, and HP stay unchanged.
+- On January 1, 2027, the designer approved a capped Neural ramp and tighter range tables. The old uncapped ramp let one Neural wipe almost any single enemy, and towers covered too much of the map at T1 and T2. The beam now climbs linearly from 1x to 3x over 5 seconds of sim time. Range grows mostly from T3, damage at T1 and T2 is compensated, and the Scanner pulses every 3 seconds from T2 to keep its coverage. The designer also clarified that three different T5 towers carried their first full win. Gold and HP stay frozen.
 
 ### Shop, inventory, and economy
 

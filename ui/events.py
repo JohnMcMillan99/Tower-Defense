@@ -229,7 +229,7 @@ class EventHandler:
                 from core.targeting import TARGET_MODES
                 for mode, r in zip(TARGET_MODES, L.inspector_target_rects()):
                     if r.collidepoint(mx, my):
-                        t.target_mode = mode
+                        t.set_target_mode(mode)
                         return
             sell_r, _ = L.inspector_sell_close_rects()
             if sell_r.collidepoint(mx, my):

@@ -112,6 +112,9 @@ def infer_bounds(path: Path, value) -> Tuple[float, float, float]:
         return 0, 10, 1
     if key in ("strip_share", "hybrid_share", "kill_refund"):
         return 0.0, 1.0, 0.05
+    if len(path) > 1 and path[-2] in ("neural", "plasma", "thermal", "router_chain", "router", "cortex",
+                                      "thermal_plasma", "thermal_router", "neural_field"):
+        return (0.0, 12.0, 0.05) if isinstance(value, float) else (0, 20, 1)
     if len(path) > 1 and path[-2] == "shot_dmg":
         return 0, int(value) * 4, max(10, int(value) // 50)
     if isinstance(value, float):
@@ -370,8 +373,11 @@ def _build_tables() -> List[Table]:
         Table("loot", "Loot bag", "Shared bag size (tiles + upgrades).", cfg.LOOT_CONFIG),
         Table("bench", "Bench", "Tower holding slots.", cfg.BENCH_CONFIG),
         Table("intel", "Intel", "Scout fog-of-war. Nested tiers stay editable.", cfg.INTEL_CONFIG),
-        Table("towers", "Towers", "Base dmg / range / fire rate. New towers only.", tower_root),
-        Table("tower_roles", "Tower roles", "Plasma burst count and Signal Router chain reach and damage.", cfg.TOWER_CONFIG),
+        Table("towers", "Towers", "Base dmg / fire rate. Range is in Tower range. New towers only.", tower_root, skip_keys=SKIP_KEYS | {"range"}),
+        Table("tower_roles", "Tower roles", "Plasma burst count and Signal Router damage.", cfg.TOWER_CONFIG),
+        Table("ramp", "Neural ramp", "Beam multiplier from start to cap, ramp time, and grace. 40 frames = 1s.", cfg.RAMP_CONFIG),
+        Table("tower_range", "Tower range", "Range per tier before upgrades. router_chain is reach each way.", cfg.RANGE_CONFIG),
+        Table("tier_damage", "Tier damage", "Damage multiplier per tier, after merge bonuses.", cfg.TIER_DAMAGE_CONFIG),
         Table("scanner", "Scanner", "Interlink Scanner pulse, mark, unlock tiers, and slow. 40 frames = 1s.", cfg.SCANNER_CONFIG),
         Table("sniper", "Quantum sniper", "Quantum cooldown, damage per shot, hybrid volley, and kill refund. 40 frames = 1s.", cfg.SNIPER_CONFIG),
         Table("heat", "Heat", "Shot heat, cooling, overheat, and heatsink aura.", cfg.HEAT_CONFIG),

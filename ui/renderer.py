@@ -1181,6 +1181,9 @@ class Renderer:
             from core.scanner import inspector_lines as scan_lines
             entries[1] = (f"{inspector_job(t)} · R:{listed_range(tower=t)} · no damage", (170, 200, 230), None)
             entries.extend((line, (255, 140, 140), None) for line in scan_lines(t))
+        if t.fire_type in ("Beam", "TargetBeam"):
+            from core.neural import inspector_lines as ramp_lines
+            entries.extend((line, (140, 180, 255), None) for line in ramp_lines(t))
         snipe = t.fire_type == "Overwatch"
         if snipe:
             from core.sniper import inspector_lines as snipe_lines
@@ -1690,14 +1693,8 @@ class Renderer:
     def _draw_lock_beam(self, tower, age):
         tx, ty = self._tower_center(tower)
         exx, eyy = self._tile_center(*tower.last_shot_target)
-        ramp = max(1, int(getattr(tower, "last_shot_ramp", 1) or 1))
-        if getattr(tower, "beam_targets", None):
-            ramp = max(ramp, next(iter(tower.beam_targets.values()))[1])
-        fade = 255 if getattr(tower, "beam_targets", None) else max(40, 255 - age * 14)
-        width = max(2, int((2 + min(ramp, 10)) * self.zoom_level))
-        col = (*self.tower_colors.get(tower.base_type, (70, 130, 255)), fade)
-        pygame.draw.line(self.screen, col[:3], (tx, ty), (exx, eyy), width)
-        pygame.draw.circle(self.screen, col[:3], (int(exx), int(eyy)), max(4, width + 2), 2)
+        shot_fx.draw_beam(self.screen, (tx, ty), (exx, eyy), float(getattr(tower, "last_shot_ramp", 0) or 0),
+                          self.tower_colors.get(tower.base_type, (70, 130, 255)), self.zoom_level)
 
     def _draw_plasma_orbs(self, frame):
         """Drawn over enemies so the split and the impacts stay visible."""

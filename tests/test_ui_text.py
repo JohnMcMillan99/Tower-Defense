@@ -32,7 +32,7 @@ def test_shop_tooltip_includes_role_and_stats():
     blob = " ".join(lines)
     assert "Thermal Regulator" in blob
     assert "DMG 4" in blob
-    assert "Range 3" in blob
+    assert "Range 4" in blob
     assert "Cost $3" in blob
     assert "Click to buy" in blob
 

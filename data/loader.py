@@ -116,7 +116,7 @@ class DataLoader:
         """Fallback tower data if YAML fails to load (Borg-themed names)."""
         self.towers = {
             "Neural Processor": {
-                "dmg": 6, "range": 2, "fire_rate": 1, "fire_type": "TargetBeam",
+                "dmg": 6, "range": 3, "fire_rate": 1, "fire_type": "TargetBeam",
                 "traits": ["switch", "logic"], "base_cost": 3
             },
             "Plasma Capacitor": {
@@ -124,7 +124,7 @@ class DataLoader:
                 "traits": ["charge", "burst"], "base_cost": 4
             },
             "Thermal Regulator": {
-                "dmg": 4, "range": 3, "fire_rate": 2, "fire_type": "DirectionalBeam",
+                "dmg": 4, "range": 4, "fire_rate": 2, "fire_type": "DirectionalBeam",
                 "traits": ["resist", "heat"], "base_cost": 3
             },
             "Signal Router": {

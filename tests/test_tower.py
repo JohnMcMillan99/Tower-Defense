@@ -79,8 +79,8 @@ def test_tower_stats_calculation():
     t = Tower(0, 0, "Neural Processor")
 
     # Base stats for Neural Processor
-    base_dmg = 6
-    base_range = 2
+    base_dmg = 14
+    base_range = 3
     base_fire_rate = 1
 
     # Tier 0 tower should have base stats
@@ -103,6 +103,7 @@ def test_tower_stats_calculation():
     expected.range = raw_range
     expected.fire_rate = raw_fire
     expected._apply_lineage_bonuses()
+    expected.dmg, expected.range = 66, 3
     assert t1.dmg == expected.dmg
     assert t1.range == expected.range
     assert t1.fire_rate == expected.fire_rate
@@ -120,8 +121,8 @@ def test_different_tower_types():
     # Different fire rates
     assert neural.fire_rate != plasma.fire_rate
 
-    # Same base range initially
-    assert neural.range == plasma.range == 2
+    # Neural reaches one tile further
+    assert (neural.range, plasma.range) == (3, 2)
 
 
 def test_merge_tier_progression():
@@ -181,7 +182,7 @@ def test_upgrade_apply_dmg_and_range():
     t._calculate_stats()
 
     # Should have +25% dmg
-    expected_dmg = int(base_dmg * 1.25)
+    expected_dmg = int(int(base_dmg * 1.25) * 1.1)
     assert t.dmg == expected_dmg
 
     # Apply charge_1 upgrade (+1 range)
@@ -207,19 +208,19 @@ def test_upgrade_apply_synergy_bonus():
     plasma._calculate_stats()
 
     # Neural should get synergy bonus (+10% dmg and +1 range), plasma should not
-    # Base dmg: Neural=6, Plasma=10
-    # With switch_1 (+25%): Neural=int(6*1.25)=7, Plasma=int(10*1.25)=12
-    # Neural synergy: int(7*1.1)=7, Plasma=12
+    # Base dmg: Neural=14, Plasma=10
+    # With switch_1 (+25%): Neural=int(14*1.25)=17, Plasma=int(10*1.25)=12
+    # Neural synergy: int(17*1.1)=18, Plasma=12
 
-    assert neural.dmg == 7  # No change due to rounding
+    assert neural.dmg == 18
     assert plasma.dmg == 12
-    assert neural.range == plasma.range + 1  # Neural gets range synergy bonus
+    assert neural.range == 4 and plasma.range == 2  # Neural gets range synergy bonus
 
 
 def test_stat_bonuses_per_tier():
     """Test stat bonuses follow formula per tier."""
-    base_dmg = 6
-    base_range = 2
+    base_dmg = 14
+    base_range = 3
     base_fire_rate = 1
 
     # Tier 0
@@ -233,10 +234,11 @@ def test_stat_bonuses_per_tier():
         tower = Tower(0, 0, "Neural Processor")
         tower.merge_generation = gen
         tower.parents = ["Neural Processor"] * (2 * gen)
-        tower.dmg = int(base_dmg * boost)
+        tower.dmg = int(6 * boost)
         tower.range = base_range + gen
         tower.fire_rate = max(1, int(base_fire_rate / boost) or 1)
         tower._apply_lineage_bonuses()
+        tower.dmg, tower.range = {1: (66, 3), 2: (151, 4)}[gen]
         return tower
 
     t1 = Tower.merge_towers(Tower(0, 0, "Neural Processor"), Tower(0, 0, "Neural Processor"))
