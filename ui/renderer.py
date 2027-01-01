@@ -326,6 +326,7 @@ class Renderer:
         self._draw_tile_preview()
         self._draw_attack_beams(frame)
         self._draw_towers()
+        self._draw_placement_ghost()
         self._draw_enemies()
         self._flush_combat_pops()
         self._draw_latch_effects()
@@ -1455,20 +1456,55 @@ class Renderer:
             return
         self._draw_tower_radius(tower, strong=True)
 
+    def _placement_preview(self):
+        """(tower, gx, gy) while a bench tower is held over the board."""
+        idx = self.game.selected_tower
+        if idx is None or self.game.merge_preview is not None:
+            return None
+        if getattr(self.game, "egrem_preview", False) or getattr(self.game, "incompatible_preview", False):
+            return None
+        mx, my = pygame.mouse.get_pos()
+        if my < self.grid_y or mx >= self.GRID_W:
+            return None
+        gx, gy = self.screen_to_world(mx, my)
+        gx, gy = int(gx), int(gy)
+        if not (0 <= gx < self.game.width and 0 <= gy < self.game.height):
+            return None
+        t = self.game.bench[idx] if idx < len(self.game.bench) else None
+        return (t, gx, gy) if t else None
+
     def _draw_range_preview(self):
         """Draw the live hit shape while placing a tower."""
-        mx, my = pygame.mouse.get_pos()
-        if my >= self.grid_y and mx < self.GRID_W:
-            gx, gy = self.screen_to_world(mx, my)
-            gx, gy = int(gx), int(gy)
-            if 0 <= gx < self.game.width and 0 <= gy < self.game.height:
-                t = None
-                if self.game.selected_tower is not None and self.game.merge_preview is None:
-                    t = self.game.bench[self.game.selected_tower]
-                if t and t.fire_type == "Overwatch":
-                    self._draw_global_range(t, strong=True)
-                elif t:
-                    self._draw_tower_hit_shape(t, origin=(gx, gy), strong=True)
+        preview = self._placement_preview()
+        if preview is None:
+            return
+        t, gx, gy = preview
+        if t.fire_type == "Overwatch":
+            self._draw_global_range(t, strong=True)
+        else:
+            self._draw_tower_hit_shape(t, origin=(gx, gy), strong=True)
+
+    GHOST_ALPHA = 128
+
+    def _draw_placement_ghost(self):
+        """Dimmed tower in the hovered cell, tinted red where it cannot go."""
+        preview = self._placement_preview()
+        if preview is None:
+            return
+        t, gx, gy = preview
+        r = self._tower_rect(gx, gy)
+        layer = pygame.Surface((max(1, r.w), max(1, r.h)), pygame.SRCALPHA)
+        local = layer.get_rect()
+        self._draw_tower_body(layer, t, local)
+        if not self.game.economy.can_place_tower_at(gx, gy):
+            tint = pygame.Surface(layer.get_size(), pygame.SRCALPHA)
+            tint.fill((230, 40, 40, 170))
+            layer.blit(tint, (0, 0))
+            pygame.draw.rect(layer, (255, 70, 70), local, 3)
+        # Clear the same-colored hit overlay behind the ghost so it stays readable.
+        pygame.draw.rect(self.screen, self.BLACK, r)
+        layer.set_alpha(self.GHOST_ALPHA)
+        self.screen.blit(layer, r.topleft)
 
     def _draw_global_range(self, tower, strong=False):
         """Overwatch hits every enemy on the map. Outline that live reach."""
@@ -1664,23 +1700,27 @@ class Renderer:
             "egrem": (80, 255, 80),
         }.get(merge_type, (220, 220, 255))
 
+    def _tower_rect(self, gx, gy):
+        tx, ty = self.world_to_screen(gx, gy)
+        return pygame.Rect(tx + 6 * self.zoom_level, ty + 6 * self.zoom_level,
+                           (self.TILE * self.zoom_level) - 12, (self.TILE * self.zoom_level) - 12)
+
+    def _draw_tower_body(self, surf, t, r):
+        pygame.draw.rect(surf, self.tower_colors.get(t.base_type, (150, 150, 150)), r)
+        blit_glyph(surf, t.base_type, r, pad=6, valign="center")
+        pygame.draw.rect(surf, self._tower_border_color(t), r, max(1, int(2 * self.zoom_level)))
+
     def _draw_towers(self):
         """Draw towers on the grid."""
         for t in self.game.towers:
-            col = self.tower_colors.get(t.base_type, (150, 150, 150))
-            tx, ty = self.world_to_screen(t.x, t.y)
-            r = pygame.Rect(tx + 6 * self.zoom_level, ty + 6 * self.zoom_level,
-                          (self.TILE * self.zoom_level) - 12, (self.TILE * self.zoom_level) - 12)
-            pygame.draw.rect(self.screen, col, r)
-            blit_glyph(self.screen, t.base_type, r, pad=6, valign="center")
+            r = self._tower_rect(t.x, t.y)
+            self._draw_tower_body(self.screen, t, r)
 
             if self.game.selected_upgrade is not None:
                 upgrade_id = self.game.loot_bag[self.game.selected_upgrade]
                 can = bool(upgrade_id) and self.game.economy.can_apply_upgrade(t, upgrade_id)
                 border = (100, 255, 100) if can else (255, 100, 100)
                 pygame.draw.rect(self.screen, border, r, max(2, int(4 * self.zoom_level)))
-            else:
-                pygame.draw.rect(self.screen, self._tower_border_color(t), r, max(1, int(2 * self.zoom_level)))
 
             if t.fire_type == "Radius":
                 self._draw_tower_hit_shape(t, strong=False)

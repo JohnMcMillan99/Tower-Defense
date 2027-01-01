@@ -612,12 +612,16 @@ class EconomyManager:
         self.game.incompatible_preview = False
         self.reset_egrem_consecutive()
 
-    def place_tower(self, gx, gy, bench_idx=None):
+    def can_place_tower_at(self, gx, gy):
+        """True when a tower may be placed on this cell right now."""
         if not self._rules().place_towers:
             return False
         if not (0 <= gx < self.game.width and 0 <= gy < self.game.height):
             return False
-        if self.game.grid[gy][gx] != '.':
+        return self.game.grid[gy][gx] == '.'
+
+    def place_tower(self, gx, gy, bench_idx=None):
+        if not self.can_place_tower_at(gx, gy):
             return False
         if bench_idx is None or bench_idx >= self._tower_bench_size() or self.game.bench[bench_idx] is None:
             return False
