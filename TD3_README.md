@@ -92,7 +92,7 @@ Defaults live in `BINDINGS_CONFIG`. **Settings** (main menu or pause) remaps key
 | Interlink Scanner | Red | 0 | 3 | 140 | Scan | Debuffer. Marks enemies to take more damage |
 | Nanite Swarm | Dark grey | 0 | 0 | 0 | Spawner | Wrong-tier egrem result |
 
-Inspect and placement overlays use the live hit shape: Manhattan diamond, aimed line, or path chain. Shot FX, slow/stun/mark indicators (slow and mark in Scanner red), and inspector job copy make that job readable on the board. Hybrid hover names the job the hybrid actually fires.
+Inspect and placement overlays use the live hit shape: Manhattan diamond, aimed line, or path chain. Shot FX, slow/stun/mark indicators (slow and mark in Scanner red), a splitting Plasma orb, and a Scanner sweep, and inspector job copy make that job readable on the board. Hybrid hover names the job the hybrid actually fires.
 
 **Signal Router chain** reaches 2 tiles each way at T0 and gains 1 per tier up to 7 (`router_chain_*` in `TOWER_CONFIG`).
 
