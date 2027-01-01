@@ -106,6 +106,12 @@ def restore_inplace(live, saved):
 
 def infer_bounds(path: Path, value) -> Tuple[float, float, float]:
     key = path[-1].lower() if path else ""
+    if key.endswith("_frames"):
+        return 0, max(480, int(value) * 2), 5
+    if key.endswith("_tier"):
+        return 0, 10, 1
+    if key == "strip_share":
+        return 0.0, 1.0, 0.05
     if isinstance(value, float):
         if any(s in key for s in ("chance", "weight", "penalty", "floor")):
             return 0.0, 1.0, 0.01
@@ -339,7 +345,7 @@ def _build_tables() -> List[Table]:
 
     core_towers = (
         "Neural Processor", "Plasma Capacitor", "Thermal Regulator",
-        "Signal Router", "Quantum Field Gen", "Nanite Swarm",
+        "Signal Router", "Quantum Field Gen", "Nanite Swarm",  # Scanner stats live in SCANNER_CONFIG
     )
     tower_root = {k: Tower.BASE_TYPES[k] for k in core_towers if k in Tower.BASE_TYPES}
     unit_root = {u["name"]: u for u in UNIT_TYPES}
@@ -363,7 +369,8 @@ def _build_tables() -> List[Table]:
         Table("bench", "Bench", "Tower holding slots.", cfg.BENCH_CONFIG),
         Table("intel", "Intel", "Scout fog-of-war. Nested tiers stay editable.", cfg.INTEL_CONFIG),
         Table("towers", "Towers", "Base dmg / range / fire rate. New towers only.", tower_root),
-        Table("tower_roles", "Tower roles", "Plasma burst count and Signal Router slow.", cfg.TOWER_CONFIG),
+        Table("tower_roles", "Tower roles", "Plasma burst count and Signal Router chain reach and damage.", cfg.TOWER_CONFIG),
+        Table("scanner", "Scanner", "Interlink Scanner pulse, mark, unlock tiers, and slow. 40 frames = 1s.", cfg.SCANNER_CONFIG),
         Table("heat", "Heat", "Shot heat, cooling, overheat, and heatsink aura.", cfg.HEAT_CONFIG),
         Table("stun", "Stun", "EMP / EMI stun duration, immunity, and fast-enemy cutoff.", cfg.STUN_CONFIG),
         Table("shop", "Shop costs", "Buy prices in the shop.", unit_root),

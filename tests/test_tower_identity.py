@@ -109,7 +109,7 @@ def test_hybrid_hit_shapes_follow_live_job():
     assert neural_field.hit_shape_kind() == "diamond"
 
 
-def test_signal_router_listed_range_stays_one_after_pure_merge():
+def test_signal_router_entry_stays_adjacent_and_chain_grows():
     t0 = Tower(0, 0, "Signal Router")
     t1 = Tower.merge_towers(Tower(0, 0, "Signal Router"), Tower(0, 0, "Signal Router"))
     t1b = Tower.merge_towers(t1, Tower.merge_towers(Tower(0, 0, "Signal Router"), Tower(0, 0, "Signal Router")))
@@ -118,10 +118,11 @@ def test_signal_router_listed_range_stays_one_after_pure_merge():
     assert t1b.range == 1
     assert t1.dmg > t0.dmg
     lines = tower_tooltip_lines("Signal Router", cost=4)
-    assert "Range 1" in " ".join(lines)
+    assert "Range 2" in " ".join(lines)
+    assert [t.chain_reach() for t in (t0, t1, t1b)] == [2, 3, 4]
 
 
-def test_signal_router_reach_is_adjacent_tile_only():
+def test_signal_router_off_path_hits_adjacent_tile_only():
     game = _Game()
     tower = Tower(2, 2, "Signal Router")
     tower.track_direction = 1  # E
@@ -135,7 +136,7 @@ def test_signal_router_reach_is_adjacent_tile_only():
     tower.update([], current_frame=1, game=game)
     assert near.health < 30
     assert far.health == 30
-    assert near.debuffs.get("slow", {}).get("amount") == 30
+    assert "slow" not in near.debuffs
     assert tower.last_shot_style == "tile_pulse"
     assert tower.last_shot_target == (3, 2)
 

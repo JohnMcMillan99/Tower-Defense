@@ -8,7 +8,8 @@ FIRE_BLURBS = {
     "TargetBeam": "Locks one target by targeting mode. Damage ramps while the beam stays on it.",
     "Ball": "Burst shot. Hits several ranked enemies in range.",
     "DirectionalBeam": "Hits every enemy along the aimed line out to max range.",
-    "Track": "Damages and slows enemies on the adjacent path tile.",
+    "Track": "Chains both ways along the path from the aimed tile, hitting every enemy.",
+    "Scan": "No damage. Marks enemies so they take more damage. Pure merges only.",
     "Overwatch": "Chips every enemy on the map. Slow fire rate.",
     "Spawner": "Wrong-tier egrem. Spawns a per-wave budget, then idles.",
 }
@@ -17,7 +18,8 @@ ROLE_BLURBS = {
     "Neural Processor": "Single-target beam. Default aim: First.",
     "Plasma Capacitor": "Burst. Hits a small pack in range.",
     "Thermal Regulator": "Line clearer. Aim the beam.",
-    "Signal Router": "Path control. Slows the aimed tile.",
+    "Signal Router": "Chain relay. Best at bends.",
+    "Interlink Scanner": "Debuffer. Place it upstream of your towers.",
     "Quantum Field Gen": "Global chip damage.",
     "Nanite Swarm": "Egrem spawner. Per-wave budget from its tier. No direct fire.",
     "Thermal Plasma Core": "Plasma burst. Hits a small pack in range.",
@@ -31,7 +33,8 @@ INSPECTOR_JOBS = {
     "Neural Processor": "lock beam",
     "Plasma Capacitor": "burst pack",
     "Thermal Regulator": "aimed line",
-    "Signal Router": "slow tile",
+    "Signal Router": "path chain",
+    "Interlink Scanner": "mark",
     "Quantum Field Gen": "map chip",
     "Nanite Swarm": "swarm spawn",
     "Thermal Plasma Core": "plasma burst",
@@ -45,7 +48,8 @@ FIRE_JOBS = {
     "TargetBeam": "lock beam",
     "Ball": "burst pack",
     "DirectionalBeam": "aimed line",
-    "Track": "slow tile",
+    "Track": "path chain",
+    "Scan": "mark",
     "Overwatch": "map chip",
     "Spawner": "swarm spawn",
 }
@@ -80,7 +84,11 @@ def listed_range(tower=None, tower_type=None, rng=None, fire_type=None):
     if fire_type == "Overwatch" or (rng is not None and rng >= 90):
         return "Glbl"
     if fire_type == "Track" or tower_type == "Signal Router":
-        return "1"
+        from core.scanner import chain_reach
+        return str(chain_reach(getattr(tower, "merge_generation", 0)))
+    if fire_type == "Scan" and tower is None:
+        from core.scanner import scanner_profile
+        return str(scanner_profile(0)["range"])
     return str(rng if rng is not None else 0)
 
 
@@ -100,7 +108,13 @@ def tower_tooltip_lines(tower_type: str, cost=None, tower=None) -> list[str]:
         f"DMG {dmg}   Range {listed_range(tower=tower, tower_type=tower_type, rng=rng, fire_type=fire_type)}   Fire {fire_rate}",
         f"Type {fire_type}",
     ]
-    if fire_type in ("Beam", "TargetBeam", "Ball"):
+    if fire_type == "Scan":
+        from core.scanner import effect_names, next_unlock, scanner_profile, summary_line, timing_line
+        p = scanner_profile(getattr(tower, "merge_generation", 0), getattr(tower, "upgrades", ()))
+        lines[3:] = [f"{summary_line(p)}   Range {p['range']}", timing_line(p), *effect_names(p)]
+        if next_unlock(p["tier"]):
+            lines.append(next_unlock(p["tier"]))
+    if fire_type in ("Beam", "TargetBeam", "Ball", "Scan"):
         mode = getattr(tower, "target_mode", "first") if tower is not None else "first"
         lines.append(f"Target {mode}")
     if cost is not None:
@@ -150,7 +164,13 @@ def damage_row_tooltip_lines(row, live) -> list[str]:
         f"Heat {t.heat:.1f}/{t.max_heat:.0f}  CD:{t.cooldown}",
         f"T{t.merge_generation} Purity:{purity} ${t.gold_invested}",
     ]
-    if t.fire_rate > 0 and t.fire_type not in ("Radius", "Spawner", "Beam", "TargetBeam"):
+    if t.fire_type == "Scan":
+        from core.scanner import scanner_profile, summary_line, timing_line
+        p = scanner_profile(t.merge_generation, t.upgrades)
+        lines[1] = f"{when}: {row['damage']} bonus dmg ({row['share'] * 100:.0f}%)"
+        lines[2] = f"{row['dps']:.1f} bonus DPS from marks"
+        lines[4:6] = [summary_line(p), f"{timing_line(p)} · R:{p['range']}"]
+    elif t.fire_rate > 0 and t.fire_type not in ("Radius", "Spawner", "Beam", "TargetBeam"):
         from core.sim_clock import SIM_FPS
         lines.append(f"Paper DPS~{t.dmg * SIM_FPS / t.fire_rate:.1f}")
     for uid in t.upgrades:

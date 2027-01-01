@@ -19,6 +19,7 @@ class Tower:
         "Thermal Regulator":   {"dmg": 4,  "range": 3, "fire_rate": 2, "display": "Thermal Regulator", "fire_type": "DirectionalBeam"},
         "Signal Router":      {"dmg": 7,  "range": 1, "fire_rate": 2, "display": "Signal Router", "fire_type": "Track"},
         "Quantum Field Gen":   {"dmg": 2,  "range": 99, "fire_rate": 10, "display": "Quantum Field Gen", "fire_type": "Overwatch"},
+        "Interlink Scanner":   {"dmg": 0,  "range": 3, "fire_rate": 140, "display": "Interlink Scanner", "fire_type": "Scan"},
         "Nanite Swarm":      {"dmg": 0,  "range": 0, "fire_rate": 0, "display": "Nanite Swarm", "fire_type": "Spawner"},
     }
 
@@ -220,6 +221,12 @@ class Tower:
         base = self.BASE_TYPES.get(self.base_type, self.BASE_TYPES["Neural Processor"])
         merge_level = self.merge_generation
         boost = 1.0 + merge_level * 0.3
+        if self.fire_type == "Scan":
+            # Fixed pulse and its own ladder: no merge, upgrade, or synergy stat bonuses.
+            from core.scanner import scanner_profile
+            profile = scanner_profile(merge_level, self.upgrades)
+            self.dmg, self.range, self.fire_rate = 0, profile["range"], profile["pulse"]
+            return
 
         self.dmg = int(base["dmg"] * boost)
         self.range = base["range"] + merge_level
@@ -243,7 +250,9 @@ class Tower:
         self.range = max(0, int(self.range))
         # Track hits only the aimed adjacent tile. Listed range matches that reach.
         if self.fire_type == "Track":
+            from config import TOWER_CONFIG
             self.range = 1
+            self.dmg = max(1, int(round(self.dmg * float(TOWER_CONFIG.get("router_chain_dmg_mult", 1.0)))))
 
     def get_merge_tier(self):
         return self.merge_generation
@@ -308,9 +317,15 @@ class Tower:
     def _damage_enemy(self, enemy, raw_dmg, attacker_tags=None):
         """Apply damage; count effective HP removed and kills for per-wave stats."""
         hp_before = max(0, enemy.health)
+        mark = (getattr(enemy, "debuffs", None) or {}).get("mark")
         killed = enemy.take_damage(raw_dmg, attacker_tags)
         dealt = hp_before - max(0, enemy.health)
-        self.damage_dealt_this_wave += dealt
+        bonus = min(dealt, getattr(enemy, "last_mark_bonus", 0)) if mark else 0
+        if bonus and mark.get("source") is not None:
+            mark["source"].damage_dealt_this_wave += bonus
+            self.damage_dealt_this_wave += dealt - bonus
+        else:
+            self.damage_dealt_this_wave += dealt
         if dealt > 0:
             game = getattr(self, "game", None)
             pops = getattr(game, "combat_pops", None) if game is not None else None
@@ -430,32 +445,48 @@ class Tower:
                 self._apply_stun_upgrades(hit, game)
             return (None, killed_any) if killed_any else None
 
+        elif self.fire_type == "Scan":
+            from core.scanner import apply_mark, pick_mark_targets, scanner_profile
+            self._calculate_stats()  # pick up live Dev Tools edits
+            profile = scanner_profile(self.merge_generation, self.upgrades)
+            targets = pick_mark_targets(self._enemies_in_range(game, self.range), self.target_mode, profile)
+            if not targets:
+                return None
+            for target in targets:
+                apply_mark(target, profile, self)
+            self.cooldown = max(0, profile["pulse"] - 1)  # the firing frame counts toward the gap
+            self.last_shot_target = targets[0].get_position()
+            self.last_shot_targets = [tgt.get_position() for tgt in targets if tgt.get_position()]
+            self.last_shot_frame = current_frame
+            self.last_shot_style = "scan_pulse"
+            return None
+
         elif self.fire_type == "Track":
-            # Path control: damage and slow enemies on the aimed adjacent tile.
-            from config import TOWER_CONFIG
+            # Chain relay: from the aimed tile, hit every enemy along the path both ways.
             killed_any = False
             hit = []
             dx, dy = self.aim_delta()
             adjacent_x = self.x + dx
             adjacent_y = self.y + dy
-            slow_pct = int(TOWER_CONFIG.get("router_slow_pct", 30) or 0)
-            slow_frames = int(TOWER_CONFIG.get("router_slow_frames", 45) or 0)
-            if 0 <= adjacent_x < len(game.enemy_grid[0]) and 0 <= adjacent_y < len(game.enemy_grid):
-                for e in game.enemy_grid[adjacent_y][adjacent_x][:]:
-                    if e.alive and not e.leaked:
-                        hit.append(e)
-                        killed = self._damage_enemy(e, self.dmg, attacker_tags)
-                        if slow_pct > 0 and slow_frames > 0 and hasattr(e, "apply_debuff"):
-                            e.apply_debuff("slow", slow_pct, slow_frames)
-                        if killed:
-                            killed_any = True
+            grid = game.enemy_grid
+            path = getattr(game, "path", None)
+            if not path:
+                path = next((e.path for e in enemies if getattr(e, "path", None)), None)
+            for cx, cy in self.chain_tiles(path):
+                if 0 <= cx < len(grid[0]) and 0 <= cy < len(grid):
+                    for e in grid[cy][cx][:]:
+                        if e.alive and not e.leaked:
+                            hit.append(e)
+                            if self._damage_enemy(e, self.dmg, attacker_tags):
+                                killed_any = True
             if hit:
                 self._commit_shot()
                 self._apply_stun_upgrades(hit, game)
+                self.last_chain_frame = current_frame
             else:
                 self.cooldown = self.fire_rate
             self.last_shot_target = (adjacent_x, adjacent_y)
-            self.last_shot_targets = [(adjacent_x, adjacent_y)]
+            self.last_shot_targets = [e.get_position() for e in hit if e.get_position()] or [(adjacent_x, adjacent_y)]
             self.last_shot_frame = current_frame
             self.last_shot_style = "tile_pulse"
             return (None, killed_any) if killed_any else None
@@ -568,7 +599,7 @@ class Tower:
             return (targets[0], killed_any)
 
     def uses_target_mode(self) -> bool:
-        return self.fire_type in ("Beam", "TargetBeam", "Ball")
+        return self.fire_type in ("Beam", "TargetBeam", "Ball", "Scan")
 
     AIM_DELTAS = ((-1, 0), (1, 0), (0, -1), (0, 1))  # W, E, N, S
 
@@ -586,7 +617,18 @@ class Tower:
             return "line"
         return "diamond"
 
-    def hit_tiles(self, width, height, origin=None):
+    def chain_reach(self):
+        from core.scanner import chain_reach
+        return chain_reach(self.merge_generation)
+
+    def chain_tiles(self, path, origin=None):
+        """Router chain in walking order, starting from the aimed tile."""
+        from core.scanner import chain_tiles
+        ox, oy = origin if origin is not None else (self.x, self.y)
+        dx, dy = self.aim_delta()
+        return chain_tiles(path, (ox + dx, oy + dy), self.chain_reach())
+
+    def hit_tiles(self, width, height, origin=None, path=None):
         """Tiles the live shot can hit from origin (defaults to this tower)."""
         ox, oy = origin if origin is not None else (self.x, self.y)
         kind = self.hit_shape_kind()
@@ -597,7 +639,12 @@ class Tower:
             dx, dy = self.aim_delta()
             nx, ny = ox + dx, oy + dy
             if 0 <= nx < width and 0 <= ny < height:
-                tiles.append((nx, ny))
+                tiles.append((nx, ny))  # the aimed tile stays first
+                if path is None:
+                    path = getattr(getattr(self, "game", None), "path", None)
+                for cell in self.chain_tiles(path, (ox, oy)):
+                    if cell != (nx, ny) and 0 <= cell[0] < width and 0 <= cell[1] < height:
+                        tiles.append(cell)
             return tiles
         if kind == "line":
             dx, dy = self.aim_delta()

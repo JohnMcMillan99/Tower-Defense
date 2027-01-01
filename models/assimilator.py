@@ -47,6 +47,8 @@ class Assimilator(Enemy):
         """
         if self.is_latched:
             return False  # Already latched
+        if self.is_jammed():
+            return False
 
         if target_type == 'wall':
             wall = wall_manager.get_wall(target_x, target_y)
@@ -201,6 +203,7 @@ class Assimilator(Enemy):
         if self.is_latched:
             # Latched assimilators don't move along path
             if self.alive:
+                self.tick_mark()
                 self.tick_stun()
             return
 
@@ -244,6 +247,9 @@ class Assimilator(Enemy):
         top = min(self.lineage_damage, key=lambda tag: (-self.lineage_damage[tag], tag))
         lead = self.lineage_damage[top] - self.lineage_damage.get(self.tuned_tag, 0.0)
         need = float((ADAPTATION_CONFIG.get("assimilator") or {}).get("retune_lead", 0.10)) * self.max_health
+        if self.is_jammed():
+            from core.scanner import retune_mult
+            need *= retune_mult(self)
         if top != self.tuned_tag and lead >= need:
             self.tuned_tag = top
             self.retune_count += 1
@@ -254,7 +260,7 @@ class Assimilator(Enemy):
         self.last_hit_weak = self.attuned and self.shield_mult(attacker_tags) > 1.0
         killed = super().take_damage(dmg, attacker_tags)
         if self.attuned and not killed:
-            self._record_lineage_damage(attacker_tags, hp_before - max(0, self.health))
+            self._record_lineage_damage(attacker_tags, hp_before - max(0, self.health) - self.last_mark_bonus)
         if killed and self.is_latched:
             wm = None
             game = getattr(self, "game", None)

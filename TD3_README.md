@@ -87,11 +87,27 @@ Defaults live in `BINDINGS_CONFIG`. **Settings** (main menu or pause) remaps key
 | Neural Processor | Blue | 6 | 2 | 1 | TargetBeam | Single-target beam. Modes: First / Last / Strong / Assim |
 | Plasma Capacitor | Green | 10 | 2 | 4 | Ball | Burst. Hits `plasma_burst_count` ranked enemies |
 | Thermal Regulator | Orange | 4 | 3 | 2 | DirectionalBeam | Line clearer. Aim the beam |
-| Signal Router | Purple | 7 | 1 | 2 | Track | Path control. Slows the aimed tile |
+| Signal Router | Purple | 7 | 2 chain | 2 | Track | Chain relay. Hits every enemy along the path both ways from the aimed adjacent tile |
 | Quantum Field Gen | Yellow | 2 | 99 | 10 | Overwatch | Chips every enemy on the map |
+| Interlink Scanner | Red | 0 | 3 | 140 | Scan | Debuffer. Marks enemies to take more damage |
 | Nanite Swarm | Dark grey | 0 | 0 | 0 | Spawner | Wrong-tier egrem result |
 
-Inspect and placement overlays use the live hit shape: Manhattan diamond, aimed line, or aimed tile. Shot FX, slow/stun marks, and inspector job copy make that job readable on the board. Hybrid hover names the job the hybrid actually fires.
+Inspect and placement overlays use the live hit shape: Manhattan diamond, aimed line, or path chain. Shot FX, slow/stun/mark indicators, and inspector job copy make that job readable on the board. Hybrid hover names the job the hybrid actually fires.
+
+**Signal Router chain** reaches 2 tiles each way at T0 and gains 1 per tier up to 7 (`router_chain_*` in `TOWER_CONFIG`).
+
+**Interlink Scanner** (`SCANNER_CONFIG`, `core/scanner.py`) pulses every 140 frames at every tier and marks for 160 frames. Effects are cumulative:
+
+| Tier | Targets | Range | Damage taken | Unlock |
+|------|---------|-------|--------------|--------|
+| T0 | 1 | 3 | +20% | Mark |
+| T1 | 2 | 4 | +25% | |
+| T2 | 3 | 5 | +30% | Strip half of resistance |
+| T3 | 4 | 6 | +30% | Jam: no new latch, 2x retune lead, then 160 frames immune |
+| T4 | 6 | 10 | +30% | 25% slow |
+| T5+ | 8 | 12 | +30% | |
+
+One mark per enemy; the highest tier wins. The mark and Assimilator weakness use whichever is larger. The Scanner is outside lineage scoring, has no hybrids, and takes only Thermal Throttle (+2s mark) and Multiplex Uplink (+1 target). Bonus damage is credited to the Scanner and ignored for retuning. `python3 -m tools.scanner_coverage` measures mark coverage.
 
 Merge same tier → one stronger tower (merge boost, then purity / hybrid YAML bonuses). Merged towers keep at most 3 upgrades. Wrong-tier confirm is **egrem**: costs gold, leaves a Nanite Swarm, injects noise, and can type-swap the next wave. Nanite Swarm spawners fire a per-wave budget during combat, then idle.
 

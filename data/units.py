@@ -7,6 +7,7 @@ UNIT_TYPES = [
     {"name": "Thermal Regulator",   "base_cost": 3},
     {"name": "Signal Router",      "base_cost": 4},
     {"name": "Quantum Field Gen",   "base_cost": 5},
+    {"name": "Interlink Scanner",   "base_cost": 4},
 ]
 
 # ==============================
@@ -18,6 +19,7 @@ TOWER_TRAITS = {
     "Thermal Regulator":   ["resist", "heat"],
     "Signal Router":      ["block", "flow"],
     "Quantum Field Gen":   ["filter", "magnetic"],
+    "Interlink Scanner":   ["scan", "link"],
     "Nanite Swarm":      ["egrem", "spawner"],
 }
 

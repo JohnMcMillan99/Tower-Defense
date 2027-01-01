@@ -5,6 +5,7 @@ traits:
   thermal_regulator: ["resist", "heat", "area"]
   signal_router: ["block", "flow", "control"]
   quantum_field_gen: ["filter", "magnetic", "global"]
+  interlink_scanner: ["scan", "link", "debuff"]
   nanite_swarm: ["egrem", "spawner", "hybrid"]
 
   # Purity lineage traits (auto-generated)

@@ -429,19 +429,6 @@ class WaveManager:
                             continue
                         if abs(other.x - t.x) + abs(other.y - t.y) <= aura_r:
                             other.heat = max(0.0, float(getattr(other, "heat", 0) or 0) - heatsink_cool)
-            if "resist_2" in t.upgrades:
-                aura_r = max(0, min(8, int(getattr(t, "range", 0) or 0)))
-                if aura_r < 1:
-                    continue
-                for dy in range(-aura_r, aura_r + 1):
-                    for dx in range(-aura_r, aura_r + 1):
-                        if abs(dx) + abs(dy) > aura_r:
-                            continue
-                        nx, ny = t.x + dx, t.y + dy
-                        if 0 <= nx < len(self.game.enemy_grid[0]) and 0 <= ny < len(self.game.enemy_grid):
-                            for e in self.game.enemy_grid[ny][nx]:
-                                if e.alive and not e.leaked:
-                                    e.apply_debuff('slow', 30, 60)
 
         # Update enemy grid
         for row in self.game.enemy_grid:
@@ -471,7 +458,7 @@ class WaveManager:
                 # Must be Assimilator subclass (plain Enemy with type "Assimilator" has no latch_to)
                 if not isinstance(e, Assimilator):
                     continue
-                if getattr(e, 'is_latched', False):
+                if getattr(e, 'is_latched', False) or e.is_jammed():
                     continue
                 stats["assim"] = stats.get("assim", 0)  # live count updated below
                 pos = e.get_position()
