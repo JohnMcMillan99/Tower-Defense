@@ -174,13 +174,17 @@ def _live(app):
 def _shell(app, surf, kicker, title, sub):
     surf.blit(hull_art.backdrop(surf.get_size()), (0, 0))
     c = column(surf.get_size())
-    spaced(surf, kicker, (c.x + 4, c.y + 6), 14, SWARM, 4)
+    if kicker:
+        spaced(surf, kicker, (c.x + 4, c.y + 6), 14, SWARM, 4)
     size = 46
     while size > 16 and (kit.font(size, True).size(title)[0] + 3 * len(title)) > c.w:
         size -= 2
-    t = spaced(surf, title, (c.x + 2, c.y + 34), size, (240, 244, 244), 3)
+    if sub:
+        t = spaced(surf, title, (c.x + 2, c.y + 34), size, (240, 244, 244), 3)
+        kit.text(surf, sub, (c.x + 4, t.bottom + 30), 15, MUTED)
+    else:
+        t = spaced(surf, title, (c.x + 2, c.y + 104), size, (240, 244, 244), 3, "bottomleft")
     chrome.draw_conduit(surf, c.x + 4, t.bottom + 14, c.w - 8, SWARM)
-    kit.text(surf, sub, (c.x + 4, t.bottom + 30), 15, MUTED)
     chrome.draw_panel(surf, _console(surf.get_size()), HULL, STEEL, 20, True)
     return c
 
@@ -193,7 +197,7 @@ def _plural(n, word):
 
 def draw_main(app, surf):
     size, live = surf.get_size(), _live(app)
-    _shell(app, surf, "TOWER DEFENSE", GAME_TITLE.upper(), "Hold the circuit. The swarm adapts.")
+    _shell(app, surf, "", GAME_TITLE.upper(), "")
     body = _console(size).inflate(-40, -40)
     section(surf, "SELECT SAVE SLOT", (body.x, body.y + 2), body.w)
     for i, r in enumerate(slot_rects(size)):

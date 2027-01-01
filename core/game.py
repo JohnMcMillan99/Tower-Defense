@@ -115,6 +115,7 @@ class Game:
         self.inspector_mode = None  # None | "tower" | "enemy"
         self._tower_stats_open = True
         self.tower_stats_scroll = 0
+        self.tower_stats_top_only = False  # False lists every tower
         self.inspector_tower = None
         self.inspector_enemy = None
         self.inspector_scroll = 0

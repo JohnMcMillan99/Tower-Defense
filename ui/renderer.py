@@ -13,7 +13,7 @@ from ui.chrome import BORDER, RADIUS, draw_box, draw_card
 from ui.shop_card import bench_art_rect, draw_bench_card, draw_bench_hint, draw_shop_card
 from ui.flex import TEXT_PAD, header_and_body
 from ui.text import blit_in, blit_wrapped, ellipsize, wrap_lines
-from ui.damage_panel import TOP_N as DAMAGE_TOP_N, compact, damage_snapshot
+from ui.damage_panel import HEADER_H as DAMAGE_HEADER_H, ROW_H as DAMAGE_ROW_H, compact, damage_snapshot, shown_rows
 from ui.tooltips import damage_row_tooltip_lines, INSPECTOR_UPGRADE_HINT, applied_upgrade_tooltip_lines, inspector_job, listed_range, loot_tooltip_lines, tower_tooltip_lines
 from core.milestone_draft import draft_is_open
 from config import GAME_TITLE, log_debug, HUD_CONFIG
@@ -791,15 +791,15 @@ class Renderer:
     def stats_toggle_rect(self):
         return self.layout.stats_toggle_rect()
 
-    DAMAGE_HEADER_H = 38
-    DAMAGE_ROW_H = 28
+    DAMAGE_HEADER_H = DAMAGE_HEADER_H
+    DAMAGE_ROW_H = DAMAGE_ROW_H
 
     def _damage_body_rect(self):
         inner = self.layout.stats_content_rect()
         return pygame.Rect(inner.x, inner.y + self.DAMAGE_HEADER_H, inner.w, max(0, inner.h - self.DAMAGE_HEADER_H))
 
     def _tower_stats_content_height(self):
-        return min(len(self.game.towers), DAMAGE_TOP_N) * self.DAMAGE_ROW_H
+        return shown_rows(self.game) * self.DAMAGE_ROW_H
 
     def tower_stats_max_scroll(self):
         if not self.game.tower_stats_open:
@@ -1035,10 +1035,17 @@ class Renderer:
             y += 16
 
     def _draw_stats_dock(self):
-        """Top towers by damage, each with an icon and a share bar, docked left of the board."""
+        """Towers ranked by damage, each with an icon and a share bar, docked left of the board."""
         if not self.layout.dock_w:
             return
-        self._hud_panel(self.layout.stats_dock_rect(), self.PANEL_BG, "TOWER DAMAGE", accent=(235, 190, 90))
+        dock, limits = self.layout.stats_dock_rect(), self.layout.stats_limit_rects()
+        header = header_and_body(dock)[0]
+        header.w = limits[True].x - header.x
+        self._hud_panel(dock, self.PANEL_BG, "TOWER DAMAGE", accent=(235, 190, 90), title_rect=header)
+        for top_only, rect in limits.items():
+            on = top_only == self.game.tower_stats_top_only
+            kit.box(self.screen, rect, sidebar.ON_FILL if on else sidebar.OFF_FILL, sidebar.ON_EDGE if on else kit.EDGE, 1, 4)
+            kit.text(self.screen, "Top 10" if top_only else "All", rect.center, 12, kit.TEXT if on else kit.MUTED, on, "center")
         content = self.layout.stats_content_rect()
         self.game.tower_stats_scroll = max(0, min(self.tower_stats_max_scroll(), self.game.tower_stats_scroll))
         snap = damage_snapshot(self.game)

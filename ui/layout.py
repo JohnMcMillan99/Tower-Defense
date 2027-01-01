@@ -7,6 +7,7 @@ Panels reserve a header row, then flow cards through flex/grid helpers.
 """
 import pygame
 
+from ui import damage_panel
 from ui.flex import GAP, HEADER_H, PAD, grid, header_actions, header_and_body, inset, row, split_end
 
 
@@ -247,12 +248,22 @@ class UILayout:
         return pygame.Rect(self.dock_w, self.grid_y, max(1, self.GRID_W - self.dock_w), max(1, self.HEIGHT - self.grid_y))
 
     def stats_dock_rect(self):
+        """Damage dock, as tall as its rows up to the space under the bench."""
         if not self.dock_w:
             return pygame.Rect(-100, -100, 0, 0)
-        return pygame.Rect(0, self.grid_y, self.dock_w, max(80, self.HEIGHT - self.grid_y))
+        rows = max(1, damage_panel.shown_rows(self.game))
+        need = 2 * PAD + HEADER_H + GAP + damage_panel.HEADER_H + rows * damage_panel.ROW_H + 6
+        return pygame.Rect(0, self.grid_y, self.dock_w, min(need, max(80, self.HEIGHT - self.grid_y)))
+
+    def stats_limit_rects(self):
+        """{top_only: rect} for the Top 10 / All toggle beside the dock heading."""
+        header = header_and_body(self.stats_dock_rect())[0]
+        every = pygame.Rect(header.right - 34, header.centery - 10, 34, 20)
+        return {True: pygame.Rect(every.x - 58, every.y, 56, 20), False: every}
 
     def stats_content_rect(self):
-        return header_and_body(self.stats_dock_rect())[1]
+        body = header_and_body(self.stats_dock_rect())[1]
+        return pygame.Rect(body.x, body.y, body.w, max(0, body.h - 6))
 
     def core_rail_rect(self):
         return pygame.Rect(self.GRID_W, 0, self.PANEL_RIGHT_W, self._core_rows(self.show_spl())["actions"].bottom + PAD)

@@ -206,6 +206,11 @@ class EventHandler:
             return
 
         if my >= L.grid_y and mx < L.dock_w:
+            for top_only, rect in L.stats_limit_rects().items():
+                if rect.collidepoint(mx, my):
+                    self.game.tower_stats_top_only = top_only
+                    self.game.tower_stats_scroll = 0
+                    return
             picked = self.renderer.damage_row_tower_at(mx, my)
             if picked is not None:
                 same = picked is getattr(self.game, "stats_selected_tower", None)
