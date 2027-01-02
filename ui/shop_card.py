@@ -6,12 +6,12 @@ import os
 import pygame
 
 from data.units import UNIT_TYPES
-from ui.chrome import BORDER, BORDER_COLOR, CARD_RADIUS
+from ui.chrome import BORDER, BORDER_COLOR, CARD_RADIUS, frame_card, stroke_card
 from ui.glyphs import get_glyph
 from ui.text import ellipsize, wrap_lines
 
 INK = (14, 14, 20)
-STRIP = (30, 30, 42)
+STRIP = (18, 24, 20)
 NAME = (240, 240, 245)
 NAME_DIM = (160, 160, 170)
 TOO_PRICEY = (255, 95, 95)
@@ -111,8 +111,8 @@ def _pill(surf, font, text, pos, anchor, fill, fg, edge):
     image = font.render(text, True, fg)
     rect = pygame.Rect(0, 0, image.get_width() + 12, image.get_height() + 4)
     setattr(rect, anchor, pos)
-    pygame.draw.rect(surf, fill, rect, border_radius=rect.h // 2)
-    pygame.draw.rect(surf, edge, rect, 1, border_radius=rect.h // 2)
+    pygame.draw.rect(surf, fill, rect, border_radius=2)
+    pygame.draw.rect(surf, edge, rect, 1, border_radius=2)
     surf.blit(image, image.get_rect(center=rect.center))
     return rect
 
@@ -167,10 +167,7 @@ def _render(name, cost, color, w, h, affordable, locked):
         surf.blit(text, text.get_rect(midtop=(w // 2, y)))
         y += _line_h(size)
 
-    mask = pygame.Surface((w, h), pygame.SRCALPHA)
-    pygame.draw.rect(mask, (255, 255, 255, 255), mask.get_rect(), border_radius=CARD_RADIUS)
-    surf.blit(mask, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
-    pygame.draw.rect(surf, accent, surf.get_rect(), BORDER, border_radius=CARD_RADIUS)
+    frame_card(surf, accent, BORDER)
 
     fill, fg, edge = (accent, INK, INK) if affordable else (INK, TOO_PRICEY, TOO_PRICEY)
     _pill(surf, cost_font, label, (w - 4, top), "midright", fill, fg, edge)
@@ -197,7 +194,7 @@ def draw_shop_card(screen, rect, name, cost, color=None, affordable=True, locked
 
 PURE_STRIP = (236, 236, 242)
 HYBRID_STRIP = (120, 80, 50)
-SELECTED = (120, 190, 255)
+SELECTED = (70, 235, 120)
 _BENCH = {}
 
 
@@ -230,8 +227,8 @@ def _tag(surf, font, text, pos, anchor, fill, fg, edge):
     image = font.render(text, True, fg)
     rect = pygame.Rect(0, 0, image.get_width() + 8, image.get_height() + 2)
     setattr(rect, anchor, pos)
-    pygame.draw.rect(surf, fill, rect, border_radius=rect.h // 2)
-    pygame.draw.rect(surf, edge, rect, 1, border_radius=rect.h // 2)
+    pygame.draw.rect(surf, fill, rect, border_radius=2)
+    pygame.draw.rect(surf, edge, rect, 1, border_radius=2)
     surf.blit(image, image.get_rect(center=rect.center))
     return rect
 
@@ -296,13 +293,10 @@ def _render_bench(glyph, name, tier, stat, kind, color, color2, frame, w, h, sel
         surf.blit(text, text.get_rect(midtop=(w // 2, y)))
         y += step
 
-    mask = pygame.Surface((w, h), pygame.SRCALPHA)
-    pygame.draw.rect(mask, (255, 255, 255, 255), mask.get_rect(), border_radius=CARD_RADIUS)
-    surf.blit(mask, (0, 0), special_flags=pygame.BLEND_RGBA_MIN)
     width = 3 if kind in ("pure", "hybrid") else BORDER
-    pygame.draw.rect(surf, frame, surf.get_rect(), width, border_radius=CARD_RADIUS)
+    frame_card(surf, frame, width)
     if selected:
-        pygame.draw.rect(surf, SELECTED, surf.get_rect().inflate(-2 * width, -2 * width), 2, border_radius=3)
+        stroke_card(surf, surf.get_rect().inflate(-2 * width, -2 * width), SELECTED, 2, CARD_RADIUS - 2)
 
     ty = top // 2 + 1 if room >= 22 else 5 + (tag_font.get_height() + 2) // 2
     tier_fill, tier_fg = {"pure": (PURE_STRIP, INK), "hybrid": (HYBRID_STRIP, NAME)}.get(kind, (color, INK))
@@ -327,7 +321,7 @@ def draw_bench_card(screen, rect, glyph, name, tier, stat, kind, color, color2=N
         card = _BENCH[key] = _render_bench(*key)
     screen.blit(card, rect.topleft)
     if selected:
-        pygame.draw.rect(screen, SELECTED, rect.inflate(6, 6), 3, border_radius=CARD_RADIUS + 3)
+        stroke_card(screen, rect.inflate(6, 6), SELECTED, 3, CARD_RADIUS + 2)
 
 
 def draw_bench_hint(screen, rect, text, affordable=True):

@@ -1,13 +1,27 @@
-"""Ranked per-tower damage for the Stats tab."""
+"""Ranked per-tower damage for the damage dock."""
 from __future__ import annotations
 
 from core.sim_clock import SIM_FPS
 
 TOP_N = 10
+HEADER_H = 38
+ROW_H = 28
 
 
-def damage_snapshot(game, limit=TOP_N):
+def row_limit(game):
+    return TOP_N if getattr(game, "tower_stats_top_only", False) is True else None
+
+
+def shown_rows(game):
+    n = len(getattr(game, "towers", None) or [])
+    limit = row_limit(game)
+    return n if limit is None else min(n, limit)
+
+
+def damage_snapshot(game, limit="panel"):
     """Live damage during a wave, last wave's damage otherwise."""
+    if limit == "panel":
+        limit = row_limit(game)
     live = bool(getattr(game, "wave_active", False))
     towers = list(getattr(game, "towers", None) or [])
     if live:

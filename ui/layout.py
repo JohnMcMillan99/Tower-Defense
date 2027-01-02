@@ -7,6 +7,7 @@ Panels reserve a header row, then flow cards through flex/grid helpers.
 """
 import pygame
 
+from ui import damage_panel
 from ui.flex import GAP, HEADER_H, PAD, grid, header_actions, header_and_body, inset, row, split_end
 
 
@@ -17,6 +18,7 @@ class UILayout:
     SHOP_H = 156
     BENCH_H = 128
     PANEL_RIGHT_W = 280
+    PANEL_LEFT_W = 256  # damage dock
 
     # Top-row column split (shop : map tiles)
     TOP_SHOP_RATIO = 5
@@ -53,6 +55,9 @@ class UILayout:
     MERGE_PAD = (13, 8)
     GUIDE_W = 180
     GUIDE_H = 206
+    GUIDE_MAX_H = 560
+    GUIDE_DOCK_MAX_H = 440
+    INSPECTOR_DOCK_H = 380
     GUIDE_NEXT_STAMP = 26
     GUIDE_PIP_STAMP = 14
     INSPECTOR_MIN_CONTENT_H = 220
@@ -66,6 +71,7 @@ class UILayout:
         if viewport is not None:
             self.viewport = viewport
         self._size_hud_bands()
+        self.dock_w = self.PANEL_LEFT_W if getattr(game, "tower_stats_open", True) is not False else 0
         if self.viewport:
             from config import DISPLAY_CONFIG
             vw, vh = self.viewport
@@ -73,8 +79,9 @@ class UILayout:
             self.HEIGHT = int(vh)
             self.GRID_W = max(1, self.WIDTH - self.PANEL_RIGHT_W)
             avail_h = max(1, self.HEIGHT - self.SHOP_H - self.BENCH_H)
-            tile_w = self.GRID_W // max(1, int(game.width))
-            tile_h = avail_h // max(1, int(game.height))
+            margin = 16  # room for the board housing
+            tile_w = max(1, self.GRID_W - self.dock_w - margin) // max(1, int(game.width))
+            tile_h = max(1, avail_h - margin) // max(1, int(game.height))
             lo = int(DISPLAY_CONFIG.get("min_tile", 16))
             hi = int(DISPLAY_CONFIG.get("max_tile", 56))
             fitted = min(tile_w, tile_h)
@@ -84,10 +91,13 @@ class UILayout:
                 self.TILE = max(1, fitted)
         else:
             self.TILE = type(self).TILE
-            self.GRID_W = game.width * self.TILE
+            self.GRID_W = self.dock_w + game.width * self.TILE
             self.WIDTH = self.GRID_W + self.PANEL_RIGHT_W
             self.HEIGHT = self.SHOP_H + self.BENCH_H + game.height * self.TILE
         self.grid_y = self.SHOP_H + self.BENCH_H
+        # The board sits centered in the space under the HUD, between the side docks.
+        self.board_x = self.dock_w + max(0, (self.GRID_W - self.dock_w - int(game.width) * self.TILE) // 2)
+        self.board_y = self.grid_y + max(0, (self.HEIGHT - self.grid_y - int(game.height) * self.TILE) // 2)
 
         total = self.TOP_SHOP_RATIO + self.TOP_MAP_RATIO
         self.shop_col_w = (self.GRID_W * self.TOP_SHOP_RATIO) // total
@@ -233,71 +243,92 @@ class UILayout:
     def upgrade_bench_region(self):
         return pygame.Rect(-100, -100, 1, 1)
 
+    def board_area(self):
+        """Free space the board is centered in."""
+        return pygame.Rect(self.dock_w, self.grid_y, max(1, self.GRID_W - self.dock_w), max(1, self.HEIGHT - self.grid_y))
+
+    def stats_dock_rect(self):
+        """Damage dock, as tall as its rows up to the space under the bench."""
+        if not self.dock_w:
+            return pygame.Rect(-100, -100, 0, 0)
+        rows = max(1, damage_panel.shown_rows(self.game))
+        need = 2 * PAD + HEADER_H + GAP + damage_panel.HEADER_H + rows * damage_panel.ROW_H + 6
+        return pygame.Rect(0, self.grid_y, self.dock_w, min(need, max(80, self.HEIGHT - self.grid_y)))
+
+    def stats_limit_rects(self):
+        """{top_only: rect} for the Top 10 / All toggle beside the dock heading."""
+        header = header_and_body(self.stats_dock_rect())[0]
+        every = pygame.Rect(header.right - 34, header.centery - 10, 34, 20)
+        return {True: pygame.Rect(every.x - 58, every.y, 56, 20), False: every}
+
+    def stats_content_rect(self):
+        body = header_and_body(self.stats_dock_rect())[1]
+        return pygame.Rect(body.x, body.y, body.w, max(0, body.h - 6))
+
     def core_rail_rect(self):
-        # Tall enough for header, toggles, stats, action buttons, radius, and speed.
-        base = max(self.SHOP_H + self.BENCH_H, 276) + 56
-        needed = self._core_controls_bottom(self.show_spl()) + PAD
-        return pygame.Rect(self.GRID_W, 0, self.PANEL_RIGHT_W, max(base, needed))
+        return pygame.Rect(self.GRID_W, 0, self.PANEL_RIGHT_W, self._core_rows(self.show_spl())["actions"].bottom + PAD)
 
     def core_body_rect(self):
         _header, body = header_and_body(self.core_rail_rect())
         return body
 
     # --- Right panel controls ---
-    def stats_toggle_rect(self):
-        body = self.core_body_rect()
-        return pygame.Rect(body.x, body.y, body.w, 22)
-
-    def hud_toggle_rects(self):
-        body = self.core_body_rect()
-        band = pygame.Rect(body.x, body.y + 26, body.w, 22)
-        cells = row(band, 3, gap=6)
-        return {"bars": cells[0], "names": cells[1], "pops": cells[2]}
-
     CORE_BODY_TOP = PAD + HEADER_H + GAP
 
-    @staticmethod
-    def core_stat_line_h(show_spl=False):
-        return 20 if show_spl else 22
+    def _core_rows(self, show_spl=False):
+        """Stacked rows of the Core panel, top to bottom."""
+        x, w, y = self.GRID_W + PAD, self.PANEL_RIGHT_W - 2 * PAD, self.CORE_BODY_TOP
+        spec = [("stats", 54, 8)] + ([("xp", 26, 8)] if show_spl else [])
+        spec += [("next", 36, 8), ("speed", 24, 6), ("toggles", 24, 6), ("actions", 24, 0)]
+        rows = {}
+        for name, h, gap in spec:
+            rows[name] = pygame.Rect(x, y, w, h)
+            y += h + gap
+        return rows
 
-    def _core_controls_top(self, show_spl=False):
-        y = self.CORE_BODY_TOP + 54 + self.core_stat_line_h(show_spl) * 3
-        if show_spl:
-            y += 20 + 14  # SPL / XP line and XP bar
-        return y + 6
+    def core_stat_rects(self):
+        return row(self._core_rows()["stats"], 3, gap=6)
 
-    def _core_button_metrics(self, show_spl=False):
-        return (24, 4) if show_spl else (self.BTN_H, 6)
+    def core_xp_rect(self):
+        return self._core_rows(True)["xp"]
 
-    def _core_controls_bottom(self, show_spl=False):
-        h, gap = self._core_button_metrics(show_spl)
-        return self._core_controls_top(show_spl) + 3 * h + 2 * gap + 2 * (6 + 22)
+    def stats_toggle_rect(self):
+        return row(self._core_rows(self.show_spl())["actions"], 3, gap=5)[1]
+
+    def hud_toggle_rects(self):
+        cells = row(self._core_rows(self.show_spl())["toggles"], 4, gap=4)
+        return {"bars": cells[0], "names": cells[1], "pops": cells[2]}
 
     def panel_control_rects(self, show_spl=False):
-        h, gap = self._core_button_metrics(show_spl)
-        y = self._core_controls_top(show_spl)
-        x, w = self.GRID_W + PAD, self.PANEL_RIGHT_W - 2 * PAD
-        return tuple(pygame.Rect(x, y + i * (h + gap), w, h) for i in range(3))
+        """(menu, next wave, auto)."""
+        rows = self._core_rows(show_spl)
+        auto, _stats, menu = row(rows["actions"], 3, gap=5)
+        return menu, rows["next"], auto
 
     def radius_toggle_rect(self, show_spl=False):
-        _play, _nxt, auto = self.panel_control_rects(show_spl=show_spl)
-        return pygame.Rect(auto.x, auto.bottom + 6, auto.w, 22)
+        return row(self._core_rows(show_spl)["toggles"], 4, gap=4)[3]
 
     def speed_button_rects(self, show_spl=False):
-        radius = self.radius_toggle_rect(show_spl=show_spl)
-        band = pygame.Rect(radius.x, radius.bottom + 6, radius.w, 22)
-        return row(band, 3, gap=6)
+        return row(self._core_rows(show_spl)["speed"], 3, gap=5)
 
     def show_spl(self, game=None):
         g = game or self.game
         return (not getattr(g, "minimal_mode", True)) and hasattr(g, "shop_power_level")
 
+    def _guide_top(self):
+        return self.core_rail_rect().bottom + 8
+
+    def _docked_guide_h(self):
+        """Guide height above a docked inspector, leaving the inspector a usable share."""
+        spare = self.HEIGHT - self._guide_top() - 24 - self.INSPECTOR_DOCK_H
+        return max(self.GUIDE_H, min(self.GUIDE_DOCK_MAX_H, spare))
+
     def round_guide_rect(self, show_spl=None):
-        if show_spl is None:
-            show_spl = self.show_spl()
-        speeds = self.speed_button_rects(show_spl=show_spl)
-        top = max(speeds[0].bottom + 8, self.core_rail_rect().bottom + 8)
-        return pygame.Rect(self.GRID_W + 8, top, self.PANEL_RIGHT_W - 16, self.GUIDE_H)
+        """Room for the Round Guide. It shrinks while an inspector docks below."""
+        top = self._guide_top()
+        h = self._docked_guide_h() if self._inspector_open() else max(
+            self.GUIDE_H, min(self.GUIDE_MAX_H, self.HEIGHT - top - 28))
+        return pygame.Rect(self.GRID_W + 8, top, self.PANEL_RIGHT_W - 16, h)
 
     def guide_stamp_rects(self, guide, y, count, size, x0=None):
         if x0 is None:
@@ -312,9 +343,8 @@ class UILayout:
         return out
 
     def _inspector_docked_rect(self):
-        bottom_margin = 16
-        guide = self.round_guide_rect()
-        top = guide.bottom + 8
+        bottom_margin = 24
+        top = self._guide_top() + self._docked_guide_h() + 8
         return pygame.Rect(
             self.GRID_W + 8,
             top,
@@ -327,25 +357,27 @@ class UILayout:
         _header, body = header_and_body(outer, header_h=26, pad=8, gap=6)
         return pygame.Rect(body.x, body.y, body.w, max(20, body.h - 32))
 
+    def _inspector_open(self):
+        mode = getattr(self.game, "inspector_mode", None)
+        return isinstance(mode, str) and bool(mode)
+
     def inspector_covers_guide(self):
         """On short windows an open inspector takes over the Round Guide area."""
-        mode = getattr(self.game, "inspector_mode", None)
-        if not isinstance(mode, str) or not mode:
+        if not self._inspector_open():
             return False
         return self._inspector_body(self._inspector_docked_rect()).h < self.INSPECTOR_MIN_CONTENT_H
 
     def inspector_rect(self):
         if not self.inspector_covers_guide():
             return self._inspector_docked_rect()
-        guide = self.round_guide_rect()
-        top = guide.y
-        return pygame.Rect(guide.x, top, guide.w, max(80, self.HEIGHT - top - 16))
+        top = self._guide_top()
+        return pygame.Rect(self.GRID_W + 8, top, self.PANEL_RIGHT_W - 16, max(80, self.HEIGHT - top - 24))
 
     def inspector_tab_rects(self):
         outer = self.inspector_rect()
         header, _body = header_and_body(outer, header_h=26, pad=6, gap=4)
-        cells = row(header, 3, gap=4)
-        return {"tower": cells[0], "enemy": cells[1], "stats": cells[2]}
+        cells = row(header, 2, gap=4)
+        return {"tower": cells[0], "enemy": cells[1]}
 
     def inspector_content_rect(self):
         return self._inspector_body(self.inspector_rect())
@@ -387,14 +419,14 @@ class UILayout:
         return pygame.Rect(content.x, content.y, content.w, max(0, bottom - 4 - content.y))
 
     def draft_panel_rect(self):
-        w = min(640, max(360, self.WIDTH - 80))
-        h = min(280, max(200, self.HEIGHT - 120))
+        w = min(820, max(360, self.WIDTH - 80))
+        h = min(490, max(200, self.HEIGHT - 60))
         return pygame.Rect((self.WIDTH - w) // 2, (self.HEIGHT - h) // 2, w, h)
 
     def draft_card_rect(self, i):
-        from ui.flex import header_and_body, row
-        _header, body = header_and_body(self.draft_panel_rect())
-        cards = row(body, 3, gap=GAP)
+        p = self.draft_panel_rect()
+        body = pygame.Rect(p.x + 24, p.y + 112, p.w - 48, max(1, p.h - 136))
+        cards = row(body, 3, gap=14)
         if 0 <= i < len(cards):
             return cards[i]
         return pygame.Rect(0, 0, 1, 1)

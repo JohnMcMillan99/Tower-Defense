@@ -94,9 +94,11 @@ def test_speed_controls_fit_with_xp_bar():
         speeds = L.speed_button_rects(show_spl=True)
         for rect in controls + [radius] + speeds:
             assert rail.contains(rect) and rect.h >= 22
-        assert controls[-1].bottom <= radius.y and radius.bottom <= speeds[0].y
+        rects = controls + [radius] + speeds + [L.stats_toggle_rect()] + list(L.hud_toggle_rects().values())
+        for i, a in enumerate(rects):
+            assert rail.contains(a) and a.collidelist(rects[i + 1:]) < 0
         assert L.round_guide_rect().y >= rail.bottom
-        for mode in (None, "stats"):
+        for mode in (None, "enemy"):
             if mode:
                 game.open_inspector(mode)
                 assert not L.inspector_rect().colliderect(rail)

@@ -323,6 +323,6 @@ def test_ui_surfaces(game, monkeypatch):
     game.bench[0] = make(2)
     game.selected_tower = 0
     monkeypatch.setattr(pygame.mouse, "get_pos", lambda: r._tile_center(*game.path[0]))
-    for mode, target in (("tower", s), ("tower", router), ("enemy", e), ("stats", None)):
+    for mode, target in (("tower", s), ("tower", router), ("enemy", e)):
         game.open_inspector(mode, target)
         r.draw(100)

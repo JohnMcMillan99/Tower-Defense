@@ -24,7 +24,7 @@ class _FakeRenderer:
         self.TILE = self.layout.TILE
 
     def screen_to_world(self, mx, my):
-        return (mx / self.TILE, (my - self.layout.grid_y) / self.TILE)
+        return ((mx - self.layout.board_x) / self.TILE, (my - self.layout.grid_y) / self.TILE)
 
     def update_dimensions(self):
         pass
@@ -99,7 +99,7 @@ def test_right_click_does_not_sell_grid_tower():
     assert game.economy.place_tower(gx, gy, 0)
     gold = game.gold
     handler, renderer = _handler(game)
-    mx = int(gx * renderer.TILE + 4)
+    mx = int(renderer.layout.board_x + gx * renderer.TILE + 4)
     my = int(renderer.layout.grid_y + gy * renderer.TILE + 4)
     handler.process_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, {"pos": (mx, my), "button": 3}), 1)
     handler.process_event(pygame.event.Event(pygame.MOUSEBUTTONUP, {"pos": (mx, my), "button": 3}), 1)

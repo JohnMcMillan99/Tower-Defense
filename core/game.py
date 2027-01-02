@@ -111,8 +111,11 @@ class Game:
             "assim": 0, "scanned": 0, "targets": 0, "rolls": 0,
             "sticks": 0, "fails": 0, "soaks": 0, "unlatches": 0,
         }
-        # Single inspector panel (replaces upgrade_dialog / enemy stats / tower stats overlays)
-        self.inspector_mode = None  # None | "tower" | "enemy" | "stats"
+        # Right-side inspector. Tower damage stats live in their own dock on the left.
+        self.inspector_mode = None  # None | "tower" | "enemy"
+        self._tower_stats_open = True
+        self.tower_stats_scroll = 0
+        self.tower_stats_top_only = False  # False lists every tower
         self.inspector_tower = None
         self.inspector_enemy = None
         self.inspector_scroll = 0
@@ -239,11 +242,10 @@ class Game:
         log_debug("Game.__init__ complete", location="game.py")
 
     def open_inspector(self, mode, target=None):
-        """Open the right-side inspector. Modes: tower | enemy | stats."""
-        if mode not in ("tower", "enemy", "stats"):
+        """Open the right-side inspector. Modes: tower | enemy."""
+        if mode not in ("tower", "enemy"):
             return
         self.inspector_mode = mode
-        self.stats_selected_tower = None
         self.inspector_scroll = 0
         if mode == "tower":
             self.inspector_tower = target
@@ -251,12 +253,8 @@ class Game:
         elif mode == "enemy":
             self.inspector_enemy = target
             self.inspector_tower = None
-        else:
-            self.inspector_tower = None
-            self.inspector_enemy = None
 
     def close_inspector(self):
-        self.stats_selected_tower = None
         self.inspector_mode = None
         self.inspector_tower = None
         self.inspector_enemy = None
@@ -333,22 +331,14 @@ class Game:
 
     @property
     def tower_stats_open(self):
-        return self.inspector_mode == "stats"
+        """Whether the damage dock left of the board is shown."""
+        return self._tower_stats_open
 
     @tower_stats_open.setter
     def tower_stats_open(self, open_):
-        if open_:
-            self.open_inspector("stats")
-        elif self.inspector_mode == "stats":
-            self.close_inspector()
-
-    @property
-    def tower_stats_scroll(self):
-        return self.inspector_scroll
-
-    @tower_stats_scroll.setter
-    def tower_stats_scroll(self, value):
-        self.inspector_scroll = value
+        self._tower_stats_open = bool(open_)
+        if not open_:
+            self.stats_selected_tower = None
 
     def regenerate_map(self, min_len):
         while True:

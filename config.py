@@ -1,6 +1,9 @@
 """
-Shared configuration for Tower Defense 3.
+Shared game configuration.
 """
+
+# Player-facing game title: window caption and menus.
+GAME_TITLE = "Assimilator Defense"
 
 # Set to True to enable debug logging to debug.log (useful for troubleshooting)
 DEBUG = False

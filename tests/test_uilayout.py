@@ -82,7 +82,7 @@ def test_merge_action_rect_shared():
     assert a.collidepoint(a.center)
 
 
-def test_panel_buttons_stack():
+def test_panel_buttons_do_not_overlap():
     from ui.layout import UILayout
     from unittest.mock import MagicMock
 
@@ -92,9 +92,9 @@ def test_panel_buttons_stack():
     game.minimal_mode = True
     L = UILayout(game)
     play, nxt, auto = L.panel_control_rects(show_spl=False)
-    assert play.y < nxt.y < auto.y
+    assert nxt.bottom <= auto.y and not play.colliderect(auto)
     play2, nxt2, auto2 = L.panel_control_rects(show_spl=True)
-    assert play2.y < nxt2.y < auto2.y
+    assert nxt2.bottom <= auto2.y and not play2.colliderect(auto2)
     rail = L.core_rail_rect()
     assert rail.contains(play) and rail.contains(auto)
 
@@ -132,7 +132,7 @@ def test_inspector_tabs_are_wide_enough_for_full_labels():
     game.minimal_mode = True
     L = UILayout(game, viewport=(1280, 728))
     tabs = L.inspector_tab_rects()
-    for name, label in (("tower", "Tower"), ("enemy", "Enemy"), ("stats", "Stats")):
+    for name, label in (("tower", "Tower"), ("enemy", "Enemy")):
         assert tabs[name].w >= font_s.size(label)[0] + 8
     content = L.inspector_content_rect()
     from data.upgrades import UPGRADE_DEFS
@@ -159,10 +159,10 @@ def test_inspector_tabs_cover_width():
     L = UILayout(game)
     tabs = L.inspector_tab_rects()
     outer = L.inspector_rect()
-    assert set(tabs) == {"tower", "enemy", "stats"}
+    assert set(tabs) == {"tower", "enemy"}
     assert tabs["tower"].x >= outer.x
-    assert tabs["stats"].right <= outer.right
-    assert outer.contains(tabs["tower"]) and outer.contains(tabs["stats"])
+    assert tabs["enemy"].right <= outer.right
+    assert outer.contains(tabs["tower"]) and outer.contains(tabs["enemy"])
 
 
 def test_guide_next_stamps_fit_five_types():
@@ -175,14 +175,14 @@ def test_guide_next_stamps_fit_five_types():
     game.minimal_mode = True
     L = UILayout(game)
     guide = L.round_guide_rect(show_spl=False)
-    assert guide.h == L.GUIDE_H
+    assert guide.h >= L.GUIDE_H
     stamps = L.guide_stamp_rects(guide, guide.y + 48, 5, L.GUIDE_NEXT_STAMP)
     assert len(stamps) == 5
     assert stamps[0].h == 26
     assert stamps[-1].right <= guide.right - 4
     assert stamps[0].x >= guide.x
     insp = L.inspector_rect()
-    assert insp.y >= guide.bottom
+    assert insp.y >= guide.y + L.GUIDE_H
 
 
 def test_viewport_fit_keeps_board_on_screen():
@@ -223,11 +223,11 @@ def test_game_inspector_aliases():
     from core.game import Game
 
     g = Game(minimal_mode=True)
-    g.open_inspector("stats")
     assert g.tower_stats_open is True
-    assert g.inspector_mode == "stats"
+    g.open_inspector("enemy", object())
     g.tower_stats_open = False
-    assert g.inspector_mode is None
+    assert g.tower_stats_open is False and g.inspector_mode == "enemy"
+    g.close_inspector()
     g.open_inspector("enemy", object())
     assert g.selected_enemy is not None
     g.selected_enemy = None

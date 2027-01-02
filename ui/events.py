@@ -1,3 +1,4 @@
+import math
 import pygame
 from config import log_debug, play_rules, HUD_CONFIG
 from core.milestone_draft import draft_is_open
@@ -124,16 +125,18 @@ class EventHandler:
             return
         if getattr(self.game, "inspector_mode", None):
             self.game.close_inspector()
+        elif getattr(self.game, "stats_selected_tower", None) is not None:
+            self.game.stats_selected_tower = None
 
     def _handle_mousewheel(self, event):
         """Handle mouse wheel zoom (or inspector stats scroll)."""
         mx, my = pygame.mouse.get_pos()
         L = self.layout
-        if self.game.inspector_mode in ("stats", "tower") and L.inspector_rect().collidepoint(mx, my):
-            if self.game.inspector_mode == "tower":
-                max_s = self.renderer.tower_inspector_max_scroll()
-            else:
-                max_s = self.renderer.tower_stats_max_scroll()
+        if L.stats_dock_rect().collidepoint(mx, my):
+            max_s = self.renderer.tower_stats_max_scroll()
+            self.game.tower_stats_scroll = max(0, min(max_s, self.game.tower_stats_scroll - event.y * 18))
+        elif self.game.inspector_mode == "tower" and L.inspector_rect().collidepoint(mx, my):
+            max_s = self.renderer.tower_inspector_max_scroll()
             self.game.inspector_scroll = max(
                 0, min(max_s, self.game.inspector_scroll - event.y * 18)
             )
@@ -202,6 +205,18 @@ class EventHandler:
             self._handle_bench_click(mx, my, frame)
             return
 
+        if my >= L.grid_y and mx < L.dock_w:
+            for top_only, rect in L.stats_limit_rects().items():
+                if rect.collidepoint(mx, my):
+                    self.game.tower_stats_top_only = top_only
+                    self.game.tower_stats_scroll = 0
+                    return
+            picked = self.renderer.damage_row_tower_at(mx, my)
+            if picked is not None:
+                same = picked is getattr(self.game, "stats_selected_tower", None)
+                self.game.stats_selected_tower = None if same else picked
+            return
+
         if my >= L.grid_y and mx < L.GRID_W:
             self._handle_grid_click(mx, my, frame)
 
@@ -210,9 +225,7 @@ class EventHandler:
         tabs = L.inspector_tab_rects()
         for name, tab in tabs.items():
             if tab.collidepoint(mx, my):
-                if name == "stats":
-                    self.game.open_inspector("stats")
-                elif name == "tower":
+                if name == "tower":
                     self.game.open_inspector("tower", self.game.inspector_tower)
                 elif name == "enemy":
                     self.game.open_inspector("enemy", self.game.inspector_enemy)
@@ -220,13 +233,6 @@ class EventHandler:
 
         if L.inspector_close_rect().collidepoint(mx, my):
             self.game.close_inspector()
-            return
-
-        if self.game.inspector_mode == "stats":
-            picked = self.renderer.damage_row_tower_at(mx, my)
-            if picked is not None:
-                same = picked is getattr(self.game, "stats_selected_tower", None)
-                self.game.stats_selected_tower = None if same else picked
             return
 
         if self.game.inspector_mode == "tower" and self.game.inspector_tower is not None:
@@ -251,10 +257,8 @@ class EventHandler:
     def _handle_right_panel_click(self, mx, my, frame):
         L = self.layout
         if L.stats_toggle_rect().collidepoint(mx, my):
-            if self.game.inspector_mode == "stats":
-                self.game.close_inspector()
-            else:
-                self.game.open_inspector("stats")
+            self.game.tower_stats_open = not self.game.tower_stats_open
+            self.renderer.update_dimensions()
             return
         hud = L.hud_toggle_rects()
         if hud["bars"].collidepoint(mx, my):
@@ -374,7 +378,7 @@ class EventHandler:
     def _handle_grid_click(self, mx, my, frame):
         L = self.layout
         gx, gy = self.renderer.screen_to_world(mx, my)
-        gx, gy = int(gx), int(gy)
+        gx, gy = math.floor(gx), math.floor(gy)
 
         if self.game.selected_map_tile is not None:
             tile_data = self.game.loot_bag[self.game.selected_map_tile]
