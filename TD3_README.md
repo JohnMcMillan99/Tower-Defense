@@ -143,6 +143,8 @@ From T2 a hybrid fires at its matching parent's rate for a share of that parent'
 
 Each merge up a hybrid's ladder raises damage in both states. At every tier, hybrids take hybrid resistance once plus only their strongest parent resistance, accept either parent's upgrades without the synergy bonus (no EMP Discharge or Laser Diode Focus), and stacked latches soak them at most 2x as fast.
 
+Merging to a pure T4 pauses combat and offers three paths (`core/tower_paths.py`). T5 keeps the path and adds a capstone; mismatched T4s choose which path survives. Hybrids have no paths.
+
 ### Enemies
 
 | Enemy | HP | Speed | First wave | Notes |

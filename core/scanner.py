@@ -44,6 +44,11 @@ def scanner_profile(tier, upgrades=()):
     }
 
 
+def tower_profile(tower):
+    from core.tower_paths import scan
+    return scan(tower, scanner_profile(tower.merge_generation, tower.upgrades))
+
+
 def active_mark(enemy):
     return (getattr(enemy, "debuffs", None) or {}).get("mark")
 
@@ -107,7 +112,7 @@ def tick_mark(enemy):
         mark["frames_left"] -= 1
         if mark["frames_left"] <= 0:
             del debuffs["mark"]
-            if "jam" in debuffs:
+            if "jam" in debuffs and not debuffs["jam"].get("free"):
                 _end_jam(enemy)
 
 
@@ -159,7 +164,7 @@ def timing_line(profile):
 
 
 def inspector_lines(tower):
-    profile = scanner_profile(tower.merge_generation, tower.upgrades)
+    profile = tower_profile(tower)
     lines = [summary_line(profile), timing_line(profile), *effect_names(profile)]
     upcoming = next_unlock(profile["tier"])
     if upcoming:

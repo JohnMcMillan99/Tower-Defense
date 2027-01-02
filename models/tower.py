@@ -72,6 +72,9 @@ class Tower:
         self.sniper_locks = []      # targets Strong mode keeps
         self.sniper_hits = []       # (enemy, tile) of the last volley, for drawing
         self.sniper_gap = 0
+        self.spec = None            # T4 path id (core/tower_paths.py)
+        self.spec_choice = []       # path ids still to choose from
+        self.spec_state = {}
 
         # Egrem spawning state (only set for Egrem towers)
         self.egrem_source_types = []  # List of base_type strings that created this egrem
@@ -208,8 +211,8 @@ class Tower:
         boost = 1.0 + merge_level * 0.3
         if self.fire_type == "Scan":
             # Fixed pulse and its own ladder: no merge, upgrade, or synergy stat bonuses.
-            from core.scanner import scanner_profile
-            profile = scanner_profile(merge_level, self.upgrades)
+            from core.scanner import tower_profile
+            profile = tower_profile(self)
             self.dmg, self.range, self.fire_rate = 0, profile["range"], profile["pulse"]
             return
 
@@ -261,6 +264,9 @@ class Tower:
                 self.dmg = int(self.dmg * 1.10)
                 self.range += 1
         self.range = max(0, int(self.range))
+        if getattr(self, "spec", None):
+            from core.tower_paths import apply_stats
+            apply_stats(self)
         # Track hits only the aimed adjacent tile. Listed range matches that reach.
         if self.fire_type == "Track":
             from config import TOWER_CONFIG
@@ -322,6 +328,8 @@ class Tower:
             new_tower.upgrades = [u for u in combined if u != COOLING][: new_tower.UPGRADE_CAPACITY]
         new_tower.track_direction = getattr(tower1, "track_direction", 0)
         new_tower._calculate_stats()
+        from core.tower_paths import inherit
+        new_tower.spec_options = inherit(new_tower, tower1, tower2)
         return new_tower
 
     @staticmethod
@@ -444,6 +452,10 @@ class Tower:
             return None
 
         attacker_tags = self.get_effective_traits() if hasattr(self, "get_effective_traits") else self.get_traits()
+        spec = None
+        if getattr(self, "spec", None):
+            from core import tower_paths
+            spec = tower_paths.pid(self)
 
         if self.fire_type == "Spawner":
             remaining = int(getattr(self, "egrem_spawn_budget", 0) or 0) - int(getattr(self, "egrem_spawned_this_wave", 0) or 0)
@@ -479,14 +491,18 @@ class Tower:
             return (None, killed_any) if killed_any else None
 
         elif self.fire_type == "Scan":
-            from core.scanner import apply_mark, pick_mark_targets, scanner_profile
+            from core.scanner import apply_mark, pick_mark_targets, tower_profile
             self._calculate_stats()  # pick up live Dev Tools edits
-            profile = scanner_profile(self.merge_generation, self.upgrades)
-            targets = pick_mark_targets(self._enemies_in_range(game, self.range), self.target_mode, profile)
+            profile = tower_profile(self)
+            seen = self._enemies_in_range(game, self.range)
+            mode = tower_paths.scan_mode(self, seen) if spec else self.target_mode
+            targets = pick_mark_targets(seen, mode, profile)
             if not targets:
                 return None
             for target in targets:
                 apply_mark(target, profile, self)
+                if spec:
+                    tower_paths.after_mark(self, target, profile)
             self.cooldown = max(0, profile["pulse"] - 1)  # the firing frame counts toward the gap
             self.last_shot_target = targets[0].get_position()
             self.last_shot_targets = [tgt.get_position() for tgt in targets if tgt.get_position()]
@@ -510,7 +526,10 @@ class Tower:
                     for e in grid[cy][cx][:]:
                         if e.alive and not e.leaked:
                             hit.append(e)
-                            if self._damage_enemy(e, self.dmg, attacker_tags):
+                            if spec:
+                                killed_any |= bool(tower_paths.area_hit(
+                                    self, e, attacker_tags, entry=(cx, cy) == (adjacent_x, adjacent_y)))
+                            elif self._damage_enemy(e, self.dmg, attacker_tags):
                                 killed_any = True
             if hit:
                 self._commit_shot()
@@ -534,7 +553,14 @@ class Tower:
             directions = [(-1, 0), (1, 0), (0, -1), (0, 1)]
             dx, dy = directions[self.track_direction % 4]
             beam_range = max(1, int(self.range))
-            for dist in range(1, beam_range + 1):
+            if spec:
+                for nx, ny in tower_paths.line_tiles(self, len(game.enemy_grid[0]), len(game.enemy_grid)):
+                    for e in game.enemy_grid[ny][nx][:]:
+                        if e.alive and not e.leaked:
+                            killed_any |= bool(tower_paths.area_hit(self, e, attacker_tags, first=not hit))
+                            hit_any = True
+                            hit.append(e)
+            for dist in range(1, 1 if spec else beam_range + 1):
                 nx = self.x + dx * dist
                 ny = self.y + dy * dist
                 if not (0 <= nx < len(game.enemy_grid[0]) and 0 <= ny < len(game.enemy_grid)):
@@ -567,6 +593,9 @@ class Tower:
         elif self.fire_type == "Overwatch":
             from core.sniper import fire
             return fire(self, current_frame, game, attacker_tags)
+
+        elif spec and self.fire_type == "Ball":
+            return tower_paths.fire_plasma(self, current_frame, game, attacker_tags)
 
         else:  # Ball / Plasma burst
             from config import TOWER_CONFIG
@@ -609,7 +638,11 @@ class Tower:
 
     def chain_reach(self):
         from core.scanner import chain_reach
-        return chain_reach(self.merge_generation)
+        reach = chain_reach(self.merge_generation)
+        if getattr(self, "spec", None):
+            from core import tower_paths
+            return tower_paths.chain_reach(self, reach)
+        return reach
 
     def chain_tiles(self, path, origin=None):
         """Router chain in walking order, starting from the aimed tile."""
@@ -637,6 +670,9 @@ class Tower:
                         tiles.append(cell)
             return tiles
         if kind == "line":
+            if getattr(self, "spec", None):
+                from core.tower_paths import line_tiles
+                return line_tiles(self, width, height, (ox, oy))
             dx, dy = self.aim_delta()
             for dist in range(1, max(1, int(self.range)) + 1):
                 nx, ny = ox + dx * dist, oy + dy * dist

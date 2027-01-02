@@ -71,7 +71,7 @@ class Enemy:
         return False
 
     def tick_mark(self):
-        if self.jam_immune_frames > 0 or "mark" in self.debuffs:
+        if self.jam_immune_frames > 0 or "mark" in self.debuffs or "jam" in self.debuffs:
             from core.scanner import tick_mark
             tick_mark(self)
 

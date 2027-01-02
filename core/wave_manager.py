@@ -11,6 +11,7 @@ from config import (
     RUN_FLOW_CONFIG, ADAPTATION_CONFIG, LATCH_CONFIG,
 )
 from core.milestone_draft import draft_is_open
+from core import tower_paths
 from models.drone_data import DroneData
 
 
@@ -272,7 +273,7 @@ class WaveManager:
     def start_next_wave(self, frame=None, forced=False):
         if self.game.wave_active:
             return
-        if draft_is_open(self.game):
+        if draft_is_open(self.game) or tower_paths.is_open(self.game):
             return
         from config import play_rules
         pause = getattr(self.game, "paused", False) is True
@@ -335,6 +336,7 @@ class WaveManager:
         for t in self.game.towers:
             sniper.reset_for_wave(t)
             neural.reset_for_wave(t)
+            tower_paths.reset_for_wave(t)
         # Nanite Swarm spawners fire during combat via Tower.update.
         # Do not also queue extra Assimilators at wave start.
         self.game.spawn_timer = 0
@@ -411,6 +413,8 @@ class WaveManager:
     def update_wave(self, frame):
         if getattr(self.game, "paused", False) or getattr(self.game, "game_over", False):
             return
+        if tower_paths.is_open(self.game):
+            return  # combat holds while a T4 path is chosen
         if not self.game.wave_active:
             self._maybe_auto_chain(frame)
             return

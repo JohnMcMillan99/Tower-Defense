@@ -1,0 +1,130 @@
+"""T4 path choice menu and path labels."""
+import pygame
+
+from core import tower_paths
+from ui import chrome, kit, menus, reward_card
+from ui.flex import row
+from ui.tower_art import draw_tower_art
+
+ACCENT = (70, 220, 118)
+COST = (240, 150, 120)
+ICONS = {"stun": "filter_2", "beam": "block_2", "bolt": "charge_2", "up": "switch_1", "fast": "switch_2",
+         "shield": "block_1", "range": "charge_1", "scan": "scan_1", "clock": "resist_2", "scope": "filter_1"}
+
+
+def accent(path):
+    return ACCENT
+
+
+def panel_rect(L):
+    w = min(900, max(360, L.WIDTH - 80))
+    h = min(500, max(300, L.HEIGHT - 40))
+    return pygame.Rect((L.WIDTH - w) // 2, (L.HEIGHT - h) // 2, w, h)
+
+
+def card_rects(L, n):
+    p = panel_rect(L)
+    body = pygame.Rect(p.x + 24, p.y + 112, p.w - 48, max(1, p.h - 136))
+    if n == 2:
+        body = body.inflate(-body.w // 4, 0)
+    return row(body, n, gap=14)
+
+
+def card_at(L, game, pos):
+    for i, rect in enumerate(card_rects(L, len(tower_paths.options(game)))):
+        if rect.collidepoint(pos):
+            return i
+    return None
+
+
+def draw_menu(r):
+    game, surf = r.game, r.screen
+    tower = tower_paths.pending(game)
+    if tower is None or game.game_over:
+        return
+    opts = tower_paths.options(game)
+    menus.dim(surf, 200)
+    top = tower_paths.capped(tower)
+    tier = tower.merge_generation
+    title = "KEEP ONE PATH" if len(opts) < len(tower_paths.LINES[tower.base_type]) else f"T{tier} PATH"
+    sub = f"T{tier} {tower.base_type}  ·  Choose one path  ·  Combat paused"
+    menus.window(surf, panel_rect(r.layout), title, sub, ACCENT)
+    mouse = pygame.mouse.get_pos()
+    for i, (path, rect) in enumerate(zip(opts, card_rects(r.layout, len(opts)))):
+        _card(r, rect, i, path, tower, top, rect.collidepoint(mouse))
+
+
+def _card(r, rect, i, path, tower, top, hover):
+    surf = r.screen
+    edge = accent(path)
+    fill = chrome.mix(chrome.PLATE, edge, 0.08)
+    kit.box(surf, rect, kit.mix(fill, edge, 0.1) if hover else fill, (255, 255, 255) if hover else edge,
+            3 if hover else 2, 14)
+    key = kit.box(surf, (rect.x + 16, rect.y + 10, 22, 22), kit.WELL, edge, 1, 4)
+    kit.text(surf, i + 1, key.center, 13, kit.TEXT, True, "center")
+    kit.text(surf, header(path), (key.right + 8, key.centery), 13, edge, True, "midleft")
+
+    w, cx = rect.w - 28, rect.centerx
+    foot = footer_height()
+    art_h = max(36, min(90, rect.h - 250 - foot))
+    art = chrome.draw_textured(surf, (rect.x + 12, rect.y + 40, rect.w - 24, art_h), strength=70)
+    side = max(16, min(56, art_h - 12))
+    draw_tower_art(surf, tower, pygame.Rect(cx - side - 10, art.centery - side // 2, side, side), r.tower_colors,
+                   glyph_pad=4, badge=False)
+    reward_card.draw_art(surf, ICONS.get(path.icon, "switch_1"),
+                         pygame.Rect(cx + 6, art.centery - side // 2 - 4, side + 8, side + 8), max_icon=64)
+    y = art.bottom + 10
+    kit.text(surf, path.name, (cx, y), 19, kit.TEXT, True, "midtop", max_w=w)
+    y = kit.para(surf, path.gain, (cx, y + 28), w, 14, (204, 232, 212), center=True, max_lines=3)
+    y = kit.para(surf, path.cost, (cx, y + 4), w, 14, COST, center=True, max_lines=2)
+    y += 8
+    chrome.draw_conduit(surf, rect.x + 14, y, rect.w - 28, chrome.mix(edge, fill, 0.4), i + 1)
+    kit.text(surf, f"{'Capstone' if top else 'At T5'}: {path.cap_name}", (cx, y + 10), 14, kit.GOLD, True, "midtop",
+             max_w=w)
+    kit.para(surf, path.cap, (cx, y + 30), w, 13, kit.TEXT if top else kit.MUTED, center=True, max_lines=3)
+    footer(r, rect, path, tower, foot)
+
+
+def header(path):
+    return "PATH"
+
+
+def footer_height():
+    return 44
+
+
+def footer(r, rect, path, tower, h):
+    kit.text(r.screen, f"Best for: {path.use}", (rect.centerx, rect.bottom - 24), 13, kit.MUTED, anchor="center",
+             max_w=rect.w - 24)
+
+
+def draw_board_labels(r):
+    """Path name under each placed path tower."""
+    for t in r.game.towers:
+        path = tower_paths.of(t)
+        if path is None:
+            continue
+        cell = r._tower_rect(t.x, t.y, t)
+        f = kit.font(12, True)
+        label = path.name + ("+" if tower_paths.capped(t) else "")
+        tw, th = f.size(label)
+        box = pygame.Rect(0, 0, tw + 10, th + 4)
+        box.midtop = (cell.centerx, cell.bottom + 4)
+        kit.box(r.screen, box, (10, 13, 12), accent(path), 1, 3)
+        kit.text(r.screen, label, box.center, color=accent(path), anchor="center", f=f)
+
+
+def bench_name(t, name):
+    path = tower_paths.of(t)
+    if path is None:
+        return name
+    return f"{path.name} {t.base_type.split()[0]}"
+
+
+def inspector_entries(t):
+    path = tower_paths.of(t)
+    if path is None:
+        return []
+    lines = tower_paths.inspector_lines(t)
+    cap = kit.GOLD if tower_paths.capped(t) else kit.MUTED
+    return [(lines[0], accent(path), None), (lines[1], kit.TEXT, None), (lines[2], cap, None)]

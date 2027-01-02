@@ -574,6 +574,9 @@ class EconomyManager:
     def confirm_merge(self):
         if not self._rules().merge:
             return False
+        from core.tower_paths import is_open
+        if is_open(self.game):
+            return False
         if None in (self.game.merge_tower_1, self.game.merge_tower_2, self.game.merge_preview):
             return False
         idx1, idx2 = sorted([self.game.merge_tower_1, self.game.merge_tower_2])
@@ -588,6 +591,7 @@ class EconomyManager:
         self.reset_egrem_consecutive()
         self._bind_tower(self.game.merge_preview)
         self.game.merge_preview.gold_invested = (t1.gold_invested if t1 else 0) + (t2.gold_invested if t2 else 0) + cost
+        self.game.merge_preview.spec_choice = list(getattr(self.game.merge_preview, "spec_options", None) or [])
 
         self.game.bench[idx1] = None
         self.game.bench[idx2] = None
@@ -633,6 +637,9 @@ class EconomyManager:
     def can_place_tower_at(self, gx, gy):
         """True when a tower may be placed on this cell right now."""
         if not self._rules().place_towers:
+            return False
+        from core.tower_paths import is_open
+        if is_open(self.game):
             return False
         if not (0 <= gx < self.game.width and 0 <= gy < self.game.height):
             return False

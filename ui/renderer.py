@@ -16,6 +16,8 @@ from ui.text import blit_in, blit_wrapped, ellipsize, wrap_lines
 from ui.damage_panel import HEADER_H as DAMAGE_HEADER_H, ROW_H as DAMAGE_ROW_H, compact, damage_snapshot, shown_rows
 from ui.tooltips import damage_row_tooltip_lines, INSPECTOR_UPGRADE_HINT, applied_upgrade_tooltip_lines, inspector_job, listed_range, loot_tooltip_lines, tower_tooltip_lines
 from core.milestone_draft import draft_is_open
+from core import tower_paths
+from ui import path_view
 from config import GAME_TITLE, log_debug, HUD_CONFIG
 
 
@@ -296,11 +298,13 @@ class Renderer:
         self._draw_latch_effects()
         self._draw_latch_status()
         self._draw_stats_highlight()
+        path_view.draw_board_labels(self)
         self._draw_hybrid_ghost()
         hybrid_view.draw_merge(self)
         self._draw_stats_dock()
         self._draw_wave_bonus(frame)
         self._draw_milestone_draft()
+        path_view.draw_menu(self)
         self._draw_game_over()
         self._draw_version_info()
         self._draw_fps()
@@ -309,6 +313,8 @@ class Renderer:
     def _hover_tooltip_lines(self):
         mx, my = pygame.mouse.get_pos()
         L = self.layout
+        if tower_paths.is_open(self.game):
+            return []
         for i in range(5):
             card = self.game.shop[i] if i < len(self.game.shop) else None
             if card and L.shop_card_rect(i).collidepoint(mx, my):
@@ -323,7 +329,7 @@ class Renderer:
             return ["Sell bench tower", "Click, then click again to confirm."]
         if auto_r.collidepoint(mx, my):
             return ["Auto-merge", "Merges two matching pure towers of the same tier without asking, and pays the merge cost.",
-                    "Hybrids and egrems still ask."]
+                    "Hybrids and egrems still ask. T4 merges stop for a path choice."]
         for i, tower in enumerate(self.game.bench):
             if tower and L.bench_card_rect(i).collidepoint(mx, my):
                 lines = tower_tooltip_lines(tower.base_type, tower=tower)
@@ -583,8 +589,8 @@ class Renderer:
     @staticmethod
     def _card_stat(t):
         if t.fire_type == "Scan":
-            from core.scanner import scanner_profile
-            return f"+{scanner_profile(t.merge_generation, t.upgrades)['pct']}%"
+            from core.scanner import tower_profile
+            return f"+{tower_profile(t)['pct']}%"
         return f"D:{t.dmg}"
 
     def _draw_bench_controls(self):
@@ -629,6 +635,7 @@ class Renderer:
                 color, name, stat, tag = frame_color, "Egrem", "", ""
             else:
                 name = t.get_display_name() if hasattr(t, 'get_display_name') else t.base_type
+                name = path_view.bench_name(t, name)
                 stat = self._card_stat(t)
                 tag = {"pure": "P", "hybrid": "H"}.get(kind, "")
                 parents = hybrid_parents(t)
@@ -914,6 +921,7 @@ class Renderer:
             entries.extend((line, (255, 215, 110), None) for line in snipe_lines(t))
         from core.hybrids import inspector_lines as hybrid_lines
         entries[2:2] = [(line, hybrid_view.color(exposed), None) for line, exposed in hybrid_lines(t)]
+        entries[2:2] = path_view.inspector_entries(t)
         cap_col = (186, 196, 189) if len(t.upgrades) < t.UPGRADE_CAPACITY else (255, 150, 150)
         entries.append((f"Upgrades {len(t.upgrades)}/{t.UPGRADE_CAPACITY}", cap_col, None))
         for uid in t.upgrades:
@@ -1361,6 +1369,11 @@ class Renderer:
                     tx, ty = self._tower_center(t)
                     exx, eyy = self._tile_center(*t.last_shot_target)
                     self._draw_flame_beam(tx, ty, exx, eyy, age, frame)
+                    dx, dy = t.aim_delta()
+                    step = self.TILE * self.zoom_level
+                    for off in tower_paths.beam_offsets(t)[1:]:
+                        ox, oy = -dy * off * step, dx * off * step
+                        self._draw_flame_beam(tx + ox + dx * step, ty + oy + dy * step, exx + ox, eyy + oy, age, frame)
             elif style == "tile_pulse" or t.fire_type == "Track":
                 self._draw_tile_pulse(t, age)
                 chain_age = int(frame) - int(getattr(t, "last_chain_frame", -100))

@@ -70,7 +70,8 @@ def sniper_profile(tower_type, tier, upgrades=(), base=None):
 
 
 def tower_profile(tower):
-    return sniper_profile(tower.base_type, tower.merge_generation, tower.upgrades)
+    from core.tower_paths import snipe
+    return snipe(tower, sniper_profile(tower.base_type, tower.merge_generation, tower.upgrades))
 
 
 def held_targets(tower, enemies=None):
@@ -95,14 +96,16 @@ def pick_targets(tower, enemies, count):
 def fire(tower, frame, game, tags):
     tower._calculate_stats()  # pick up live Dev Tools edits
     profile = tower_profile(tower)
-    targets = pick_targets(tower, list(getattr(game, "enemies", None) or []), profile["shots"])
+    from core import tower_paths
+    spec = tower_paths.pid(tower)
+    targets = tower_paths.snipe_targets(tower, list(getattr(game, "enemies", None) or []), profile["shots"], pick_targets)
     if not targets:
         tower.sniper_locks = []
         return None
     spots = [t.get_position() for t in targets]
     killed = False
     for target in targets:
-        if tower._damage_enemy(target, tower.dmg, tags):
+        if (tower_paths.snipe_hit(tower, target, game, tags) if spec else tower._damage_enemy(target, tower.dmg, tags)):
             killed = True
     tower._commit_shot()
     gap = profile["cooldown"]

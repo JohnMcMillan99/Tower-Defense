@@ -67,6 +67,10 @@ def _held(tower, frame):
         return None
     target = lock["target"]
     grace = max(0, int(_cfg().get("grace_frames", 20)))
+    from core.tower_paths import ramp
+    spec = ramp(tower)
+    if spec:
+        grace = max(0, spec[2])
     away = lock["away"]
     if (not getattr(target, "alive", False) or getattr(target, "leaked", False)
             or lock["mode"] != tower.target_mode or frame < lock["start"]
@@ -77,32 +81,42 @@ def _held(tower, frame):
 
 
 def fire(tower, frame, game, tags):
+    from core import tower_paths
+    spec = tower_paths.ramp(tower)
     nearby = tower._enemies_in_range(game, tower.range)
     lock = _held(tower, frame)
+    forced = tower_paths.beam_priority(tower, nearby) if spec else None
+    if forced is not None and lock is not None and tower_paths.beam_priority(tower, [lock["target"]]) is None:
+        reset(tower)
+        lock = None
     if lock is not None:
         target = lock["target"]
         if not any(e is target for e in nearby):
             # Hold fire briefly in case the path steps back into range.
             if lock["away"] is None:
                 lock["away"] = frame
-            if int(_cfg().get("grace_frames", 20)) > 0:
+            if int(spec[2] if spec else _cfg().get("grace_frames", 20)) > 0:
                 tower.beam_targets = {}
                 return None
             reset(tower)
             lock = None
     if lock is None:
-        target = pick_target(nearby, tower.target_mode)
+        target = forced if forced is not None else pick_target(nearby, tower.target_mode)
         if target is None:
             return None
-        lock = tower.beam_lock = {"target": target, "start": frame, "away": None, "mode": tower.target_mode}
+        start = tower_paths.beam_start(tower, frame) if spec else frame
+        lock = tower.beam_lock = {"target": target, "start": start, "away": None, "mode": tower.target_mode}
     lock["away"] = None
     target = lock["target"]
     held = frame - lock["start"]
-    mult = multiplier(held)
+    mult, prog = tower_paths.beam_shot(tower, target, held) if spec else (multiplier(held), progress(held))
+    latch_at = getattr(target, "latch_target", None) if getattr(target, "is_latched", False) else None
     killed = tower._damage_enemy(target, int(tower.dmg * mult), tags)
-    tower.last_shot_ramp = progress(held)
+    tower.last_shot_ramp = prog
     tower.beam_targets = {id(target): (mult, held)}
     if killed:
+        if spec:
+            tower_paths.beam_kill(tower, target, held, game, latch_at)
         reset(tower)
     tower._commit_shot()
     tower._apply_stun_upgrades([target], game)
@@ -113,14 +127,18 @@ def fire(tower, frame, game, tags):
     return target, killed
 
 
-def ramp_line():
+def ramp_line(tower=None):
     cfg = _cfg()
+    from core.tower_paths import ramp
+    spec = ramp(tower) if tower is not None else None
+    if spec:
+        return f"Ramp x{float(cfg.get('start_mult', 1.0)):g} to x{spec[1]:g} over {seconds(spec[0])}"
     return (f"Ramp x{float(cfg.get('start_mult', 1.0)):g} to x{float(cfg.get('cap_mult', 3.0)):g}"
             f" over {seconds(int(cfg.get('ramp_frames', 200)))}")
 
 
 def inspector_lines(tower):
-    lines = [ramp_line()]
+    lines = [ramp_line(tower)]
     if tower.beam_targets:
         lines.append(f"Now x{next(iter(tower.beam_targets.values()))[0]:.1f}")
     return lines

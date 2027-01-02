@@ -21,6 +21,8 @@ def dump_tower(tower) -> Optional[dict]:
         "track_direction": int(getattr(tower, "track_direction", 0) or 0),
         "target_mode": str(getattr(tower, "target_mode", "first") or "first"),
         "sniper": getattr(tower, "fire_type", None) == "Overwatch",
+        "spec": getattr(tower, "spec", None),
+        "spec_choice": list(getattr(tower, "spec_choice", None) or []),
         "egrem_source_types": list(getattr(tower, "egrem_source_types", None) or []),
         "egrem_lineages": list(getattr(tower, "egrem_lineages", None) or []),
     }
@@ -57,6 +59,8 @@ def load_tower(blob, game):
     tower.egrem_source_types = list(blob.get("egrem_source_types") or [])
     tower.egrem_lineages = list(blob.get("egrem_lineages") or [])
     tower.game = game
+    from core.tower_paths import restore
+    restore(tower, blob.get("spec"), blob.get("spec_choice"))
     tower._calculate_stats()
     if tower.base_type == "Nanite Swarm":
         tower._configure_egrem_spawning()
