@@ -330,6 +330,8 @@ class WaveManager:
         ):
             self.game.adaptation_toast_until = f + 360
         from core import neural, sniper
+        from core.hybrids import refresh_all
+        refresh_all(self.game)
         for t in self.game.towers:
             sniper.reset_for_wave(t)
             neural.reset_for_wave(t)

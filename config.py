@@ -130,8 +130,25 @@ TIER_DAMAGE_CONFIG = {
     "neural": {"t0": 2.4, "t1": 3.9, "t2": 3.6, "t3": 3.0, "t4": 3.0, "t5": 3.0},
     "plasma": {"t0": 1.0, "t1": 1.25, "t2": 1.25, "t3": 1.1, "t4": 1.0, "t5": 1.0},
     "router": {"t0": 1.0, "t1": 1.0, "t2": 1.2, "t3": 1.2, "t4": 1.2, "t5": 1.2},
-    "cortex": {"t0": 3.0, "t1": 3.0, "t2": 3.0, "t3": 3.0, "t4": 3.0, "t5": 3.0},
-    "neural_field": {"t0": 5.0, "t1": 5.0, "t2": 5.0, "t3": 5.0, "t4": 5.0, "t5": 5.0},
+}
+
+# Hybrids from T2 (core/hybrids.py). Shares of the matching parent's damage at the same tier.
+# exposed = beside the path, safe = anywhere else. T3 values hold for higher tiers.
+HYBRID_CONFIG = {
+    "standard": {                # Cortex, Thermal Plasma Core, Thermal Router
+        "exposed": {"t2": 1.2, "t3": 1.5},
+        "safe": {"t2": 0.8, "t3": 0.8},
+    },
+    "neural_field": {            # share of Neural
+        "exposed": {"t2": 0.7, "t3": 0.9},
+        "safe": {"t2": 0.5, "t3": 0.5},
+    },
+    "quantum_burst": {           # share of Quantum per shot; T1 is SNIPER_CONFIG hybrid_share
+        "exposed": {"t2": 0.45, "t3": 0.5},
+        "safe": {"t2": 0.3, "t3": 0.3},
+    },
+    "beyond_t5_growth": 0.2,     # minimum growth per tier past T5
+    "stack_cap_mult": 2.0,       # fastest soak from stacked latches on a hybrid
 }
 
 # Interlink Scanner. Dev Tools mutates this table. 40 frames = 1s at 1x.
@@ -160,7 +177,7 @@ SNIPER_CONFIG = {
     # Damage per shot, merge bonuses included. Tiers above T5 use t5.
     "shot_dmg": {"t0": 180, "t1": 1200, "t2": 3600, "t3": 10500, "t4": 17000, "t5": 26000},
     "hybrid_shots": 3,           # Quantum Burst Engine targets per volley
-    "hybrid_share": 0.4,         # share of shot_dmg each hybrid shot deals
+    "hybrid_share": 0.4,         # T1 share of shot_dmg per hybrid shot; T2+ in HYBRID_CONFIG
     "kill_refund": 0.4,          # Inductive Trap: share of cooldown refunded on a kill
 }
 
@@ -198,13 +215,7 @@ ADAPTATION_CONFIG = {
         "max_factor": 0.5,
         "speed_boost_per_point": 0.02,
         "max_speed_boost": 0.4,
-        "applies_to_tags": [
-            "hybrid",
-            "neural_plasma",
-            "thermal_signal",
-            "quantum_plasma",
-            "neural_quantum",
-        ],
+        "applies_to_tags": ["hybrid"],
     },
     "lineage": {
         "factor_per_point": 0.06,

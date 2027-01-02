@@ -111,9 +111,6 @@ class Tower:
                     base_traits.append("apex")
             elif purity < 100:
                 base_traits.append("hybrid")
-                combo = self._get_hybrid_combo_tag()
-                if combo:
-                    base_traits.append(combo)
         for tag in self._lineage_tags():
             if tag not in base_traits:
                 base_traits.append(tag)
@@ -131,17 +128,6 @@ class Tower:
             if tag and tag not in out:
                 out.append(tag)
         return out
-
-    def _get_hybrid_combo_tag(self):
-        """Derive hybrid combo tag from parent types (e.g. 'neural_plasma')."""
-        if not self.parents:
-            return None
-        unique_types = sorted(set(self.parents))
-        if len(unique_types) >= 2:
-            slugs = sorted([_type_to_slug(t) for t in unique_types[:2]])
-            short = [s.split("_")[0] for s in slugs]
-            return "_".join(short)
-        return None
 
     def get_effective_traits(self):
         traits = set(self.get_traits())
@@ -191,14 +177,6 @@ class Tower:
         else:
             hybrid_b = bonuses.get("hybrid", {})
             self.dmg = int(self.dmg * hybrid_b.get("dmg_mult", 1.0))
-            combo_tag = self._get_hybrid_combo_tag()
-            if combo_tag:
-                combo_b = bonuses.get(combo_tag, {})
-                self.dmg = int(self.dmg * combo_b.get("dmg_mult", 1.0))
-                self.range += combo_b.get("range_bonus", 0)
-                fr = combo_b.get("fire_rate_mult", 1.0)
-                if fr != 1.0:
-                    self.fire_rate = max(1, int(self.fire_rate / fr))
 
     def get_display_name(self):
         """Return the display name based on purity and merge generation."""
@@ -239,13 +217,25 @@ class Tower:
         self.range = base["range"] + merge_level
         self.fire_rate = max(1, int(base["fire_rate"] / boost) or 1)
 
+        from core import hybrids
+        self.hybrid_dmg = None
         if self.fire_type == "Overwatch":
-            from core.sniper import tower_profile
+            from core.sniper import sniper_profile, tower_profile
             profile = tower_profile(self)
             self.dmg, self.range, self.fire_rate = profile["dmg"], 99, profile["cooldown"]
+            if hybrids.is_scaled(self):
+                safe = sniper_profile(self.base_type, merge_level, self.upgrades,
+                                      base=hybrids.ladder(self.base_type, merge_level, False)[0])["dmg"]
+                self._pick_hybrid_dmg((self.dmg, safe))
             return
 
-        self._apply_lineage_bonuses()
+        scaled = hybrids.is_scaled(self)
+        if scaled:
+            self.dmg, self.fire_rate = hybrids.ladder(self.base_type, merge_level)
+        elif self.base_type in hybrids.T1_STATS and merge_level == 1:
+            self.dmg, self.fire_rate = hybrids.T1_STATS[self.base_type]
+        else:
+            self._apply_lineage_bonuses()
 
         from core.neural import tier_damage, tier_range
         self.dmg = tier_damage(self.base_type, merge_level, self.dmg)
@@ -253,9 +243,13 @@ class Tower:
         if table_range is not None:
             self.range = table_range
 
+        self.dmg = self._upgraded_dmg(self.dmg)
+        if scaled:
+            safe = self._upgraded_dmg(hybrids.ladder(self.base_type, merge_level, False)[0])
+            self._pick_hybrid_dmg((self.dmg, safe))
+
         for uid in self.upgrades:
             u = UPGRADE_DEFS.get(uid, {})
-            self.dmg = max(1, int(self.dmg * (1 + u.get("dmg_mult", 0))))
             self.range = max(1, self.range + u.get("range_bonus", 0))
             fr_mult = float(u.get("fire_rate_mult", 0) or 0)
             if fr_mult:
@@ -272,6 +266,17 @@ class Tower:
             from config import TOWER_CONFIG
             self.range = 1
             self.dmg = max(1, int(round(self.dmg * float(TOWER_CONFIG.get("router_chain_dmg_mult", 1.0)))))
+
+    def _upgraded_dmg(self, dmg):
+        for uid in self.upgrades:
+            dmg = max(1, int(dmg * (1 + UPGRADE_DEFS.get(uid, {}).get("dmg_mult", 0))))
+        return dmg
+
+    def _pick_hybrid_dmg(self, pair):
+        """Off the board a hybrid shows its full, exposed damage."""
+        from core.hybrids import placed_state
+        self.hybrid_dmg = pair
+        self.dmg = pair[1] if placed_state(self) is False else pair[0]
 
     def get_merge_tier(self):
         return self.merge_generation

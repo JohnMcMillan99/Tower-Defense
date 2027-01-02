@@ -35,7 +35,7 @@ def blocks_upgrade(tower, upgrade_id):
     return is_sniper(tower) and upgrade_id == COOLING
 
 
-def sniper_profile(tower_type, tier, upgrades=()):
+def sniper_profile(tower_type, tier, upgrades=(), base=None):
     """Live stats. The table already includes merge and hybrid scaling."""
     cfg = _cfg()
     dmg = float(_by_tier(cfg.get("shot_dmg"), max(0, int(tier or 0))))
@@ -43,7 +43,13 @@ def sniper_profile(tower_type, tier, upgrades=()):
     shots = 1
     if tower_type == HYBRID:
         shots = max(1, int(cfg.get("hybrid_shots", 3)))
-        dmg *= _share("hybrid_share")
+        from core import hybrids
+        if base is not None:
+            dmg = base
+        elif hybrids.scales(tower_type, tier):
+            dmg = hybrids.ladder(tower_type, tier)[0]
+        else:
+            dmg *= _share("hybrid_share")
     dmg = int(round(dmg))
     for uid in upgrades or ():
         card = UPGRADE_DEFS.get(uid, {})

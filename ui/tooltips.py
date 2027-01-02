@@ -128,6 +128,9 @@ def tower_tooltip_lines(tower_type: str, cost=None, tower=None) -> list[str]:
         from core.sniper import default_mode, sniper_profile, timing_line
         p = sniper_profile(tower_type, getattr(tower, "merge_generation", 0), getattr(tower, "upgrades", ()))
         lines[3:] = [f"DMG {p['dmg']}   Range Glbl", timing_line(p)]
+    from core import hybrids
+    if tower is not None and hybrids.is_scaled(tower):
+        lines[4:4] = hybrids.pair_lines(tower)
     if fire_type in ("Beam", "TargetBeam", "Ball", "Scan", "Overwatch"):
         mode = getattr(tower, "target_mode", "first") if tower is not None else "first"
         if tower is None and fire_type == "Overwatch":

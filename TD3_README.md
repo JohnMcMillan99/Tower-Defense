@@ -133,6 +133,16 @@ Towers heat only when they actually fire, then cool each combat frame. Hitting m
 
 Pure merge (same lineage) is latch-immune. Hybrid merge is stronger and gives enemies hybrid resist + speed.
 
+From T2 a hybrid fires at its matching parent's rate for a share of that parent's damage (`HYBRID_CONFIG`, `core/hybrids.py`). T1 stats are fixed. Exposed means directly beside the path; every other cell is safe, and a new path tile can expose a safe hybrid.
+
+| Hybrid (parent) | Exposed T2 | Exposed T3+ | Safe |
+|---|---|---|---|
+| Cortex (Neural), Thermal Plasma Core (Plasma), Thermal Router (Thermal) | 1.2x | 1.5x | 0.8x |
+| Neural Field Generator (Neural) | 0.7x | 0.9x | 0.5x |
+| Quantum Burst Engine (Quantum, per shot) | 0.45x | 0.5x | 0.3x |
+
+Each merge up a hybrid's ladder raises damage in both states. At every tier, hybrids take hybrid resistance once plus only their strongest parent resistance, accept either parent's upgrades without the synergy bonus (no EMP Discharge or Laser Diode Focus), and stacked latches soak them at most 2x as fast.
+
 ### Enemies
 
 | Enemy | HP | Speed | First wave | Notes |

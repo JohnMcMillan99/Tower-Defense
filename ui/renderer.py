@@ -5,7 +5,7 @@ import json
 from datetime import datetime
 from models.tower import Tower
 from data.upgrades import UPGRADE_DEFS
-from ui import board_art, chrome, hull_art, kit, menus, enemy_art, enemy_view, reward_card, shot_fx, sidebar
+from ui import board_art, chrome, hull_art, hybrid_view, kit, menus, enemy_art, enemy_view, reward_card, shot_fx, sidebar
 from ui.swarm_fx import SwarmFXManager
 from ui.tower_art import HIGHLIGHT, border_color, draw_tower_art, hybrid_parents
 from ui.layout import UILayout
@@ -296,6 +296,8 @@ class Renderer:
         self._draw_latch_effects()
         self._draw_latch_status()
         self._draw_stats_highlight()
+        self._draw_hybrid_ghost()
+        hybrid_view.draw_merge(self)
         self._draw_stats_dock()
         self._draw_wave_bonus(frame)
         self._draw_milestone_draft()
@@ -910,6 +912,8 @@ class Renderer:
             from core.sniper import inspector_lines as snipe_lines
             entries[1] = (f"{inspector_job(t)} · D:{t.dmg} R:{listed_range(tower=t)}", (150, 230, 175), None)
             entries.extend((line, (255, 215, 110), None) for line in snipe_lines(t))
+        from core.hybrids import inspector_lines as hybrid_lines
+        entries[2:2] = [(line, hybrid_view.color(exposed), None) for line, exposed in hybrid_lines(t)]
         cap_col = (186, 196, 189) if len(t.upgrades) < t.UPGRADE_CAPACITY else (255, 150, 150)
         entries.append((f"Upgrades {len(t.upgrades)}/{t.UPGRADE_CAPACITY}", cap_col, None))
         for uid in t.upgrades:
@@ -1231,6 +1235,15 @@ class Renderer:
             self._draw_global_range(t, strong=True)
         else:
             self._draw_tower_hit_shape(t, origin=(gx, gy), strong=True)
+        from core.hybrids import is_scaled
+        if is_scaled(t):
+            hybrid_view.mark_exposed_cells(self)
+
+    def _draw_hybrid_ghost(self):
+        preview = self._placement_preview()
+        if preview is not None and self.game.economy.can_place_tower_at(*preview[1:]):
+            return hybrid_view.draw_ghost(self, *preview)
+        return None
 
     GHOST_ALPHA = 128
 

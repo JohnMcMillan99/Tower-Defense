@@ -158,6 +158,8 @@ def restore_run(game, snap: Dict[str, Any]) -> None:
         game.path_graph = graph
 
     game.towers = [t for t in (load_tower(b, game) for b in snap.get("towers") or []) if t]
+    from core.hybrids import refresh_all
+    refresh_all(game)
     bench = [load_tower(b, game) for b in snap.get("bench") or []]
     if bench:
         game.bench = bench

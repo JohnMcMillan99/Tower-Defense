@@ -649,6 +649,8 @@ class EconomyManager:
         tower.y = gy
         self.game.towers.append(tower)
         self.game.grid[gy][gx] = tower.base_type[0]
+        from core.hybrids import refresh
+        refresh(tower)
         if tower.base_type == "Nanite Swarm" and getattr(self.game, "wave_active", False):
             from core.swarm_spawn import refill_swarm
             refill_swarm(tower, getattr(self.game, "round_num", 1))
@@ -732,6 +734,10 @@ class EconomyManager:
             u = UPGRADE_DEFS[uid]
             if any(s in effective for s in u.get("synergizes_with", [])):
                 synergy.append(uid)
+        from core import hybrids
+        if hybrids.is_hybrid(tower):
+            synergy = [k for k in UPGRADE_DEFS if not k.startswith("wild") and k not in already
+                       and hybrids.accepts_upgrade(tower, k)]
         wildcard = [k for k in UPGRADE_DEFS if k.startswith("wild") and k not in already]
         from core.sniper import blocks_upgrade
         wildcard = [k for k in wildcard if not blocks_upgrade(tower, k)]
@@ -766,6 +772,9 @@ class EconomyManager:
             if blocks_upgrade(tower, upgrade_id):
                 return False
             return getattr(tower, "fire_type", None) != "Scan"  # damage and cooling do nothing here
+        from core import hybrids
+        if hybrids.is_hybrid(tower):
+            return hybrids.accepts_upgrade(tower, upgrade_id)
         needed = (tags | set(u.get("synergizes_with") or [])) - {"wildcard"}
         tower_traits = set(tower.get_traits())
         return bool(needed and needed & tower_traits)

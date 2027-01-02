@@ -18,8 +18,6 @@ DAMAGE_ROWS = {
     "Neural Processor": "neural",
     "Plasma Capacitor": "plasma",
     "Signal Router": "router",
-    "Cortex Assimilator": "cortex",
-    "Neural Field Generator": "neural_field",
 }
 
 
