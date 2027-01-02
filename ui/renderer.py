@@ -595,6 +595,8 @@ class Renderer:
         if t.fire_type == "Scan":
             from core.scanner import tower_profile
             return f"+{tower_profile(t)['pct']}%"
+        if tower_paths.of(t) and t.dmg >= 1000:
+            return f"D:{t.dmg / 1000:.1f}k".replace(".0k", "k") if t.dmg < 100000 else f"D:{t.dmg // 1000}k"
         return f"D:{t.dmg}"
 
     def _draw_bench_controls(self):
@@ -963,6 +965,7 @@ class Renderer:
         """Wrapped rows relative to the text area, plus their total height."""
         area = self.layout.inspector_tower_text_rect(t)
         line_h = max(16, self.font_s.get_height())
+        area.h = max(0, area.h - 4) // line_h * line_h  # whole rows only, clear of the buttons
         rows, y = [], 0
         for text, color, uid in self._tower_inspector_entries(t):
             for line in wrap_lines(self.font_s, text, max(1, area.w - 8), max_lines=4):
@@ -980,6 +983,8 @@ class Renderer:
     def _tower_inspector_rows(self, t):
         area, rows, total = self._tower_inspector_layout(t)
         scroll = max(0, min(max(0, total - area.h), int(getattr(self.game, "inspector_scroll", 0) or 0)))
+        line_h = max(16, self.font_s.get_height())
+        scroll = min(max(0, total - area.h), -(-scroll // line_h) * line_h)
         return [(rect.move(0, area.y - scroll), text, color, uid) for rect, text, color, uid in rows]
 
     def _draw_scrollbar(self, area, total, scroll):

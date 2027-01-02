@@ -132,7 +132,8 @@ def ramp_line(tower=None):
     from core.tower_paths import ramp
     spec = ramp(tower) if tower is not None else None
     if spec:
-        return f"Ramp x{float(cfg.get('start_mult', 1.0)):g} to x{spec[1]:g} over {seconds(spec[0])}"
+        from core.tower_paths import ramp_start
+        return f"Ramp x{ramp_start(tower):g} to x{spec[1]:g} over {seconds(spec[0])}"
     return (f"Ramp x{float(cfg.get('start_mult', 1.0)):g} to x{float(cfg.get('cap_mult', 3.0)):g}"
             f" over {seconds(int(cfg.get('ramp_frames', 200)))}")
 

@@ -50,7 +50,7 @@ def test_siege(game):
     assert tr.before_hit(t, e, 100) == 100
     assert tr.before_hit(t, e, 100) == 100
     fire(game, n, 200)
-    assert n.beam_lock["start"] == 120
+    assert n.beam_lock["start"] == 100
     assert tr.before_hit(n, e, 100) == 125
     game.current_frame = 1000
     assert tr.before_hit(t, e, 100) == 100

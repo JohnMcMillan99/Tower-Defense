@@ -21,7 +21,7 @@ def accent(path):
 
 def panel_rect(L):
     w = min(900, max(360, L.WIDTH - 80))
-    h = min(620, max(300, L.HEIGHT - 40))
+    h = min(640, max(300, L.HEIGHT - 40))
     return pygame.Rect((L.WIDTH - w) // 2, (L.HEIGHT - h) // 2, w, h)
 
 
@@ -93,7 +93,7 @@ def header(path):
 
 
 def footer_height():
-    return 128
+    return 100
 
 
 def footer(r, rect, path, tower, h):
@@ -105,7 +105,7 @@ def footer(r, rect, path, tower, h):
     kit.text(surf, path_traits.status(r.game, path.trait, 1), (box.centerx, box.y + 8), 14, edge, True, "midtop",
              max_w=box.w - 12)
     kit.para(surf, path_traits.TRAITS[path.trait][1], (box.centerx, box.y + 28), box.w - 16, 12, (204, 212, 207),
-             center=True, lh=16, max_lines=5)
+             center=True, lh=16, max_lines=4)
 
 
 def tracker_rect(r):
@@ -164,11 +164,15 @@ def draw_board_labels(r):
         kit.text(r.screen, label, box.center, color=accent(path), anchor="center", f=f)
 
 
+SHORT = {"Neural Processor": "Neural", "Plasma Capacitor": "Plasma", "Thermal Regulator": "Thermal",
+         "Signal Router": "Router", "Quantum Field Gen": "Quantum", "Interlink Scanner": "Scanner"}
+
+
 def bench_name(t, name):
     path = tower_paths.of(t)
     if path is None:
         return name
-    return f"{path.name} {t.base_type.split()[0]}"
+    return f"{path.name}\n{SHORT[t.base_type]}"
 
 
 def inspector_entries(t):

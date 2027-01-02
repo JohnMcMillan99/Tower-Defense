@@ -11,61 +11,61 @@ Path = namedtuple("Path", "id line name icon trait gain cost use cap_name cap")
 _PATHS = [
     # Plasma
     Path("scatter", "Plasma Capacitor", "Scatter", "stun", "swarm",
-         "Hits 6 targets per burst.", "60% damage per hit.", "Crowds",
+         "Hits 6 targets per burst.", "85% damage per hit.", "Crowds",
          "Ricochet", "Each hit chains once to a nearby enemy for half damage."),
     Path("lance", "Plasma Capacitor", "Lance", "beam", "siege",
-         "170% damage. Unused shots hit the first target.", "Only 2 targets.", "Heavy enemies",
+         "120% damage. Unused shots hit the first target.", "Only 2 targets.", "Heavy enemies",
          "Impale", "The first target takes 25% more from every Lance hit."),
     Path("arc", "Plasma Capacitor", "Arc", "bolt", "guard",
-         "Each hit jumps to one nearby enemy for 50%.", "2 less range.", "Bends in the path",
+         "Hits jump once for 50% and slow 20%.", "1 less range and 90% damage.", "Bends in the path",
          "Static Field", "Jumps hit for 75% and stun."),
     # Neural
     Path("overload", "Neural Processor", "Overload", "up", "siege",
-         "Ramp reaches 5x.", "Ramp takes 8s.", "Heavy enemies, long straights",
+         "Ramp reaches 5x.", "Starts at 0.5x and takes 10s.", "Long fights",
          "Meltdown", "Ramp reaches 6x and holds 2s longer when a target slips away."),
     Path("hot_swap", "Neural Processor", "Hot Swap", "fast", "swarm",
-         "Keeps half its ramp after a kill.", "Ramp caps at 2.5x.", "Crowds",
-         "Chain Kill", "Keeps 75% of its ramp and ramps in 3s."),
+         "Ramps in 2s and keeps 75% after a kill.", "Ramp caps at 2.5x.", "Crowds",
+         "Chain Kill", "Keeps all of its ramp and ramps in 1.5s."),
     Path("purge", "Neural Processor", "Purge", "shield", "guard",
-         "Targets latched Assimilators first, at full ramp.", "Ramp caps at 2.5x on other enemies.", "Protecting hybrids",
-         "Quarantine", "Full ramp on every Assimilator. Kills knock 50% soak off others on that tower."),
+         "Full ramp on latched Assimilators, targeted first.", "2.5x cap on other enemies.", "Protecting hybrids",
+         "Quarantine", "Full ramp on all Assimilators. Kills drain 50% soak on that tower."),
     # Thermal
     Path("blowtorch", "Thermal Regulator", "Blowtorch", "beam", "siege",
-         "The first enemy in line takes 250% damage.", "4 less range.", "Heavy enemies up close",
-         "White Heat", "Each hit on the same first enemy adds 10%, up to +100%."),
+         "The first enemy in line takes 250% damage.", "Others take 50%. 4 less range.", "Close heavy enemies",
+         "White Heat", "Each hit on the same first enemy adds 5%, up to +30%."),
     Path("fan", "Thermal Regulator", "Fan", "range", "swarm",
-         "Fires three parallel lines.", "70% damage and 3 less range.", "Wide bends and crowds",
-         "Firestorm", "Five parallel lines and only 1 less range."),
+         "Fires three parallel lines.", "90% damage and 2 less range.", "Bends and crowds",
+         "Firestorm", "Five parallel lines, at 70% damage each."),
     Path("firewall", "Thermal Regulator", "Firewall", "shield", "guard",
-         "Slows enemies hit by 40% for 1.5s.", "75% damage.", "Holding a straight",
-         "Backdraft", "Latched Assimilators take 2.5x and lose soak progress."),
+         "Slows 40% for 1.5s. Latched Assimilators take 2x.", "85% damage.", "Holding a straight",
+         "Backdraft", "Latched Assimilators take 3x and lose soak progress."),
     # Router
     Path("overclock", "Signal Router", "Overclock", "up", "siege",
-         "The toughest enemy in the chain takes 250% damage.", "Chain reaches 3 fewer tiles each way.", "A tight kill zone",
+         "The toughest enemy in the chain takes 250% damage.", "Others take 50%. 3 less reach.", "A tight kill zone",
          "Surge Point", "The toughest enemy takes 350% instead."),
     Path("broadcast", "Signal Router", "Broadcast", "scan", "swarm",
-         "Chain reaches 5 more tiles each way.", "85% damage.", "Long, winding paths",
+         "Chain reaches 5 more tiles each way.", "90% damage.", "Long, winding paths",
          "Full Mesh", "Chain reaches 8 more tiles and damage returns to 100%."),
     Path("choke", "Signal Router", "Choke", "clock", "guard",
-         "Slows 35%. Latched Assimilators take 2.5x.", "80% damage.", "Guarding towers beside the path",
+         "Slows 35%. Latched Assimilators take 2.5x.", "85% damage.", "Guarding the path",
          "Lockdown", "Slow rises to 50% and hits drain soak from latched Assimilators."),
     # Quantum
     Path("executioner", "Quantum Field Gen", "Executioner", "scope", "siege",
-         "180% damage per shot.", "Fires 50% slower.", "The toughest enemy",
-         "Overkill", "Excess damage from a kill carries to the next target."),
+         "250% damage per shot.", "Takes twice as long to fire.", "The toughest enemy",
+         "Overkill", "Half the excess damage from a kill carries to the next target."),
     Path("volley", "Quantum Field Gen", "Volley", "fast", "swarm",
          "Fires at 4 targets.", "35% damage per shot.", "Spread-out waves",
          "Barrage", "Fires at 6 targets."),
     Path("sentinel", "Quantum Field Gen", "Sentinel", "shield", "guard",
-         "Targets Assimilators first, jams survivors, fires 33% faster.", "60% damage.", "Protecting hybrids",
+         "Hunts Assimilators, jams survivors, fires 33% faster.", "60% damage.", "Protecting hybrids",
          "Sever", "Hits break a latch and jam for twice as long."),
     # Scanner
     Path("lock_on", "Interlink Scanner", "Lock-on", "scope", "siege",
-         "Marked enemy takes +70% damage.", "1 target and 2 less range.", "Focusing one heavy enemy",
+         "Marked enemy takes +70% damage.", "1 target and 2 less range.", "One heavy enemy",
          "Expose", "Mark rises to +100% and strips all resistance."),
     Path("sweep", "Interlink Scanner", "Sweep", "scan", "swarm",
-         "Marks 6 more targets.", "Mark drops to +20% and no longer slows.", "Crowds",
-         "Saturation", "Marks 10 more targets at +25%."),
+         "Marks 8 more targets, 50% faster.", "Mark drops to +25% and no longer slows.", "Crowds",
+         "Saturation", "Marks 12 more targets at +28%."),
     Path("warden", "Interlink Scanner", "Warden", "shield", "guard",
          "Marks Assimilators first and slows 45%.", "3 fewer targets.", "Protecting hybrids",
          "Bastion", "Marks break latches and jam for twice as long."),
@@ -168,9 +168,9 @@ def restore(tower, spec, choice):
 
 # ---------- stats ----------
 
-_DMG = {"scatter": 0.6, "lance": 1.7, "fan": 0.7, "firewall": 0.75,
-        "broadcast": 0.85, "choke": 0.8}
-_RANGE = {"arc": -2, "blowtorch": -4, "fan": -3}
+_DMG = {"scatter": 0.85, "lance": 1.2, "arc": 0.9, "fan": 0.9, "firewall": 0.85,
+        "blowtorch": 0.5, "overclock": 0.5, "broadcast": 0.9, "choke": 0.85}
+_RANGE = {"arc": -1, "blowtorch": -4, "fan": -2}
 
 
 def apply_stats(tower):
@@ -178,9 +178,9 @@ def apply_stats(tower):
     if p is None:
         return
     cap = capped(tower)
-    mult = 1.0 if p == "broadcast" and cap else _DMG.get(p, 1.0)
+    mult = {("broadcast", True): 1.0, ("fan", True): 0.7}.get((p, cap), _DMG.get(p, 1.0))
     tower.dmg = max(1, int(round(tower.dmg * mult)))
-    delta = -1 if p == "fan" and cap else _RANGE.get(p, 0)
+    delta = _RANGE.get(p, 0)
     tower.range = max(1, tower.range + delta)
 
 
@@ -209,18 +209,23 @@ def ramp(tower):
     grace = int(RAMP_CONFIG.get("grace_frames", 20))
     top = capped(tower)
     if p == "overload":
-        return (320, 6.0, grace + 80) if top else (320, 5.0, grace)
+        return (400, 6.0, grace + 80) if top else (400, 5.0, grace)
     if p == "hot_swap":
-        return (120 if top else frames), 2.5, grace
+        return (60 if top else 80), 2.5, grace
     return frames, 2.5, grace
+
+
+def ramp_start(tower):
+    from config import RAMP_CONFIG
+    return 0.5 if pid(tower) == "overload" else float(RAMP_CONFIG.get("start_mult", 1.0))
 
 
 def snipe(tower, profile):
     p = pid(tower)
     top = capped(tower)
     if p == "executioner":
-        profile["dmg"] = int(profile["dmg"] * 1.8)
-        profile["cooldown"] = int(round(profile["cooldown"] * 1.5))
+        profile["dmg"] = int(profile["dmg"] * 2.5)
+        profile["cooldown"] = int(round(profile["cooldown"] * 2.0))
     elif p == "volley":
         profile["dmg"] = int(profile["dmg"] * 0.35)
         profile["shots"] = 6 if top else 4
@@ -240,8 +245,9 @@ def scan(tower, profile):
         if top:
             profile["strip"] = 1.0
     elif p == "sweep":
-        profile["targets"] += 10 if top else 6
-        profile["pct"] = 25 if top else 20
+        profile["targets"] += 12 if top else 8
+        profile["pct"] = 28 if top else 25
+        profile["pulse"] = max(1, profile["pulse"] * 2 // 3)
         profile["slow"] = 0
     elif p == "warden":
         profile["targets"] = max(1, profile["targets"] - 3)
@@ -341,6 +347,8 @@ def fire_plasma(tower, frame, game, tags):
                     struck.append(e)
                     spots.append(e.get_position())
                     killed |= bool(hit(tower, e, tower.dmg * share, tags))
+                    if p == "arc" and e.alive:
+                        e.apply_debuff("slow", 20, 40)
                     if p == "arc" and top:
                         tower._stun_enemy(e)
     tower._commit_shot()
@@ -378,7 +386,7 @@ def beam_shot(tower, target, held):
     frames, cap, _g = ramp(tower)
     if pid(tower) == "purge" and (latched(target) or (capped(tower) and is_assim(target))):
         return float(RAMP_CONFIG.get("cap_mult", 3.0)), 1.0
-    start = float(RAMP_CONFIG.get("start_mult", 1.0))
+    start = ramp_start(tower)
     prog = min(1.0, max(0, held) / max(1, frames))
     return start + (cap - start) * prog, prog
 
@@ -387,7 +395,7 @@ def beam_kill(tower, target, held, game, latch_at):
     p, top = pid(tower), capped(tower)
     if p == "hot_swap":
         frames = ramp(tower)[0]
-        state(tower)["carry"] = int(min(held, frames) * (0.75 if top else 0.5))
+        state(tower)["carry"] = int(min(held, frames) * (1.0 if top else 0.75))
     elif p == "purge" and top and latch_at is not None:
         for e in living(game):
             if latched(e) and e.latch_target == latch_at:
@@ -426,16 +434,16 @@ def area_hit(tower, enemy, tags, first=False):
     mult = 1.0
     stuck = latched(enemy)
     if p == "blowtorch" and first:
-        mult = 2.5
+        mult = 5.0  # 0.5 x 5 = 250%
         if top:
             s = state(tower)
             n = s.get("n", 0) + 1 if s.get("on") is enemy else 0
             s["on"], s["n"] = enemy, n
-            mult *= 1 + min(1.0, 0.10 * n)
-    elif p == "firewall" and top and stuck:
-        mult = 2.5
+            mult *= 1 + min(0.3, 0.05 * n)
+    elif p == "firewall" and stuck:
+        mult = 3.0 if top else 2.0
     elif p == "overclock" and first:
-        mult = 3.5 if top else 2.5
+        mult = 7.0 if top else 5.0
     elif p == "choke" and stuck:
         mult = 2.5
     killed = hit(tower, enemy, tower.dmg * mult, tags)
@@ -467,7 +475,7 @@ def snipe_hit(tower, target, game, tags):
     before = max(0, target.health)
     killed = tower._damage_enemy(target, tower.dmg, tags)
     if p == "executioner" and top and killed:
-        excess = int(tower.dmg * target.get_resistance(tags)) - before
+        excess = (int(tower.dmg * target.get_resistance(tags)) - before) // 2
         from core.targeting import pick_target
         nxt = pick_target(living(game), tower.target_mode)
         if excess > 0 and nxt is not None:

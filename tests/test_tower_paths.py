@@ -173,7 +173,7 @@ def test_scatter_and_lance(game):
     t = arena(game, "scatter")
     es = [foe(game, 3 + i % 4) for i in range(8)]
     fire(game, t)
-    assert [lost(e) for e in es].count(round(base * 0.6)) == 6
+    assert [lost(e) for e in es].count(round(base * 0.85)) == 6
     t = arena(game, "scatter", 5)
     es = [foe(game, 3 + i % 4) for i in range(8)]
     fire(game, t)
@@ -181,12 +181,12 @@ def test_scatter_and_lance(game):
     t = arena(game, "lance")
     e = foe(game)
     fire(game, t)
-    assert lost(e) == 2 * round(base * 1.7)
+    assert lost(e) == 2 * round(base * 1.2)
 
 
 def test_arc(game):
     t = arena(game, "arc")
-    assert t.range == pure(P).range - 2
+    assert t.range == pure(P).range - 1
     for _ in range(3):
         foe(game, 2 + t.range)
     far = foe(game, 4 + t.range)
@@ -204,8 +204,8 @@ def test_neural_paths(game):
     t = arena(game, "overload")
     e = foe(game)
     fire(game, t, 100)
-    fire(game, t, 420)
-    assert lost(e) == t.dmg + t.dmg * 5
+    fire(game, t, 500)
+    assert lost(e) == int(t.dmg * 0.5) + t.dmg * 5
     t = arena(game, "hot_swap")
     e = foe(game)
     fire(game, t, 100)
@@ -213,7 +213,7 @@ def test_neural_paths(game):
     fire(game, t, 300)
     foe(game)
     fire(game, t, 301)
-    assert t.beam_lock["start"] == 201
+    assert t.beam_lock["start"] == 241
     t = arena(game, "purge")
     foe(game, 7)
     a = latch(game, foe(game, 4, assim=True))
@@ -230,7 +230,7 @@ def test_thermal_and_router_paths(game):
     t = arena(game, "blowtorch")
     a, b = foe(game, 3), foe(game, 4)
     fire(game, t)
-    assert lost(a) == int(t.dmg * 2.5) and lost(b) == t.dmg
+    assert lost(a) == t.dmg * 5 and lost(b) == t.dmg
     t = arena(game, "fan")
     side = foe(game, 4, 6)
     fire(game, t)
@@ -243,7 +243,7 @@ def test_thermal_and_router_paths(game):
     assert t.chain_reach() == pure(R, 5).chain_reach() - 3
     a = foe(game, 5)
     fire(game, t)
-    assert lost(a) == int(t.dmg * 3.5)
+    assert lost(a) == t.dmg * 7
     assert pure(R, 4, "broadcast").chain_reach() == pure(R).chain_reach() + 5
     t = arena(game, "choke")
     a = foe(game, 5)
@@ -253,7 +253,7 @@ def test_thermal_and_router_paths(game):
 
 def test_quantum_paths(game):
     t = arena(game, "executioner", 5)
-    assert t.dmg == int(26000 * 1.8) and t.fire_rate == 180
+    assert t.dmg == int(26000 * 2.5) and t.fire_rate == 240
     foe(game, 4, hp=1000)
     b = foe(game, 5, hp=500)
     fire(game, t)
@@ -277,7 +277,7 @@ def test_scanner_paths(game):
     p = scanner.tower_profile(pure(S, 5, "lock_on"))
     assert (p["targets"], p["pct"], p["strip"]) == (1, 100, 1.0)
     p = scanner.tower_profile(pure(S, 4, "sweep"))
-    assert (p["targets"], p["pct"], p["slow"]) == (12, 20, 0)
+    assert (p["targets"], p["pct"], p["slow"]) == (14, 25, 0)
     t = arena(game, "warden", 5)
     a = latch(game, foe(game, assim=True))
     fire(game, t)
@@ -303,3 +303,62 @@ def test_menu_click_and_readouts(game):
     assert game.economy.place_tower(*cell, 0)
     game.inspector_mode, game.inspector_tower = "tower", t
     r.draw(11)
+
+
+@pytest.mark.parametrize("line", [N, P, T, R, Q])
+@pytest.mark.parametrize("tier", [4, 5])
+def test_each_path_wins_its_niche(line, tier):
+    from tools import path_balance as b
+    g = b.new_game()
+    by = {tp.PATHS[i].trait: i for i in tp.LINES[line]}
+    siege, swarm, guard = by["siege"], by["swarm"], by["guard"]
+    heavy = {s: b.static(g, line, tier, s, 1) for s in (None, siege, swarm, guard)}
+    assert max(heavy, key=heavy.get) == siege
+    if line == T:
+        crowd = {s: b.real_thermal(tier, s, seeds=(1, 2)) for s in (None, siege, swarm)}
+    else:
+        crowd = {s: b.stream(g, line, tier, s) for s in (None, siege, swarm)}
+    assert crowd[swarm] > crowd[None] * 1.2
+    assert crowd[siege] < crowd[None]
+    if line in (P, T, R):
+        assert b.static(g, line, tier, siege, 8) < b.static(g, line, tier, None, 8)
+    if line == P:
+        assert b.bend(g, tier, guard) > b.bend(g, tier, None)
+    else:
+        assert b.guard(g, line, tier, guard) < b.guard(g, line, tier, None)
+
+
+@pytest.mark.parametrize("tier", [4, 5])
+def test_scanner_niches(tier):
+    from tools import path_balance as b
+    g = b.new_game()
+    assert b.scan_score(g, tier, "lock_on", 1)[0] > b.scan_score(g, tier, None, 1)[0]
+    assert b.scan_score(g, tier, "sweep", 30, 4)[0] > 1.5 * b.scan_score(g, tier, None, 30, 4)[0]
+    assert b.scan_score(g, tier, "warden", 6, 30)[1] > b.scan_score(g, tier, None, 6, 30)[1]
+
+
+@pytest.mark.parametrize("size", [(1280, 720), (1600, 900)])
+def test_longest_text_fits(game, size):
+    from ui import shop_card
+    pygame.init()
+    r = Renderer(game)
+    r.screen = pygame.Surface(size)
+    r.update_dimensions()
+    card = r.layout.bench_card_rect(0)
+    tag = shop_card._font(shop_card._bench_geometry(card.w, card.h)[0])
+    for spec, path in tp.PATHS.items():
+        t = pure(path.line, 5, spec)
+        name = path_view.bench_name(t, "")
+        px, rows = shop_card.fit_bench_name(name, card.w, card.h)
+        assert rows == name.split("\n") and px >= 10
+        assert tag.size("T5P")[0] + tag.size(r._card_stat(t))[0] + 26 <= card.w
+        game.inspector_mode, game.inspector_tower = "tower", t
+        L = r.layout
+        top = (L.inspector_target_rects() if t.uses_target_mode() else L.inspector_direction_rects())[0].y
+        for scroll in (0, 18, 10 ** 4):
+            game.inspector_scroll = scroll
+            area = r._tower_inspector_layout(t)[0]
+            assert area.bottom <= top - 8
+            shown = [rect for rect, *_ in r._tower_inspector_rows(t) if rect.colliderect(area)]
+            assert shown and all(area.contains(rect) for rect in shown)
+        assert r._tower_inspector_rows(t)[-1][0].bottom <= area.bottom
