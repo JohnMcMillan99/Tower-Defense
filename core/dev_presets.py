@@ -62,7 +62,6 @@ HARD_PATCH = {
         "starting_lives": 10,
         "kill_gold_mult": 0.3,
         "wave_bonus_mult": 0.3,
-        "sell_bench_mult": 0.4,
         "sell_grid_refund": 0.35,
         "reroll_cost": 5,
     },

@@ -10,7 +10,7 @@ from ui.tower_art import HIGHLIGHT, border_color, draw_tower_art, hybrid_parents
 from ui.layout import UILayout
 from ui.glyphs import blit_glyph, ordered_composition_names
 from ui.chrome import BORDER, BORDER_COLOR, RADIUS, draw_box, draw_card
-from ui.shop_card import draw_shop_card
+from ui.shop_card import bench_art_rect, draw_bench_card, draw_bench_hint, draw_shop_card
 from ui.flex import CARD_PAD, TEXT_PAD, header_and_body, inset
 from ui.text import blit_in, blit_wrapped, ellipsize, wrap_lines
 from ui.damage_panel import TOP_N as DAMAGE_TOP_N, compact, damage_snapshot
@@ -64,8 +64,6 @@ class Renderer:
         self.CARD_BG = (40, 40, 55)
         self.CARD_SEL = (100, 150, 255)
         self.CARD_EMP = (30, 30, 40)
-        self.CARD_PURE = (245, 245, 250)  # off-white for pure merged towers
-        self.CARD_HYBRID = (120, 80, 50)  # brown for hybrid merged towers
         self.TEXT = (220, 220, 220)
 
         # Fonts (use bundled TTF in web - Font(None) can fail in wasm)
@@ -186,43 +184,6 @@ class Renderer:
                 log_debug("System font loading failed", {"error": str(e)}, location="renderer.py")
 
         log_debug("Renderer initialization complete", location="renderer.py")
-
-    def _draw_tier_effects(self, rect, tier):
-        """Draw tier-based visual effects on a card/tower."""
-        if tier <= 0:
-            return  # No effects for tier 0
-
-        center_x, center_y = rect.center
-        width, height = rect.size
-
-        # Tier 1: Subtle glow
-        if tier >= 1:
-            glow_radius = 10 + tier * 5
-            glow_surface = pygame.Surface((width + glow_radius*2, height + glow_radius*2), pygame.SRCALPHA)
-            pygame.draw.circle(glow_surface, (255, 255, 255, 50), (width//2 + glow_radius, height//2 + glow_radius), glow_radius)
-            self.screen.blit(glow_surface, (rect.x - glow_radius, rect.y - glow_radius))
-
-        # Tier 2: Gradient fill overlay
-        if tier >= 2:
-            gradient_surface = pygame.Surface((width, height), pygame.SRCALPHA)
-            for y in range(height):
-                alpha = int(100 * (1 - y / height))  # Fade from top to bottom
-                color = (255, 255, 255, alpha)
-                pygame.draw.line(gradient_surface, color, (0, y), (width, y))
-            self.screen.blit(gradient_surface, rect.topleft)
-
-        # Tier 3: Thick border
-        if tier >= 3:
-            border_width = 2 + (tier - 3)  # 2px for tier 3, thicker for higher
-            pygame.draw.rect(self.screen, (255, 215, 0), rect, border_width)  # Gold border
-
-        # Tier 4: Aura particles
-        if tier >= 4:
-            random = self._fx_random(rect.x, rect.y)
-            for _ in range(5 + tier):  # More particles for higher tiers
-                px = center_x + random.randint(-width//2, width//2)
-                py = center_y + random.randint(-height//2, height//2)
-                pygame.draw.circle(self.screen, (255, 255, 255), (px, py), 1)
 
     def _draw_egrem_swirls(self, x, y, width, height):
         """Draw chaotic swirl effects for Egrem towers."""
@@ -354,9 +315,28 @@ class Renderer:
             card = self.game.shop[i] if i < len(self.game.shop) else None
             if card and L.shop_card_rect(i).collidepoint(mx, my):
                 return tower_tooltip_lines(card["type"], cost=card.get("cost"))
+        _title, sell_r, auto_r = L.bench_controls()
+        if sell_r.collidepoint(mx, my):
+            eco = self.game.economy
+            if eco.bench_sell_armed():
+                return ["Sell bench tower", "Click again to sell.", "Right-click to cancel"]
+            if eco.bench_sell_target() is None:
+                return ["Sell bench tower", "Select one bench tower to sell it."]
+            return ["Sell bench tower", "Click, then click again to confirm."]
+        if auto_r.collidepoint(mx, my):
+            return ["Auto-merge", "Merges two matching pure towers of the same tier without asking, and pays the merge cost.",
+                    "Hybrids and egrems still ask."]
         for i, tower in enumerate(self.game.bench):
             if tower and L.bench_card_rect(i).collidepoint(mx, my):
-                return tower_tooltip_lines(tower.base_type, tower=tower)
+                lines = tower_tooltip_lines(tower.base_type, tower=tower)
+                picked = self.game.economy.bench_sell_target()
+                if picked is not None and i != picked and lines:
+                    first = self.game.bench[picked]
+                    if Tower.can_merge(first, tower):
+                        instant = (getattr(self.game, "auto_merge", False) and first.base_type == tower.base_type
+                                   and tower.get_merge_type() != "hybrid")
+                        lines[-1] = f"Click to {'merge' if instant else 'preview merge'} (${tower.get_merge_tier() * 20})"
+                return lines
         if draft_is_open(self.game):
             offers = list((self.game.milestone_draft or {}).get("offers") or [])
             for i, item in enumerate(offers):
@@ -586,17 +566,6 @@ class Renderer:
         draw_box(self.screen, rect, fill, border=border or self.TEXT, width=BORDER, radius=6)
         blit_in(self.screen, self.font_s, label, rect, self.TEXT, align="center", valign="middle", pad=TEXT_PAD)
 
-    def _card_slots(self, rect):
-        inner = inset(rect, CARD_PAD + 2)
-        stats_h = min(16, max(12, inner.h // 4))
-        glyph_h = min(28, max(14, inner.h // 3))
-        if inner.h < 56:
-            glyph_h = 14
-        glyph = pygame.Rect(inner.x, inner.y, inner.w, glyph_h)
-        cost = pygame.Rect(inner.x, inner.bottom - stats_h, inner.w, stats_h)
-        name = pygame.Rect(inner.x, glyph.bottom + 2, inner.w, max(1, cost.y - glyph.bottom - 2))
-        return inner, glyph, name, cost
-
     def _draw_shop(self):
         """Draw the towers-only shop section (left 5/8 of top HUD)."""
         L = self.layout
@@ -643,74 +612,63 @@ class Renderer:
             return f"+{scanner_profile(t.merge_generation, t.upgrades)['pct']}%"
         return f"D:{t.dmg}"
 
+    def _draw_bench_controls(self):
+        _title, sell_r, auto_r = self.layout.bench_controls()
+        eco = self.game.economy
+        idx = eco.bench_sell_target()
+        if idx is None:
+            draw_box(self.screen, sell_r, self.CARD_EMP, border=(78, 84, 102), width=BORDER, radius=6)
+            blit_in(self.screen, self.font_s, "Sell", sell_r, (110, 114, 130), align="center", pad=TEXT_PAD)
+        else:
+            value = eco.bench_sell_value(self.game.bench[idx])
+            if eco.bench_sell_armed():
+                self._hud_button(sell_r, (190, 50, 50), f"Confirm ${value}", border=(255, 170, 170))
+            else:
+                self._hud_button(sell_r, (120, 80, 80), f"Sell ${value}")
+        on = bool(getattr(self.game, "auto_merge", False))
+        self._hud_chip(auto_r, f"Auto-merge {'ON' if on else 'OFF'}", on=on)
+
     def _draw_bench(self, frame):
         """Draw the tower bench (full width under shop + map tiles)."""
         L = self.layout
         bench = pygame.Rect(0, self.SHOP_H, self.GRID_W, self.BENCH_H)
-        self._hud_panel(bench, self.BENCH_BG, "BENCH", accent=(90, 140, 90))
+        self._hud_panel(bench, self.BENCH_BG, "BENCH", accent=(90, 140, 90), title_rect=L.bench_controls()[0])
+        self._draw_bench_controls()
         pygame.draw.line(self.screen, self.GRID, (0, self.SHOP_H + self.BENCH_H), (self.GRID_W, self.SHOP_H + self.BENCH_H), 1)
 
-        for i in range(len(self.game.bench)):
+        eco = self.game.economy
+        picked = eco.bench_sell_target()
+        effects = not getattr(self.game, 'minimal_mode', True)
+        for i, t in enumerate(self.game.bench):
             r = L.bench_card_rect(i)
-            x, y = r.x, r.y
-            col = self.CARD_EMP if self.game.bench[i] is None else self.CARD_BG
-            if self.game.bench[i]:
-                merge_type = self.game.bench[i].get_merge_type()
-                if merge_type == "pure":
-                    col = self.CARD_PURE
-                elif merge_type == "hybrid":
-                    col = self.CARD_HYBRID
-                # egrem and base keep CARD_BG
-            selected = i in (self.game.merge_tower_1, self.game.merge_tower_2) and self.game.bench[i] is not None
-            if selected:
-                col = self.CARD_SEL
-            accent = None
-            if self.game.bench[i] and self.game.bench[i].base_type != "Nanite Swarm":
-                accent = self.tower_colors.get(self.game.bench[i].base_type)
-            self._hud_card(r, col, selected=selected, empty=self.game.bench[i] is None, accent=accent)
-            if self.game.bench[i]:
-                t = self.game.bench[i]
-                # Apply tier visual effects (full mode only)
-                if not getattr(self.game, 'minimal_mode', True):
-                    self._draw_tier_effects(r, t.get_merge_tier())
-
-                if t.base_type == "Nanite Swarm":
-                    draw_box(self.screen, r, (28, 28, 35), border=(80, 255, 80), width=BORDER, radius=6)
-                    self._draw_egrem_swirls(x, y, r.w, r.h)
-                    inner = inset(r, CARD_PAD + 2)
-                    blit_in(self.screen, self.font_s, "Egrem", pygame.Rect(inner.x, inner.y, inner.w, 16), (80, 255, 100), pad=CARD_PAD)
-                    blit_in(
-                        self.screen,
-                        self.font_s,
-                        f"T{t.get_merge_tier()}",
-                        pygame.Rect(inner.x, inner.bottom - 16, inner.w, 16),
-                        self.TEXT,
-                        pad=CARD_PAD,
-                    )
-                else:
-                    display_name = t.get_display_name() if hasattr(t, 'get_display_name') else t.base_type
-                    _inner, glyph, name, stats = self._card_slots(r)
-                    blit_glyph(self.screen, t.base_type, glyph, pad=2)
-                    blit_wrapped(
-                        self.screen,
-                        getattr(self, "font_title", self.font_s),
-                        display_name,
-                        name,
-                        self.TEXT,
-                        pad=2,
-                        line_h=12,
-                        max_lines=2,
-                    )
-                    mtype = t.get_merge_type()
-                    tag = "P" if mtype == "pure" and t.merge_generation >= 1 else ("H" if mtype == "hybrid" else "")
-                    blit_in(
-                        self.screen,
-                        self.font_s,
-                        f"{self._card_stat(t)} T{t.get_merge_tier()}{tag}",
-                        stats,
-                        self.TEXT,
-                        pad=CARD_PAD,
-                    )
+            if t is None:
+                self._hud_card(r, self.CARD_EMP, empty=True)
+                continue
+            kind = t.get_merge_type()
+            tier = t.get_merge_tier()
+            selected = i in (self.game.merge_tower_1, self.game.merge_tower_2)
+            color = self.tower_colors.get(t.base_type)
+            color2 = None
+            glyph = t.base_type
+            frame = None if kind == "base" else border_color(t)
+            if kind == "egrem":
+                color, name, stat, tag = frame, "Egrem", "", ""
+            else:
+                name = t.get_display_name() if hasattr(t, 'get_display_name') else t.base_type
+                stat = self._card_stat(t)
+                tag = {"pure": "P", "hybrid": "H"}.get(kind, "")
+                parents = hybrid_parents(t)
+                if parents:
+                    color, color2 = (self.tower_colors.get(p, (150, 150, 150)) for p in parents)
+                    glyph = parents
+            draw_bench_card(self.screen, r, glyph, name, f"T{tier}{tag}", stat, kind, color, color2,
+                            frame, selected=selected, glow=tier if effects else 0)
+            if kind == "egrem":
+                art = bench_art_rect(r).inflate(-8, -6)
+                self._draw_egrem_swirls(art.x, art.y, art.w, art.h)
+            if picked is not None and i != picked and Tower.can_merge(self.game.bench[picked], t):
+                cost = tier * 20
+                draw_bench_hint(self.screen, r, f"Merge ${cost}", self.game.gold >= cost)
 
         # Flash overlay for egrem
         if self.game.egrem_flash_bench_idx is not None and frame < self.game.egrem_flash_until:
@@ -890,6 +848,8 @@ class Renderer:
                 can_pay = self.game.gold >= cost
                 cost_col = preview_info.get("cost_color", self.TEXT) if can_pay else (220, 90, 90)
                 cost_surf = self.font_s.render(f"${cost}", True, cost_col)
+                back = cost_surf.get_rect(topleft=(mid_x - cost_surf.get_width()//2, mid_y + 18)).inflate(10, 0)
+                pygame.draw.rect(self.screen, (20, 20, 28), back, border_radius=4)
                 self.screen.blit(cost_surf, (mid_x - cost_surf.get_width()//2, mid_y + 18))
 
     def stats_toggle_rect(self):

@@ -55,7 +55,9 @@ Set `DEBUG = True` in `config.py` to write `debug.log`.
 | R / reroll button | R | Refresh the tower shop (3 gold) |
 | Click bench tower, then grid | | Place |
 | Click two same-tier bench towers | Enter | Merge preview; confirm or egrem (wrong-tier) |
-| Inspector Sell | | Sell a placed tower (the only sell click) |
+| Inspector Sell | | Sell a placed tower |
+| Click bench tower, then Sell twice | | Sell a bench tower; the second click confirms |
+| Auto-merge toggle (bench header) | | Pure same-tier merges skip confirmation |
 | 1–4 | 1–4 | Select loot-bag slot |
 | A / D, right-click, or rotate buttons | A / D | Rotate a selected path tile |
 | X or right-click | X | Cancel merge / loot / inspector |
@@ -78,7 +80,8 @@ Defaults live in `BINDINGS_CONFIG`. **Settings** (main menu or pause) remaps key
 - **5-slot tower bench**. Collective Aux Rack and Second Rack each add a bench slot on the next New Run.
 - **4-slot shared loot bag** — path tiles and upgrades compete. Wide Bag grows the bag to 5. A full bag refuses the drop and records a miss (`loot_misses`). There is no displace UI. Bag upgrades apply for free; loot tooltips show the card text, not a gold apply cost.
 - New Run seeds one Straight tile. Spare Straight seeds two. Mini-boss (every 5) and boss (every 20) open a modal 1-of-3 draft: one path tile and two unique upgrades. Pick exactly one. No skip, no reroll. Auto waits for the pick. A full bag skips the draft and records one miss. Boss upgrade rolls keep the 0.55 wildcard lean. Egrem kills still drop a tile straight into the bag. Dogleg Tile and Loop Permit add those path tiles to the reward pool.
-- Starting gold 25, lives 20. Kill and wave gold use `kill_gold_mult` / `wave_bonus_mult` (currently 0.18). Sell bench 50%; sell from grid 45%.
+- Starting gold 25, lives 20. Kill and wave gold use `kill_gold_mult` / `wave_bonus_mult` (currently 0.18). Selling from the bench or grid refunds 45% of gold invested.
+- **Auto-merge** is off by default and remembered across runs. When on, picking two matching pure towers of the same tier merges them and pays the cost. Hybrids and egrems still confirm. Without enough gold, the normal preview stays up.
 
 ### Towers
 

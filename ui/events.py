@@ -9,6 +9,12 @@ class EventHandler:
         self.renderer = renderer
         self.app = app
         self.running = True
+        self._sell_armed_at = 0
+        store = getattr(app, "display", None)
+        if store is not None:
+            game.auto_merge = bool(getattr(store, "auto_merge", False))
+
+    SELL_GUARD_MS = 300  # a double click cannot both arm and confirm a sale
 
     @property
     def layout(self):
@@ -102,6 +108,9 @@ class EventHandler:
     def _cancel_action(self):
         if draft_is_open(self.game):
             return
+        if self.game.economy.bench_sell_armed():
+            self.game.bench_sell_armed = None
+            return
         if (
             self.game.merge_preview
             or self.game.egrem_preview
@@ -152,6 +161,8 @@ class EventHandler:
     def _handle_left_click(self, mx, my, frame):
         log_debug("Left click detected", {"mouse_x": mx, "mouse_y": my}, location="events.py:_handle_left_click")
         L = self.layout
+        if not L.bench_controls()[1].collidepoint(mx, my):
+            self.game.bench_sell_armed = None
 
         if self.game.game_over:
             if self.app:
@@ -292,6 +303,21 @@ class EventHandler:
         if not self._rules().merge and not self._rules().place_towers:
             return
         L = self.layout
+        eco = self.game.economy
+        _title, sell_r, auto_r = L.bench_controls()
+        if sell_r.collidepoint(mx, my):
+            now = pygame.time.get_ticks()
+            if eco.bench_sell_armed() and now - self._sell_armed_at < self.SELL_GUARD_MS:
+                return
+            eco.press_bench_sell()
+            self._sell_armed_at = now
+            return
+        if auto_r.collidepoint(mx, my):
+            self.game.auto_merge = not getattr(self.game, "auto_merge", False)
+            store = getattr(self.app, "display", None)
+            if store is not None:
+                store.set_auto_merge(self.game.auto_merge)
+            return
         if self.game.merge_preview or self.game.egrem_preview:
             idx1, idx2 = self.game.merge_tower_1, self.game.merge_tower_2
             if idx1 is not None and idx2 is not None:
@@ -311,7 +337,13 @@ class EventHandler:
             if L.bench_card_rect(i).collidepoint(mx, my):
                 if self.game.bench[i] is not None:
                     clicked_on_bench_card = True
-                    self.game.economy.select_for_merge(i, frame)
+                    first, second = self.game.merge_tower_1, self.game.merge_tower_2
+                    if i == first and second is not None and self.game.bench[second] is not None:
+                        # Dropping the first pick keeps the second one selected.
+                        eco.cancel_merge()
+                        eco.select_for_merge(second, frame)
+                    elif eco.select_for_merge(i, frame):
+                        eco.try_auto_merge()
                 break
 
         if not clicked_on_bench_card and (

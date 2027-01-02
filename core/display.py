@@ -114,6 +114,7 @@ class DisplayStore:
         mode = defaults()
         self.fullscreen = bool(mode["fullscreen"])
         self.size = str(mode["size"])
+        self.auto_merge = False
         if path:
             self.load()
         self.apply_active()
@@ -137,6 +138,10 @@ class DisplayStore:
         self.apply_active()
         self.persist()
 
+    def set_auto_merge(self, on: bool) -> None:
+        self.auto_merge = bool(on)
+        self.persist()
+
     def reset(self) -> None:
         mode = defaults()
         self.fullscreen = bool(mode["fullscreen"])
@@ -154,6 +159,7 @@ class DisplayStore:
             return
         if not isinstance(data, dict):
             return
+        self.auto_merge = data.get("auto_merge") is True
         if "fullscreen" in data:
             self.fullscreen = bool(data.get("fullscreen"))
         if "size" in data:
@@ -167,5 +173,8 @@ class DisplayStore:
             os.makedirs(folder, exist_ok=True)
         tmp = self.path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump({"fullscreen": self.fullscreen, "size": self.size}, fh, indent=2)
+            data = {"fullscreen": self.fullscreen, "size": self.size}
+            if self.auto_merge:
+                data["auto_merge"] = True
+            json.dump(data, fh, indent=2)
         os.replace(tmp, self.path)

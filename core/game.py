@@ -130,6 +130,8 @@ class Game:
         self.egrem_flash_bench_idx = None
         self.incompatible_preview = False  # Show "Incompatible" when same-tier towers can't merge
         self.incompatible_show_until = 0   # frame when to auto-clear
+        self.auto_merge = False  # Pure merges skip confirmation when on
+        self.bench_sell_armed = None  # Bench tower waiting for a second Sell click
         self.auto_mode = False  # Auto wave toggle — chains after clear_beat
         self.show_tower_radius = False  # Side toggle. Off hides unselected radius highlights.
         self.sim_speed = 1.0  # 1x default. 1.5x matches the previous live loop.
