@@ -358,6 +358,9 @@ class Tower:
         """Apply damage; count effective HP removed and kills for per-wave stats."""
         hp_before = max(0, enemy.health)
         mark = (getattr(enemy, "debuffs", None) or {}).get("mark")
+        if getattr(self, "spec", None):
+            from core.path_traits import before_hit
+            raw_dmg = before_hit(self, enemy, raw_dmg)
         killed = enemy.take_damage(raw_dmg, attacker_tags)
         dealt = hp_before - max(0, enemy.health)
         bonus = min(dealt, getattr(enemy, "last_mark_bonus", 0)) if mark else 0
@@ -382,6 +385,9 @@ class Tower:
                     })
         if killed:
             self.kills_this_wave += 1
+            if mark or getattr(self, "spec", None):
+                from core.path_traits import on_kill
+                on_kill(self, enemy, mark, attacker_tags)
         return killed
 
     def _heat_cfg(self):
@@ -521,14 +527,15 @@ class Tower:
             path = getattr(game, "path", None)
             if not path:
                 path = next((e.path for e in enemies if getattr(e, "path", None)), None)
-            for cx, cy in self.chain_tiles(path):
+            tiles = self.chain_tiles(path)
+            focus = tower_paths.focus(self, game, tiles) if spec else None
+            for cx, cy in tiles:
                 if 0 <= cx < len(grid[0]) and 0 <= cy < len(grid):
                     for e in grid[cy][cx][:]:
                         if e.alive and not e.leaked:
                             hit.append(e)
                             if spec:
-                                killed_any |= bool(tower_paths.area_hit(
-                                    self, e, attacker_tags, entry=(cx, cy) == (adjacent_x, adjacent_y)))
+                                killed_any |= bool(tower_paths.area_hit(self, e, attacker_tags, first=e is focus))
                             elif self._damage_enemy(e, self.dmg, attacker_tags):
                                 killed_any = True
             if hit:

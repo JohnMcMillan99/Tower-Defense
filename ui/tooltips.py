@@ -137,7 +137,8 @@ def tower_tooltip_lines(tower_type: str, cost=None, tower=None) -> list[str]:
         lines[4:4] = hybrids.pair_lines(tower)
     from core.tower_paths import inspector_lines as path_lines
     if tower is not None:
-        lines[1:1] = path_lines(tower)
+        from core.path_traits import inspector_lines as trait_lines
+        lines[1:1] = path_lines(tower) + trait_lines(tower)[:1]
     if fire_type in ("Beam", "TargetBeam", "Ball", "Scan", "Overwatch"):
         mode = getattr(tower, "target_mode", "first") if tower is not None else "first"
         if tower is None and fire_type == "Overwatch":

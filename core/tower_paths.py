@@ -15,10 +15,10 @@ _PATHS = [
          "Ricochet", "Each hit chains once to a nearby enemy for half damage."),
     Path("lance", "Plasma Capacitor", "Lance", "beam", "siege",
          "170% damage. Unused shots hit the first target.", "Only 2 targets.", "Heavy enemies",
-         "Impale", "The first target takes 50% more from every Lance hit."),
+         "Impale", "The first target takes 25% more from every Lance hit."),
     Path("arc", "Plasma Capacitor", "Arc", "bolt", "guard",
-         "Each hit jumps to one nearby enemy for 70%.", "2 less range.", "Bends in the path",
-         "Static Field", "Jumps hit for full damage and stun."),
+         "Each hit jumps to one nearby enemy for 50%.", "2 less range.", "Bends in the path",
+         "Static Field", "Jumps hit for 75% and stun."),
     # Neural
     Path("overload", "Neural Processor", "Overload", "up", "siege",
          "Ramp reaches 5x.", "Ramp takes 8s.", "Heavy enemies, long straights",
@@ -31,8 +31,8 @@ _PATHS = [
          "Quarantine", "Full ramp on every Assimilator. Kills knock 50% soak off others on that tower."),
     # Thermal
     Path("blowtorch", "Thermal Regulator", "Blowtorch", "beam", "siege",
-         "250% damage, and 350% to the first enemy in line.", "4 less range.", "Heavy enemies up close",
-         "White Heat", "Each hit on the same first enemy adds 15%, up to +150%."),
+         "The first enemy in line takes 250% damage.", "4 less range.", "Heavy enemies up close",
+         "White Heat", "Each hit on the same first enemy adds 10%, up to +100%."),
     Path("fan", "Thermal Regulator", "Fan", "range", "swarm",
          "Fires three parallel lines.", "70% damage and 3 less range.", "Wide bends and crowds",
          "Firestorm", "Five parallel lines and only 1 less range."),
@@ -41,10 +41,10 @@ _PATHS = [
          "Backdraft", "Latched Assimilators take 2.5x and lose soak progress."),
     # Router
     Path("overclock", "Signal Router", "Overclock", "up", "siege",
-         "220% damage.", "Chain reaches 3 fewer tiles each way.", "A tight kill zone",
-         "Surge Point", "Enemies on the aimed tile take double."),
+         "The toughest enemy in the chain takes 250% damage.", "Chain reaches 3 fewer tiles each way.", "A tight kill zone",
+         "Surge Point", "The toughest enemy takes 350% instead."),
     Path("broadcast", "Signal Router", "Broadcast", "scan", "swarm",
-         "Chain reaches 5 more tiles each way.", "75% damage.", "Long, winding paths",
+         "Chain reaches 5 more tiles each way.", "85% damage.", "Long, winding paths",
          "Full Mesh", "Chain reaches 8 more tiles and damage returns to 100%."),
     Path("choke", "Signal Router", "Choke", "clock", "guard",
          "Slows 35%. Latched Assimilators take 2.5x.", "80% damage.", "Guarding towers beside the path",
@@ -77,7 +77,7 @@ for _p in _PATHS:
     LINES.setdefault(_p.line, []).append(_p.id)
 
 JUMP_REACH = 3
-JUMP_SHARE = {"arc": 0.7, "scatter": 0.5}
+JUMP_SHARE = {"arc": 0.5, "scatter": 0.5}
 
 
 def eligible(tower):
@@ -168,8 +168,8 @@ def restore(tower, spec, choice):
 
 # ---------- stats ----------
 
-_DMG = {"scatter": 0.6, "lance": 1.7, "blowtorch": 2.5, "fan": 0.7, "firewall": 0.75,
-        "overclock": 2.2, "broadcast": 0.75, "choke": 0.8}
+_DMG = {"scatter": 0.6, "lance": 1.7, "fan": 0.7, "firewall": 0.75,
+        "broadcast": 0.85, "choke": 0.8}
 _RANGE = {"arc": -2, "blowtorch": -4, "fan": -3}
 
 
@@ -324,7 +324,7 @@ def fire_plasma(tower, frame, game, tags):
     killed = False
     if p == "lance":
         first = targets[0]
-        boost = 1.5 if top else 1.0
+        boost = 1.25 if top else 1.0
         shots = [(first, boost)] * (count - len(targets) + 1) + [(t, 1.0) for t in targets[1:]]
         for t, m in shots:
             if t.alive:
@@ -333,7 +333,7 @@ def fire_plasma(tower, frame, game, tags):
         for t in targets:
             killed |= bool(hit(tower, t, tower.dmg, tags))
         if p == "arc" or top:
-            share = 1.0 if p == "arc" and top else JUMP_SHARE[p]
+            share = 0.75 if p == "arc" and top else JUMP_SHARE[p]
             struck = list(targets)
             for spot in list(spots):
                 jump = nearby(game, spot, JUMP_REACH, struck)[:1]
@@ -365,9 +365,10 @@ def beam_priority(tower, nearby_enemies):
     return pick_target(stuck, tower.target_mode) if stuck else None
 
 
-def beam_start(tower, frame):
+def beam_start(tower, frame, target=None):
     """Ramp start frame for a new lock."""
-    carry = state(tower).pop("carry", 0)
+    from core.path_traits import headstart
+    carry = state(tower).pop("carry", 0) + headstart(tower, target, ramp(tower)[0])
     return frame - carry
 
 
@@ -409,22 +410,32 @@ def line_tiles(tower, width, height, origin=None):
     return out
 
 
-def area_hit(tower, enemy, tags, first=False, entry=False):
+def focus(tower, game, tiles):
+    """The enemy an Overclock chain concentrates on."""
+    if pid(tower) != "overclock":
+        return None
+    grid = game.enemy_grid
+    seen = [e for x, y in tiles if 0 <= x < len(grid[0]) and 0 <= y < len(grid)
+            for e in grid[y][x] if e.alive and not e.leaked]
+    return max(seen, key=lambda e: e.max_health, default=None)
+
+
+def area_hit(tower, enemy, tags, first=False):
     """One hit from a path line or chain."""
     p, top = pid(tower), capped(tower)
     mult = 1.0
     stuck = latched(enemy)
     if p == "blowtorch" and first:
-        mult = 1.4
+        mult = 2.5
         if top:
             s = state(tower)
             n = s.get("n", 0) + 1 if s.get("on") is enemy else 0
             s["on"], s["n"] = enemy, n
-            mult *= 1 + min(1.5, 0.15 * n)
+            mult *= 1 + min(1.0, 0.10 * n)
     elif p == "firewall" and top and stuck:
         mult = 2.5
-    elif p == "overclock" and top and entry:
-        mult = 2.0
+    elif p == "overclock" and first:
+        mult = 3.5 if top else 2.5
     elif p == "choke" and stuck:
         mult = 2.5
     killed = hit(tower, enemy, tower.dmg * mult, tags)
@@ -475,6 +486,8 @@ def scan_mode(tower, enemies):
 
 
 def after_mark(tower, enemy, profile):
+    from core.path_traits import on_mark
+    on_mark(tower, enemy)
     if pid(tower) == "warden" and capped(tower) and is_assim(enemy):
         if latched(enemy):
             enemy.debuffs.pop("jam", None)

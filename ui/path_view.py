@@ -1,7 +1,7 @@
 """T4 path choice menu and path labels."""
 import pygame
 
-from core import tower_paths
+from core import path_traits, tower_paths
 from ui import chrome, kit, menus, reward_card
 from ui.flex import row
 from ui.tower_art import draw_tower_art
@@ -12,13 +12,16 @@ ICONS = {"stun": "filter_2", "beam": "block_2", "bolt": "charge_2", "up": "switc
          "shield": "block_1", "range": "charge_1", "scan": "scan_1", "clock": "resist_2", "scope": "filter_1"}
 
 
+COLORS = {"siege": (255, 150, 80), "swarm": (200, 140, 255), "guard": (100, 200, 255)}
+
+
 def accent(path):
-    return ACCENT
+    return COLORS[path.trait]
 
 
 def panel_rect(L):
     w = min(900, max(360, L.WIDTH - 80))
-    h = min(500, max(300, L.HEIGHT - 40))
+    h = min(620, max(300, L.HEIGHT - 40))
     return pygame.Rect((L.WIDTH - w) // 2, (L.HEIGHT - h) // 2, w, h)
 
 
@@ -66,7 +69,7 @@ def _card(r, rect, i, path, tower, top, hover):
 
     w, cx = rect.w - 28, rect.centerx
     foot = footer_height()
-    art_h = max(36, min(90, rect.h - 250 - foot))
+    art_h = max(36, min(90, rect.h - 215 - foot))
     art = chrome.draw_textured(surf, (rect.x + 12, rect.y + 40, rect.w - 24, art_h), strength=70)
     side = max(16, min(56, art_h - 12))
     draw_tower_art(surf, tower, pygame.Rect(cx - side - 10, art.centery - side // 2, side, side), r.tower_colors,
@@ -86,16 +89,63 @@ def _card(r, rect, i, path, tower, top, hover):
 
 
 def header(path):
-    return "PATH"
+    return path_traits.TRAITS[path.trait][0].upper()
 
 
 def footer_height():
-    return 44
+    return 128
 
 
 def footer(r, rect, path, tower, h):
-    kit.text(r.screen, f"Best for: {path.use}", (rect.centerx, rect.bottom - 24), 13, kit.MUTED, anchor="center",
+    surf, edge = r.screen, accent(path)
+    kit.text(surf, f"Best for: {path.use}", (rect.centerx, rect.bottom - h - 8), 13, kit.MUTED, anchor="midbottom",
              max_w=rect.w - 24)
+    box = kit.box(surf, (rect.x + 10, rect.bottom - h, rect.w - 20, h - 10), kit.WELL, chrome.mix(edge, kit.WELL, 0.5),
+                  1, 6)
+    kit.text(surf, path_traits.status(r.game, path.trait, 1), (box.centerx, box.y + 8), 14, edge, True, "midtop",
+             max_w=box.w - 12)
+    kit.para(surf, path_traits.TRAITS[path.trait][1], (box.centerx, box.y + 28), box.w - 16, 12, (204, 212, 207),
+             center=True, lh=16, max_lines=5)
+
+
+def tracker_rect(r):
+    """Trait tracker under the damage dock, or in the board's bottom-left corner."""
+    L, rows = r.layout, path_traits.shown(r.game)
+    if not rows:
+        return None
+    h = 34 + 20 * len(rows)
+    dock = L.stats_dock_rect()
+    if L.dock_w and dock.bottom + h + 8 <= L.HEIGHT:
+        return pygame.Rect(dock.x + 4, dock.bottom + 6, dock.w - 8, h)
+    area = L.board_area()
+    return pygame.Rect(area.x + 8, area.bottom - h - 8, 190, h)
+
+
+def draw_tracker(r):
+    rect = tracker_rect(r)
+    if rect is None:
+        return None
+    kit.box(r.screen, rect, (10, 13, 12), chrome.STEEL_HI, 2)
+    kit.text(r.screen, "TRAITS", (rect.x + 10, rect.y + 7), 13, kit.TEXT, True)
+    y = rect.y + 28
+    for k, n in path_traits.shown(r.game):
+        on = n >= path_traits.PAIR
+        color = COLORS[k] if on else kit.MUTED
+        kit.text(r.screen, path_traits.TRAITS[k][0], (rect.x + 10, y), 14, color, on)
+        kit.text(r.screen, f"{n}/{path_traits.PAIR}" + ("  ON" if on else ""), (rect.right - 10, y), 14, color, on,
+                 "topright")
+        y += 20
+    return rect
+
+
+def tracker_tooltip(r, pos):
+    rect = tracker_rect(r)
+    if rect is None or not rect.collidepoint(pos):
+        return None
+    lines = ["Traits"]
+    for k, _n in path_traits.shown(r.game):
+        lines += [path_traits.status(r.game, k), path_traits.TRAITS[k][1]]
+    return lines
 
 
 def draw_board_labels(r):
@@ -127,4 +177,6 @@ def inspector_entries(t):
         return []
     lines = tower_paths.inspector_lines(t)
     cap = kit.GOLD if tower_paths.capped(t) else kit.MUTED
-    return [(lines[0], accent(path), None), (lines[1], kit.TEXT, None), (lines[2], cap, None)]
+    head, desc = path_traits.inspector_lines(t)
+    return [(lines[0], accent(path), None), (lines[1], kit.TEXT, None), (lines[2], cap, None),
+            (head, accent(path), None), (desc, kit.MUTED, None)]

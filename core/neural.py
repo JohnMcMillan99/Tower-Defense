@@ -104,7 +104,7 @@ def fire(tower, frame, game, tags):
         target = forced if forced is not None else pick_target(nearby, tower.target_mode)
         if target is None:
             return None
-        start = tower_paths.beam_start(tower, frame) if spec else frame
+        start = tower_paths.beam_start(tower, frame, target) if spec else frame
         lock = tower.beam_lock = {"target": target, "start": start, "away": None, "mode": tower.target_mode}
     lock["away"] = None
     target = lock["target"]

@@ -302,6 +302,7 @@ class Renderer:
         self._draw_hybrid_ghost()
         hybrid_view.draw_merge(self)
         self._draw_stats_dock()
+        path_view.draw_tracker(self)
         self._draw_wave_bonus(frame)
         self._draw_milestone_draft()
         path_view.draw_menu(self)
@@ -315,6 +316,9 @@ class Renderer:
         L = self.layout
         if tower_paths.is_open(self.game):
             return []
+        traits = path_view.tracker_tooltip(self, (mx, my))
+        if traits:
+            return traits
         for i in range(5):
             card = self.game.shop[i] if i < len(self.game.shop) else None
             if card and L.shop_card_rect(i).collidepoint(mx, my):

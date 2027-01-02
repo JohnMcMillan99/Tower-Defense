@@ -153,6 +153,8 @@ class Assimilator(Enemy):
         game = getattr(self, "game", None)
         if game is not None:
             solo *= float(combat_hooks_from_game(game).get("fill_per_frame_mult", 1.0))
+            from core.path_traits import soak_mult
+            solo *= soak_mult(game, self.latch_target)
         if self.stack_count <= 1:
             return solo
         stack = 2.0 if self.stack_count <= 2 else 5.0 if self.stack_count <= 6 else 10.0

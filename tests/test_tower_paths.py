@@ -191,13 +191,13 @@ def test_arc(game):
         foe(game, 2 + t.range)
     far = foe(game, 4 + t.range)
     fire(game, t)
-    assert lost(far) == int(t.dmg * 0.7)
+    assert lost(far) == int(t.dmg * 0.5)
     t = arena(game, "arc", 5)
     for _ in range(3):
         foe(game, 2 + t.range)
     far = foe(game, 4 + t.range)
     fire(game, t)
-    assert lost(far) == t.dmg and "stun" in far.debuffs
+    assert lost(far) == int(t.dmg * 0.75) and "stun" in far.debuffs
 
 
 def test_neural_paths(game):
@@ -230,7 +230,7 @@ def test_thermal_and_router_paths(game):
     t = arena(game, "blowtorch")
     a, b = foe(game, 3), foe(game, 4)
     fire(game, t)
-    assert lost(a) == int(t.dmg * 1.4) and lost(b) == t.dmg
+    assert lost(a) == int(t.dmg * 2.5) and lost(b) == t.dmg
     t = arena(game, "fan")
     side = foe(game, 4, 6)
     fire(game, t)
@@ -243,7 +243,7 @@ def test_thermal_and_router_paths(game):
     assert t.chain_reach() == pure(R, 5).chain_reach() - 3
     a = foe(game, 5)
     fire(game, t)
-    assert lost(a) == t.dmg * 2
+    assert lost(a) == int(t.dmg * 3.5)
     assert pure(R, 4, "broadcast").chain_reach() == pure(R).chain_reach() + 5
     t = arena(game, "choke")
     a = foe(game, 5)
