@@ -215,6 +215,12 @@ def fit_bench_name(text, w, h):
     width = max(1, w - 10)
     words = str(text).split()
     base = _bench_geometry(w, h)[0]
+    if "\n" in str(text):  # fixed rows, shrunk together until the widest fits
+        rows = str(text).split("\n")
+        for size in range(base, 5, -1):
+            if all(_font(size).size(r)[0] <= width for r in rows):
+                return size, rows
+        return 6, rows
     for size in range(base, MIN_FONT - 1, -1):
         font = _font(size)
         lines = _greedy(font, words, width)

@@ -147,7 +147,7 @@ def test_dev_tools():
     cat = DevCatalog()
     cat.ensure()
     assert {("start_mult",), ("cap_mult",), ("ramp_frames",), ("grace_frames",)} <= {lf.path for lf in cat.leaves("ramp")}
-    assert len(cat.leaves("tower_range")) == 42 and len(cat.leaves("tier_damage")) == 30
+    assert len(cat.leaves("tower_range")) == 42 and len(cat.leaves("tier_damage")) == 18
     try:
         cat.set("ramp", ("cap_mult",), 5.0)
         cat.set("tower_range", ("neural", "t0"), 6)

@@ -127,6 +127,9 @@ class PlayBot:
         if game.game_over:
             return
         self._pick_milestone_draft(game)
+        from core import tower_paths
+        while tower_paths.choose(game, 0):
+            pass
         if self.strategy == "idle":
             return
         self._spend_loot(game)
@@ -226,6 +229,9 @@ class PlayBot:
                 return
             if eco.confirm_merge():
                 self.merges += 1
+                from core import tower_paths
+                if tower_paths.is_open(game):
+                    tower_paths.choose(game, self.merges % len(tower_paths.options(game)))
             else:
                 eco.cancel_merge()
                 return

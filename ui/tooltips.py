@@ -84,6 +84,8 @@ def listed_range(tower=None, tower_type=None, rng=None, fire_type=None):
     if fire_type == "Overwatch" or (rng is not None and rng >= 90):
         return "Glbl"
     if fire_type == "Track" or tower_type == "Signal Router":
+        if getattr(tower, "spec", None):
+            return str(tower.chain_reach())
         from core.scanner import chain_reach
         return str(chain_reach(getattr(tower, "merge_generation", 0)))
     if tower is None and fire_type in ("TargetBeam", "Ball", "DirectionalBeam"):
@@ -117,17 +119,26 @@ def tower_tooltip_lines(tower_type: str, cost=None, tower=None) -> list[str]:
     ]
     if fire_type == "Scan":
         from core.scanner import effect_names, next_unlock, scanner_profile, summary_line, timing_line
-        p = scanner_profile(getattr(tower, "merge_generation", 0), getattr(tower, "upgrades", ()))
+        from core.scanner import tower_profile as scan_profile
+        p = scan_profile(tower) if tower is not None else scanner_profile(0)
         lines[3:] = [f"{summary_line(p)}   Range {p['range']}", timing_line(p), *effect_names(p)]
         if next_unlock(p["tier"]):
             lines.append(next_unlock(p["tier"]))
     if fire_type in ("Beam", "TargetBeam"):
         from core.neural import ramp_line
-        lines.append(ramp_line())
+        lines.append(ramp_line(tower))
     if fire_type == "Overwatch":
         from core.sniper import default_mode, sniper_profile, timing_line
-        p = sniper_profile(tower_type, getattr(tower, "merge_generation", 0), getattr(tower, "upgrades", ()))
+        from core.sniper import tower_profile as snipe_profile
+        p = snipe_profile(tower) if tower is not None else sniper_profile(tower_type, 0)
         lines[3:] = [f"DMG {p['dmg']}   Range Glbl", timing_line(p)]
+    from core import hybrids
+    if tower is not None and hybrids.is_scaled(tower):
+        lines[4:4] = hybrids.pair_lines(tower)
+    from core.tower_paths import inspector_lines as path_lines
+    if tower is not None:
+        from core.path_traits import inspector_lines as trait_lines
+        lines[1:1] = path_lines(tower) + trait_lines(tower)[:1]
     if fire_type in ("Beam", "TargetBeam", "Ball", "Scan", "Overwatch"):
         mode = getattr(tower, "target_mode", "first") if tower is not None else "first"
         if tower is None and fire_type == "Overwatch":
@@ -181,8 +192,8 @@ def damage_row_tooltip_lines(row, live) -> list[str]:
         f"T{t.merge_generation} Purity:{purity} ${t.gold_invested}",
     ]
     if t.fire_type == "Scan":
-        from core.scanner import scanner_profile, summary_line, timing_line
-        p = scanner_profile(t.merge_generation, t.upgrades)
+        from core.scanner import summary_line, timing_line, tower_profile
+        p = tower_profile(t)
         lines[1] = f"{when}: {row['damage']} bonus dmg ({row['share'] * 100:.0f}%)"
         lines[2] = f"{row['dps']:.1f} bonus DPS from marks"
         lines[4:6] = [summary_line(p), f"{timing_line(p)} · R:{p['range']}"]
@@ -194,6 +205,9 @@ def damage_row_tooltip_lines(row, live) -> list[str]:
     elif t.fire_rate > 0 and t.fire_type not in ("Radius", "Spawner", "Beam", "TargetBeam"):
         from core.sim_clock import SIM_FPS
         lines.append(f"Paper DPS~{t.dmg * SIM_FPS / t.fire_rate:.1f}")
+    from core.tower_paths import of
+    if of(t):
+        lines.insert(1, f"Path: {of(t).name}")
     for uid in t.upgrades:
         lines.append(f"+ {UPGRADE_DEFS.get(uid, {}).get('name', uid)}")
     return lines

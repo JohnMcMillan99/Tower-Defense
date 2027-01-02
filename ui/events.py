@@ -2,6 +2,8 @@ import math
 import pygame
 from config import log_debug, play_rules, HUD_CONFIG
 from core.milestone_draft import draft_is_open
+from core import tower_paths
+from ui import path_view
 
 
 class EventHandler:
@@ -55,6 +57,12 @@ class EventHandler:
         action = self._bindings().action_for_key(event.key)
         if action == "pause" and self.app:
             self.app.toggle_pause()
+        elif tower_paths.is_open(self.game):
+            if action and action.startswith("loot_"):
+                try:
+                    tower_paths.choose(self.game, int(action.split("_", 1)[1]) - 1)
+                except ValueError:
+                    return
         elif action == "confirm":
             self._confirm_action()
         elif action == "cancel":
@@ -144,6 +152,11 @@ class EventHandler:
     def _handle_mousebuttondown(self, event, frame):
         mx, my = event.pos
         L = self.layout
+        if tower_paths.is_open(self.game) and not self.game.game_over:
+            idx = path_view.card_at(L, self.game, (mx, my)) if event.button == 1 else None
+            if idx is not None:
+                tower_paths.choose(self.game, idx)
+            return
         if event.button == 3:
             if draft_is_open(self.game):
                 return

@@ -153,13 +153,17 @@ class Assimilator(Enemy):
         game = getattr(self, "game", None)
         if game is not None:
             solo *= float(combat_hooks_from_game(game).get("fill_per_frame_mult", 1.0))
+            from core.path_traits import soak_mult
+            solo *= soak_mult(game, self.latch_target)
         if self.stack_count <= 1:
             return solo
-        if self.stack_count <= 2:
-            return solo * 2.0
-        if self.stack_count <= 6:
-            return solo * 5.0
-        return solo * 10.0
+        stack = 2.0 if self.stack_count <= 2 else 5.0 if self.stack_count <= 6 else 10.0
+        if self.latch_target_type == 'tower' and self.latch_target:
+            from core.hybrids import stack_cap
+            cap = stack_cap(self._get_tower_at(*self.latch_target))
+            if cap is not None:
+                stack = min(stack, cap)
+        return solo * stack
 
     def _is_target_valid(self, wall_manager):
         """Check if current latch target is still valid."""

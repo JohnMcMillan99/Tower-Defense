@@ -71,7 +71,7 @@ class Enemy:
         return False
 
     def tick_mark(self):
-        if self.jam_immune_frames > 0 or "mark" in self.debuffs:
+        if self.jam_immune_frames > 0 or "mark" in self.debuffs or "jam" in self.debuffs:
             from core.scanner import tick_mark
             tick_mark(self)
 
@@ -173,6 +173,18 @@ class Enemy:
         if not self.resistances or not attacker_tags:
             return 1.0
         mult = 1.0
+        if "hybrid" in attacker_tags:
+            # Hybrid resistance once, plus only the strongest parent lineage resistance.
+            from core.strategy_analyzer import lineage_tag_map
+            lineages = set(lineage_tag_map().values())
+            worst = 1.0
+            for tag in set(attacker_tags):
+                if tag in self.resistances:
+                    if tag in lineages:
+                        worst = min(worst, self.resistances[tag])
+                    else:
+                        mult *= self.resistances[tag]
+            return mult * worst
         for tag in attacker_tags:
             if tag in self.resistances:
                 mult *= self.resistances[tag]

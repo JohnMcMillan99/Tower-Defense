@@ -38,7 +38,3 @@ resistance_tables:
     max_speed_boost: 0.4
     applies_to_tags:
       - hybrid
-      - neural_plasma
-      - thermal_signal
-      - quantum_plasma
-      - neural_quantum

@@ -113,8 +113,10 @@ def infer_bounds(path: Path, value) -> Tuple[float, float, float]:
     if key in ("strip_share", "hybrid_share", "kill_refund"):
         return 0.0, 1.0, 0.05
     if len(path) > 1 and path[-2] in ("neural", "plasma", "thermal", "router_chain", "router", "cortex",
-                                      "thermal_plasma", "thermal_router", "neural_field"):
+                                      "thermal_plasma", "thermal_router"):
         return (0.0, 12.0, 0.05) if isinstance(value, float) else (0, 20, 1)
+    if len(path) > 1 and path[-2] in ("exposed", "safe"):
+        return 0.0, 4.0, 0.05
     if len(path) > 1 and path[-2] == "shot_dmg":
         return 0, int(value) * 4, max(10, int(value) // 50)
     if isinstance(value, float):
@@ -378,6 +380,7 @@ def _build_tables() -> List[Table]:
         Table("ramp", "Neural ramp", "Beam multiplier from start to cap, ramp time, and grace. 40 frames = 1s.", cfg.RAMP_CONFIG),
         Table("tower_range", "Tower range", "Range per tier before upgrades. router_chain is reach each way.", cfg.RANGE_CONFIG),
         Table("tier_damage", "Tier damage", "Damage multiplier per tier, after merge bonuses.", cfg.TIER_DAMAGE_CONFIG),
+        Table("hybrids", "Hybrids", "Share of parent damage from T2, beside the path (exposed) or away (safe), and the latch stack cap.", cfg.HYBRID_CONFIG),
         Table("scanner", "Scanner", "Interlink Scanner pulse, mark, unlock tiers, and slow. 40 frames = 1s.", cfg.SCANNER_CONFIG),
         Table("sniper", "Quantum sniper", "Quantum cooldown, damage per shot, hybrid volley, and kill refund. 40 frames = 1s.", cfg.SNIPER_CONFIG),
         Table("heat", "Heat", "Shot heat, cooling, overheat, and heatsink aura.", cfg.HEAT_CONFIG),

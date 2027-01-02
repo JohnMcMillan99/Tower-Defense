@@ -579,6 +579,8 @@ class Game:
                 else:
                     self.grid[gy + dy][gx + dx] = 'X'  # expanded non-path
 
+        from core.hybrids import refresh_all
+        refresh_all(self)
         self.augment_manager.on_tile_placed()
         self.augment_manager.try_add_corruption(self)
         tile_placement_log("place_map_tile_DONE")

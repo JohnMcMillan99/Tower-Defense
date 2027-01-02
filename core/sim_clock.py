@@ -35,7 +35,8 @@ def tick_app(app, clock: SimClock) -> int:
     """Run the simulation steps owed for one display frame. Returns the sim frame."""
     game = app.game
     rules = app.rules() if game is not None else None
-    if game is not None and rules is not None and rules.sim_tick and not game.game_over:
+    from core.tower_paths import is_open
+    if game is not None and rules is not None and rules.sim_tick and not game.game_over and not is_open(game):
         speed = float(getattr(game, "sim_speed", DEFAULT_SIM_SPEED) or DEFAULT_SIM_SPEED)
         start = clock.frame
         for i in range(clock.advance(speed)):

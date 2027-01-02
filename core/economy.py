@@ -574,6 +574,9 @@ class EconomyManager:
     def confirm_merge(self):
         if not self._rules().merge:
             return False
+        from core.tower_paths import is_open
+        if is_open(self.game):
+            return False
         if None in (self.game.merge_tower_1, self.game.merge_tower_2, self.game.merge_preview):
             return False
         idx1, idx2 = sorted([self.game.merge_tower_1, self.game.merge_tower_2])
@@ -588,6 +591,7 @@ class EconomyManager:
         self.reset_egrem_consecutive()
         self._bind_tower(self.game.merge_preview)
         self.game.merge_preview.gold_invested = (t1.gold_invested if t1 else 0) + (t2.gold_invested if t2 else 0) + cost
+        self.game.merge_preview.spec_choice = list(getattr(self.game.merge_preview, "spec_options", None) or [])
 
         self.game.bench[idx1] = None
         self.game.bench[idx2] = None
@@ -634,6 +638,9 @@ class EconomyManager:
         """True when a tower may be placed on this cell right now."""
         if not self._rules().place_towers:
             return False
+        from core.tower_paths import is_open
+        if is_open(self.game):
+            return False
         if not (0 <= gx < self.game.width and 0 <= gy < self.game.height):
             return False
         return self.game.grid[gy][gx] == '.'
@@ -649,6 +656,8 @@ class EconomyManager:
         tower.y = gy
         self.game.towers.append(tower)
         self.game.grid[gy][gx] = tower.base_type[0]
+        from core.hybrids import refresh
+        refresh(tower)
         if tower.base_type == "Nanite Swarm" and getattr(self.game, "wave_active", False):
             from core.swarm_spawn import refill_swarm
             refill_swarm(tower, getattr(self.game, "round_num", 1))
@@ -732,6 +741,10 @@ class EconomyManager:
             u = UPGRADE_DEFS[uid]
             if any(s in effective for s in u.get("synergizes_with", [])):
                 synergy.append(uid)
+        from core import hybrids
+        if hybrids.is_hybrid(tower):
+            synergy = [k for k in UPGRADE_DEFS if not k.startswith("wild") and k not in already
+                       and hybrids.accepts_upgrade(tower, k)]
         wildcard = [k for k in UPGRADE_DEFS if k.startswith("wild") and k not in already]
         from core.sniper import blocks_upgrade
         wildcard = [k for k in wildcard if not blocks_upgrade(tower, k)]
@@ -766,6 +779,9 @@ class EconomyManager:
             if blocks_upgrade(tower, upgrade_id):
                 return False
             return getattr(tower, "fire_type", None) != "Scan"  # damage and cooling do nothing here
+        from core import hybrids
+        if hybrids.is_hybrid(tower):
+            return hybrids.accepts_upgrade(tower, upgrade_id)
         needed = (tags | set(u.get("synergizes_with") or [])) - {"wildcard"}
         tower_traits = set(tower.get_traits())
         return bool(needed and needed & tower_traits)

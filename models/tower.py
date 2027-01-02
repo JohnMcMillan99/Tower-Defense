@@ -72,6 +72,9 @@ class Tower:
         self.sniper_locks = []      # targets Strong mode keeps
         self.sniper_hits = []       # (enemy, tile) of the last volley, for drawing
         self.sniper_gap = 0
+        self.spec = None            # T4 path id (core/tower_paths.py)
+        self.spec_choice = []       # path ids still to choose from
+        self.spec_state = {}
 
         # Egrem spawning state (only set for Egrem towers)
         self.egrem_source_types = []  # List of base_type strings that created this egrem
@@ -111,9 +114,6 @@ class Tower:
                     base_traits.append("apex")
             elif purity < 100:
                 base_traits.append("hybrid")
-                combo = self._get_hybrid_combo_tag()
-                if combo:
-                    base_traits.append(combo)
         for tag in self._lineage_tags():
             if tag not in base_traits:
                 base_traits.append(tag)
@@ -131,17 +131,6 @@ class Tower:
             if tag and tag not in out:
                 out.append(tag)
         return out
-
-    def _get_hybrid_combo_tag(self):
-        """Derive hybrid combo tag from parent types (e.g. 'neural_plasma')."""
-        if not self.parents:
-            return None
-        unique_types = sorted(set(self.parents))
-        if len(unique_types) >= 2:
-            slugs = sorted([_type_to_slug(t) for t in unique_types[:2]])
-            short = [s.split("_")[0] for s in slugs]
-            return "_".join(short)
-        return None
 
     def get_effective_traits(self):
         traits = set(self.get_traits())
@@ -191,14 +180,6 @@ class Tower:
         else:
             hybrid_b = bonuses.get("hybrid", {})
             self.dmg = int(self.dmg * hybrid_b.get("dmg_mult", 1.0))
-            combo_tag = self._get_hybrid_combo_tag()
-            if combo_tag:
-                combo_b = bonuses.get(combo_tag, {})
-                self.dmg = int(self.dmg * combo_b.get("dmg_mult", 1.0))
-                self.range += combo_b.get("range_bonus", 0)
-                fr = combo_b.get("fire_rate_mult", 1.0)
-                if fr != 1.0:
-                    self.fire_rate = max(1, int(self.fire_rate / fr))
 
     def get_display_name(self):
         """Return the display name based on purity and merge generation."""
@@ -230,8 +211,8 @@ class Tower:
         boost = 1.0 + merge_level * 0.3
         if self.fire_type == "Scan":
             # Fixed pulse and its own ladder: no merge, upgrade, or synergy stat bonuses.
-            from core.scanner import scanner_profile
-            profile = scanner_profile(merge_level, self.upgrades)
+            from core.scanner import tower_profile
+            profile = tower_profile(self)
             self.dmg, self.range, self.fire_rate = 0, profile["range"], profile["pulse"]
             return
 
@@ -239,13 +220,25 @@ class Tower:
         self.range = base["range"] + merge_level
         self.fire_rate = max(1, int(base["fire_rate"] / boost) or 1)
 
+        from core import hybrids
+        self.hybrid_dmg = None
         if self.fire_type == "Overwatch":
-            from core.sniper import tower_profile
+            from core.sniper import sniper_profile, tower_profile
             profile = tower_profile(self)
             self.dmg, self.range, self.fire_rate = profile["dmg"], 99, profile["cooldown"]
+            if hybrids.is_scaled(self):
+                safe = sniper_profile(self.base_type, merge_level, self.upgrades,
+                                      base=hybrids.ladder(self.base_type, merge_level, False)[0])["dmg"]
+                self._pick_hybrid_dmg((self.dmg, safe))
             return
 
-        self._apply_lineage_bonuses()
+        scaled = hybrids.is_scaled(self)
+        if scaled:
+            self.dmg, self.fire_rate = hybrids.ladder(self.base_type, merge_level)
+        elif self.base_type in hybrids.T1_STATS and merge_level == 1:
+            self.dmg, self.fire_rate = hybrids.T1_STATS[self.base_type]
+        else:
+            self._apply_lineage_bonuses()
 
         from core.neural import tier_damage, tier_range
         self.dmg = tier_damage(self.base_type, merge_level, self.dmg)
@@ -253,9 +246,13 @@ class Tower:
         if table_range is not None:
             self.range = table_range
 
+        self.dmg = self._upgraded_dmg(self.dmg)
+        if scaled:
+            safe = self._upgraded_dmg(hybrids.ladder(self.base_type, merge_level, False)[0])
+            self._pick_hybrid_dmg((self.dmg, safe))
+
         for uid in self.upgrades:
             u = UPGRADE_DEFS.get(uid, {})
-            self.dmg = max(1, int(self.dmg * (1 + u.get("dmg_mult", 0))))
             self.range = max(1, self.range + u.get("range_bonus", 0))
             fr_mult = float(u.get("fire_rate_mult", 0) or 0)
             if fr_mult:
@@ -267,11 +264,25 @@ class Tower:
                 self.dmg = int(self.dmg * 1.10)
                 self.range += 1
         self.range = max(0, int(self.range))
+        if getattr(self, "spec", None):
+            from core.tower_paths import apply_stats
+            apply_stats(self)
         # Track hits only the aimed adjacent tile. Listed range matches that reach.
         if self.fire_type == "Track":
             from config import TOWER_CONFIG
             self.range = 1
             self.dmg = max(1, int(round(self.dmg * float(TOWER_CONFIG.get("router_chain_dmg_mult", 1.0)))))
+
+    def _upgraded_dmg(self, dmg):
+        for uid in self.upgrades:
+            dmg = max(1, int(dmg * (1 + UPGRADE_DEFS.get(uid, {}).get("dmg_mult", 0))))
+        return dmg
+
+    def _pick_hybrid_dmg(self, pair):
+        """Off the board a hybrid shows its full, exposed damage."""
+        from core.hybrids import placed_state
+        self.hybrid_dmg = pair
+        self.dmg = pair[1] if placed_state(self) is False else pair[0]
 
     def get_merge_tier(self):
         return self.merge_generation
@@ -317,6 +328,8 @@ class Tower:
             new_tower.upgrades = [u for u in combined if u != COOLING][: new_tower.UPGRADE_CAPACITY]
         new_tower.track_direction = getattr(tower1, "track_direction", 0)
         new_tower._calculate_stats()
+        from core.tower_paths import inherit
+        new_tower.spec_options = inherit(new_tower, tower1, tower2)
         return new_tower
 
     @staticmethod
@@ -345,6 +358,9 @@ class Tower:
         """Apply damage; count effective HP removed and kills for per-wave stats."""
         hp_before = max(0, enemy.health)
         mark = (getattr(enemy, "debuffs", None) or {}).get("mark")
+        if getattr(self, "spec", None):
+            from core.path_traits import before_hit
+            raw_dmg = before_hit(self, enemy, raw_dmg)
         killed = enemy.take_damage(raw_dmg, attacker_tags)
         dealt = hp_before - max(0, enemy.health)
         bonus = min(dealt, getattr(enemy, "last_mark_bonus", 0)) if mark else 0
@@ -369,6 +385,9 @@ class Tower:
                     })
         if killed:
             self.kills_this_wave += 1
+            if mark or getattr(self, "spec", None):
+                from core.path_traits import on_kill
+                on_kill(self, enemy, mark, attacker_tags)
         return killed
 
     def _heat_cfg(self):
@@ -439,6 +458,10 @@ class Tower:
             return None
 
         attacker_tags = self.get_effective_traits() if hasattr(self, "get_effective_traits") else self.get_traits()
+        spec = None
+        if getattr(self, "spec", None):
+            from core import tower_paths
+            spec = tower_paths.pid(self)
 
         if self.fire_type == "Spawner":
             remaining = int(getattr(self, "egrem_spawn_budget", 0) or 0) - int(getattr(self, "egrem_spawned_this_wave", 0) or 0)
@@ -474,14 +497,18 @@ class Tower:
             return (None, killed_any) if killed_any else None
 
         elif self.fire_type == "Scan":
-            from core.scanner import apply_mark, pick_mark_targets, scanner_profile
+            from core.scanner import apply_mark, pick_mark_targets, tower_profile
             self._calculate_stats()  # pick up live Dev Tools edits
-            profile = scanner_profile(self.merge_generation, self.upgrades)
-            targets = pick_mark_targets(self._enemies_in_range(game, self.range), self.target_mode, profile)
+            profile = tower_profile(self)
+            seen = self._enemies_in_range(game, self.range)
+            mode = tower_paths.scan_mode(self, seen) if spec else self.target_mode
+            targets = pick_mark_targets(seen, mode, profile)
             if not targets:
                 return None
             for target in targets:
                 apply_mark(target, profile, self)
+                if spec:
+                    tower_paths.after_mark(self, target, profile)
             self.cooldown = max(0, profile["pulse"] - 1)  # the firing frame counts toward the gap
             self.last_shot_target = targets[0].get_position()
             self.last_shot_targets = [tgt.get_position() for tgt in targets if tgt.get_position()]
@@ -500,12 +527,16 @@ class Tower:
             path = getattr(game, "path", None)
             if not path:
                 path = next((e.path for e in enemies if getattr(e, "path", None)), None)
-            for cx, cy in self.chain_tiles(path):
+            tiles = self.chain_tiles(path)
+            focus = tower_paths.focus(self, game, tiles) if spec else None
+            for cx, cy in tiles:
                 if 0 <= cx < len(grid[0]) and 0 <= cy < len(grid):
                     for e in grid[cy][cx][:]:
                         if e.alive and not e.leaked:
                             hit.append(e)
-                            if self._damage_enemy(e, self.dmg, attacker_tags):
+                            if spec:
+                                killed_any |= bool(tower_paths.area_hit(self, e, attacker_tags, first=e is focus))
+                            elif self._damage_enemy(e, self.dmg, attacker_tags):
                                 killed_any = True
             if hit:
                 self._commit_shot()
@@ -529,7 +560,14 @@ class Tower:
             directions = [(-1, 0), (1, 0), (0, -1), (0, 1)]
             dx, dy = directions[self.track_direction % 4]
             beam_range = max(1, int(self.range))
-            for dist in range(1, beam_range + 1):
+            if spec:
+                for nx, ny in tower_paths.line_tiles(self, len(game.enemy_grid[0]), len(game.enemy_grid)):
+                    for e in game.enemy_grid[ny][nx][:]:
+                        if e.alive and not e.leaked:
+                            killed_any |= bool(tower_paths.area_hit(self, e, attacker_tags, first=not hit))
+                            hit_any = True
+                            hit.append(e)
+            for dist in range(1, 1 if spec else beam_range + 1):
                 nx = self.x + dx * dist
                 ny = self.y + dy * dist
                 if not (0 <= nx < len(game.enemy_grid[0]) and 0 <= ny < len(game.enemy_grid)):
@@ -562,6 +600,9 @@ class Tower:
         elif self.fire_type == "Overwatch":
             from core.sniper import fire
             return fire(self, current_frame, game, attacker_tags)
+
+        elif spec and self.fire_type == "Ball":
+            return tower_paths.fire_plasma(self, current_frame, game, attacker_tags)
 
         else:  # Ball / Plasma burst
             from config import TOWER_CONFIG
@@ -604,7 +645,11 @@ class Tower:
 
     def chain_reach(self):
         from core.scanner import chain_reach
-        return chain_reach(self.merge_generation)
+        reach = chain_reach(self.merge_generation)
+        if getattr(self, "spec", None):
+            from core import tower_paths
+            return tower_paths.chain_reach(self, reach)
+        return reach
 
     def chain_tiles(self, path, origin=None):
         """Router chain in walking order, starting from the aimed tile."""
@@ -632,6 +677,9 @@ class Tower:
                         tiles.append(cell)
             return tiles
         if kind == "line":
+            if getattr(self, "spec", None):
+                from core.tower_paths import line_tiles
+                return line_tiles(self, width, height, (ox, oy))
             dx, dy = self.aim_delta()
             for dist in range(1, max(1, int(self.range)) + 1):
                 nx, ny = ox + dx * dist, oy + dy * dist

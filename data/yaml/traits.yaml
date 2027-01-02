@@ -52,16 +52,6 @@ trait_bonuses:
   hybrid:
     dmg_mult: 0.8  # 80% damage penalty for hybrids
     adaptation_penalty: 1.5  # 50% more vulnerable to enemy adaptation
-  neural_plasma:
-    dmg_mult: 1.3  # Partial compensation for hybrid synergy
-    fire_rate_mult: 1.2
-  thermal_signal:
-    range_bonus: 3
-    control_bonus: 1.0  # Enhanced disruption
-  quantum_plasma:
-    global_mult: 1.4  # Enhanced global effects
-  neural_quantum:
-    prediction_bonus: 1.0  # Future prediction mechanics
 
   # Enemy adaptation targets (for Phase 3)
   hybrid_exposure:
