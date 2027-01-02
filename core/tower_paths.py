@@ -14,10 +14,10 @@ _PATHS = [
          "Hits 6 targets per burst.", "85% damage per hit.", "Crowds",
          "Ricochet", "Each hit chains once to a nearby enemy for half damage."),
     Path("lance", "Plasma Capacitor", "Lance", "beam", "siege",
-         "120% damage. Unused shots hit the first target.", "Only 2 targets.", "Heavy enemies",
+         "Unused shots hit the first target.", "Only 2 targets.", "Heavy enemies",
          "Impale", "The first target takes 25% more from every Lance hit."),
     Path("arc", "Plasma Capacitor", "Arc", "bolt", "guard",
-         "Hits jump once for 50% and slow 20%.", "1 less range and 90% damage.", "Bends in the path",
+         "Hits jump once for 50% and slow 20%. On bends, jumps reach 5 and hits slow 40%.", "1 less range and 90% damage.", "Bends in the path",
          "Static Field", "Jumps hit for 75% and stun."),
     # Neural
     Path("overload", "Neural Processor", "Overload", "up", "siege",
@@ -31,8 +31,8 @@ _PATHS = [
          "Quarantine", "Full ramp on all Assimilators. Kills drain 50% soak on that tower."),
     # Thermal
     Path("blowtorch", "Thermal Regulator", "Blowtorch", "beam", "siege",
-         "The first enemy in line takes 250% damage.", "Others take 50%. 4 less range.", "Close heavy enemies",
-         "White Heat", "Each hit on the same first enemy adds 5%, up to +30%."),
+         "The first enemy in line takes 200% damage.", "Others take 50%. 4 less range.", "Close heavy enemies",
+         "White Heat", "Each hit on the same first enemy adds 5%, up to +25%."),
     Path("fan", "Thermal Regulator", "Fan", "range", "swarm",
          "Fires three parallel lines.", "90% damage and 2 less range.", "Bends and crowds",
          "Firestorm", "Five parallel lines, at 70% damage each."),
@@ -41,18 +41,18 @@ _PATHS = [
          "Backdraft", "Latched Assimilators take 3x and lose soak progress."),
     # Router
     Path("overclock", "Signal Router", "Overclock", "up", "siege",
-         "The toughest enemy in the chain takes 250% damage.", "Others take 50%. 3 less reach.", "A tight kill zone",
-         "Surge Point", "The toughest enemy takes 350% instead."),
+         "The toughest enemy in the chain takes 200% damage.", "Others take 50%. 3 less reach.", "A tight kill zone",
+         "Surge Point", "The toughest enemy takes 250% instead."),
     Path("broadcast", "Signal Router", "Broadcast", "scan", "swarm",
          "Chain reaches 5 more tiles each way.", "90% damage.", "Long, winding paths",
-         "Full Mesh", "Chain reaches 8 more tiles and damage returns to 100%."),
+         "Full Mesh", "Chain reaches 8 more tiles each way."),
     Path("choke", "Signal Router", "Choke", "clock", "guard",
          "Slows 35%. Latched Assimilators take 2.5x.", "85% damage.", "Guarding the path",
          "Lockdown", "Slow rises to 50% and hits drain soak from latched Assimilators."),
     # Quantum
     Path("executioner", "Quantum Field Gen", "Executioner", "scope", "siege",
-         "250% damage per shot.", "Takes twice as long to fire.", "The toughest enemy",
-         "Overkill", "Half the excess damage from a kill carries to the next target."),
+         "280% damage per shot.", "Takes twice as long to fire.", "The toughest enemy",
+         "Headhunt", "Deals 40% more to the enemy with the most max HP on the map."),
     Path("volley", "Quantum Field Gen", "Volley", "fast", "swarm",
          "Fires at 4 targets.", "35% damage per shot.", "Spread-out waves",
          "Barrage", "Fires at 6 targets."),
@@ -62,10 +62,10 @@ _PATHS = [
     # Scanner
     Path("lock_on", "Interlink Scanner", "Lock-on", "scope", "siege",
          "Marked enemy takes +70% damage.", "1 target and 2 less range.", "One heavy enemy",
-         "Expose", "Mark rises to +100% and strips all resistance."),
+         "Expose", "Mark rises to +85% and strips all resistance."),
     Path("sweep", "Interlink Scanner", "Sweep", "scan", "swarm",
-         "Marks 8 more targets, 50% faster.", "Mark drops to +25% and no longer slows.", "Crowds",
-         "Saturation", "Marks 12 more targets at +28%."),
+         "Marks 6 more targets, 50% faster.", "Mark drops to +20% and no longer slows.", "Crowds",
+         "Saturation", "Marks 12 more targets at +23%."),
     Path("warden", "Interlink Scanner", "Warden", "shield", "guard",
          "Marks Assimilators first and slows 45%.", "3 fewer targets.", "Protecting hybrids",
          "Bastion", "Marks break latches and jam for twice as long."),
@@ -76,7 +76,9 @@ LINES = {}
 for _p in _PATHS:
     LINES.setdefault(_p.line, []).append(_p.id)
 
+HEADHUNT_MULT = 1.4
 JUMP_REACH = 3
+BEND_SPAN, BEND_REACH, BEND_SLOW = 2, 5, 40
 JUMP_SHARE = {"arc": 0.5, "scatter": 0.5}
 
 
@@ -168,7 +170,7 @@ def restore(tower, spec, choice):
 
 # ---------- stats ----------
 
-_DMG = {"scatter": 0.85, "lance": 1.2, "arc": 0.9, "fan": 0.9, "firewall": 0.85,
+_DMG = {"scatter": 0.85, "arc": 0.9, "fan": 0.9, "firewall": 0.85,
         "blowtorch": 0.5, "overclock": 0.5, "broadcast": 0.9, "choke": 0.85}
 _RANGE = {"arc": -1, "blowtorch": -4, "fan": -2}
 
@@ -178,7 +180,7 @@ def apply_stats(tower):
     if p is None:
         return
     cap = capped(tower)
-    mult = {("broadcast", True): 1.0, ("fan", True): 0.7}.get((p, cap), _DMG.get(p, 1.0))
+    mult = {("fan", True): 0.7}.get((p, cap), _DMG.get(p, 1.0))
     tower.dmg = max(1, int(round(tower.dmg * mult)))
     delta = _RANGE.get(p, 0)
     tower.range = max(1, tower.range + delta)
@@ -224,7 +226,7 @@ def snipe(tower, profile):
     p = pid(tower)
     top = capped(tower)
     if p == "executioner":
-        profile["dmg"] = int(profile["dmg"] * 2.5)
+        profile["dmg"] = int(profile["dmg"] * 2.8)
         profile["cooldown"] = int(round(profile["cooldown"] * 2.0))
     elif p == "volley":
         profile["dmg"] = int(profile["dmg"] * 0.35)
@@ -240,13 +242,13 @@ def scan(tower, profile):
     top = capped(tower)
     if p == "lock_on":
         profile["targets"] = 1
-        profile["pct"] = 100 if top else 70
+        profile["pct"] = 85 if top else 70
         profile["range"] = max(1, profile["range"] - 2)
         if top:
             profile["strip"] = 1.0
     elif p == "sweep":
-        profile["targets"] += 12 if top else 8
-        profile["pct"] = 28 if top else 25
+        profile["targets"] += 12 if top else 6
+        profile["pct"] = 23 if top else 20
         profile["pulse"] = max(1, profile["pulse"] * 2 // 3)
         profile["slow"] = 0
     elif p == "warden":
@@ -318,6 +320,16 @@ def reset_for_wave(tower):
 
 # ---------- Plasma ----------
 
+def on_bend(enemy):
+    """True when the enemy is within BEND_SPAN steps of a corner in its path."""
+    path, i = getattr(enemy, "path", None) or [], int(getattr(enemy, "position_index", 0) or 0)
+    for c in range(max(1, i - BEND_SPAN), min(len(path) - 1, i + BEND_SPAN + 1)):
+        a, b, d = path[c - 1], path[c], path[c + 1]
+        if (b[0] - a[0], b[1] - a[1]) != (d[0] - b[0], d[1] - b[1]):
+            return True
+    return False
+
+
 def fire_plasma(tower, frame, game, tags):
     from config import TOWER_CONFIG
     from core.targeting import pick_targets
@@ -336,19 +348,22 @@ def fire_plasma(tower, frame, game, tags):
             if t.alive:
                 killed |= bool(hit(tower, t, tower.dmg * m, tags))
     else:
-        for t in targets:
+        bends = [p == "arc" and on_bend(t) for t in targets]
+        for t, bent in zip(targets, bends):
             killed |= bool(hit(tower, t, tower.dmg, tags))
+            if bent and t.alive:
+                t.apply_debuff("slow", BEND_SLOW, 40)
         if p == "arc" or top:
             share = 0.75 if p == "arc" and top else JUMP_SHARE[p]
             struck = list(targets)
-            for spot in list(spots):
-                jump = nearby(game, spot, JUMP_REACH, struck)[:1]
+            for spot, bent in zip(list(spots), bends):
+                jump = nearby(game, spot, BEND_REACH if bent else JUMP_REACH, struck)[:1]
                 for e in jump:
                     struck.append(e)
                     spots.append(e.get_position())
                     killed |= bool(hit(tower, e, tower.dmg * share, tags))
                     if p == "arc" and e.alive:
-                        e.apply_debuff("slow", 20, 40)
+                        e.apply_debuff("slow", BEND_SLOW if bent else 20, 40)
                     if p == "arc" and top:
                         tower._stun_enemy(e)
     tower._commit_shot()
@@ -434,16 +449,16 @@ def area_hit(tower, enemy, tags, first=False):
     mult = 1.0
     stuck = latched(enemy)
     if p == "blowtorch" and first:
-        mult = 5.0  # 0.5 x 5 = 250%
+        mult = 4.0  # 0.5 x 4 = 200%
         if top:
             s = state(tower)
             n = s.get("n", 0) + 1 if s.get("on") is enemy else 0
             s["on"], s["n"] = enemy, n
-            mult *= 1 + min(0.3, 0.05 * n)
+            mult *= 1 + min(0.25, 0.05 * n)
     elif p == "firewall" and stuck:
         mult = 3.0 if top else 2.0
     elif p == "overclock" and first:
-        mult = 7.0 if top else 5.0
+        mult = 5.0 if top else 4.0
     elif p == "choke" and stuck:
         mult = 2.5
     killed = hit(tower, enemy, tower.dmg * mult, tags)
@@ -470,17 +485,18 @@ def snipe_targets(tower, enemies, count, pick):
     return hunters[:count] if hunters else pick(tower, enemies, count)
 
 
+def toughest(enemy, game):
+    """True when no living enemy on the map has more max HP. Ties all count."""
+    return all(e.max_health <= enemy.max_health for e in living(game))
+
+
 def snipe_hit(tower, target, game, tags):
     p, top = pid(tower), capped(tower)
-    before = max(0, target.health)
-    killed = tower._damage_enemy(target, tower.dmg, tags)
-    if p == "executioner" and top and killed:
-        excess = (int(tower.dmg * target.get_resistance(tags)) - before) // 2
-        from core.targeting import pick_target
-        nxt = pick_target(living(game), tower.target_mode)
-        if excess > 0 and nxt is not None:
-            hit(tower, nxt, excess, tags)
-    elif p == "sentinel" and not killed:
+    dmg = tower.dmg
+    if p == "executioner" and top and toughest(target, game):
+        dmg = int(dmg * HEADHUNT_MULT)
+    killed = tower._damage_enemy(target, dmg, tags)
+    if p == "sentinel" and not killed:
         jam(target, 160 if top else 80, sever=top)
     return killed
 

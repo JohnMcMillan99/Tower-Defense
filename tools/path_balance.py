@@ -5,6 +5,7 @@ heavy: one enemy that never dies, 24s.  crowd: eight that never die, 24s.
 stream: 24 walking enemies that can die, on a long winding lane.
 bend: stream damage on a tight U bend.  real: Thermal stream damage on six real maps.
 guard: seconds to kill a latched Assimilator while tougher decoys walk past.
+traits: `python3 tools/path_balance.py traits` compares each pair bonus on and off in real waves.
 """
 import os
 import random
@@ -105,7 +106,7 @@ def static(g, line, tier, spec, n):
     return t.damage_dealt_this_wave / 24
 
 
-def stream(g, line, tier, spec, lane=None, at=None, size=(30, 16), hp=None, count=24, gap=12, frames=1600):
+def stream(g, line, tier, spec, lane=None, at=None, size=(30, 16), hp=None, count=24, gap=12, frames=1600, slow=None):
     stage(g, lane or serpentine(), *size)
     t = put(g, make(line, tier, spec), *(at or spot(line)))
     hp = hp or STREAM_HP[line] * (1.5 if tier >= 5 else 1)
@@ -117,6 +118,8 @@ def stream(g, line, tier, spec, lane=None, at=None, size=(30, 16), hp=None, coun
         regrid(g)
         t.update(g.enemies, f, g)
         for e in g.enemies:
+            if slow is not None and e.alive:
+                slow.append(e.debuffs.get("slow", {}).get("amount", 0))
             e.move()
         g.enemies = [e for e in g.enemies if e.alive]
         if not left and not g.enemies:
@@ -189,10 +192,17 @@ def scan_score(g, tier, spec, count, gap=12):
     return bonus / n, slow / n
 
 
-def bend(g, tier, spec):
+def bend(g, tier, spec, slow=None):
     """Stream damage on a tight U bend, Arc's niche."""
     lane = [(x, 5) for x in range(2, 13)] + [(12, y) for y in (6, 7, 8)] + [(x, 9) for x in range(12, 1, -1)]
-    return stream(g, P, tier, spec, lane, (10, 7, 1), hp=STREAM_HP[P] * (1.5 if tier >= 5 else 1))
+    return stream(g, P, tier, spec, lane, (10, 7, 1), hp=STREAM_HP[P] * (1.5 if tier >= 5 else 1), slow=slow)
+
+
+def bend_slow(g, tier, spec):
+    """Average slow on enemies walking the U bend."""
+    slow = []
+    bend(g, tier, spec, slow)
+    return sum(slow) / max(1, len(slow))
 
 
 def row(g, line, tier, spec):
@@ -200,7 +210,131 @@ def row(g, line, tier, spec):
             "stream": stream(g, line, tier, spec), "guard": guard(g, line, tier, spec)}
 
 
+# ---------- pair traits in real waves ----------
+
+TRAIT_PAIRS = {
+    "siege": [("overload", "lance"), ("overload", "executioner"), ("lance", "overclock"),
+              ("blowtorch", "lock_on"), ("overload", "lock_on")],
+    "swarm": [("scatter", "hot_swap"), ("fan", "broadcast"), ("volley", "scatter"),
+              ("sweep", "scatter"), ("sweep", "volley")],
+    "guard": [("arc", "choke"), ("purge", "sentinel"), ("firewall", "warden")],
+}
+
+
+def place_best(g, t):
+    """Place a tower where it covers the most path."""
+    ps = {tuple(p) for p in g.path}
+    taken = {(o.x, o.y) for o in g.towers}
+    best = (-1, None)
+    dirs = range(4) if t.hit_shape_kind() in ("line", "tile") else (1,)
+    for y in range(g.height):
+        for x in range(g.width):
+            if g.grid[y][x] != "." or (x, y) in taken:
+                continue
+            for d in dirs:
+                t.track_direction = d
+                n = sum(tuple(c) in ps for c in t.hit_tiles(g.width, g.height, (x, y), g.path))
+                if n > best[0]:
+                    best = (n, (x, y, d))
+    return put(g, t, *best[1])
+
+
+def real_wave(seed, wave, specs, tier=5, on=True, support=(), hybrids=0, interval=None):
+    """Play one real wave with the pair bonus on or off. Returns totals for that wave."""
+    from core import path_traits as tr
+    from core.playtest import _empty_cells_near_path
+    g = new_game(seed)
+    orch = getattr(g, "sort_orchestrator", None)
+    while orch and g.round_num < wave:
+        orch.skip_wave_slot()
+        g.round_num += 1
+    g.round_num, g.lives = wave, 10 ** 6
+    if interval:
+        g.spawn_interval = interval
+    for s in specs:
+        place_best(g, make(tp.PATHS[s].line, tier, s))
+    for line in support:
+        place_best(g, make(line, tier))
+    for _ in range(hybrids):
+        h = Tower.merge_towers(Tower(0, 0, N), Tower(0, 0, P))
+        put(g, h, *_empty_cells_near_path(g)[len(g.path) // 3])
+    towers = list(g.towers)
+    out = {"blast": 0, "bonus": 0, "latched": 0}
+    saved = tr.PAIR, tr.on_kill, tr.before_hit
+
+    def on_kill(*a):
+        before = sum(t.damage_dealt_this_wave for t in towers)
+        saved[1](*a)
+        out["blast"] += sum(t.damage_dealt_this_wave for t in towers) - before
+
+    def before_hit(t, e, dmg):
+        new = saved[2](t, e, dmg)
+        out["bonus"] += new - dmg
+        return new
+
+    tr.PAIR, tr.on_kill, tr.before_hit = (saved[0] if on else 99), on_kill, before_hit
+    try:
+        g.wave_manager.start_next_wave(0, forced=True)
+        foes = list(g.spawn_queue)
+        out["hp"] = sum(e.max_health for e in foes)
+        f = 0
+        while g.wave_active and f < 12000:
+            f += 1
+            g.current_frame = f
+            g.wave_manager.update_wave(f)
+            out["latched"] += sum(1 for e in g.enemies if tp.latched(e))
+    finally:
+        tr.PAIR, tr.on_kill, tr.before_hit = saved
+    stats = g.latch_stats or {}
+    out.update(frames=f, dmg=sum(e.max_health - max(0, e.health) for e in foes),
+               kills=sum(1 for e in foes if e.health <= 0), count=len(foes),
+               sticks=stats.get("sticks", 0), soaks=stats.get("soaks", 0))
+    return out
+
+
+def trait_report(waves=(30, 40, 50, 60, 70, 79), seeds=(1, 2, 3)):
+    for trait, pairs in TRAIT_PAIRS.items():
+        for wave in waves:
+            tier = 4 if wave <= 40 else 5
+            tot = {True: {}, False: {}}
+            peak = 0
+            for pair in pairs:
+                for s in seeds:
+                    for on in (True, False):
+                        r = real_wave(s, wave, pair, tier, on, support=(N, P) if trait == "swarm" else (),
+                                      hybrids=4 if trait == "guard" else 0)
+                        for k, v in r.items():
+                            tot[on][k] = tot[on].get(k, 0) + v
+                        if on and r["dmg"]:
+                            peak = max(peak, r["blast"] / r["dmg"])
+            a, b = tot[True], tot[False]
+            print(f"{trait} w{wave} T{tier} dmg {a['dmg'] / max(1, b['dmg']) - 1:+.1%} "
+                  f"kills {b['kills']}->{a['kills']}/{a['count']} time {a['frames'] / b['frames'] - 1:+.1%} "
+                  f"siege bonus {a['bonus'] / max(1, a['dmg']):.1%} blast {a['blast'] / max(1, a['dmg']):.1%} "
+                  f"(peak {peak:.1%}) sticks {b['sticks']}->{a['sticks']} soaks {b['soaks']}->{a['soaks']} "
+                  f"latched {b['latched']}->{a['latched']}", flush=True)
+
+
+def trait_stress(waves=(60, 70, 75, 79, 80)):
+    """Swarm with six extra T5 Neurals, at normal and 4x spawn density; Guard against many latches."""
+    for iv in (None, 8):
+        rs = [real_wave(1, w, p, 5, True, (N,) * 6, interval=iv) for w in waves for p in TRAIT_PAIRS["swarm"]]
+        share = sum(r["blast"] for r in rs) / sum(r["dmg"] for r in rs)
+        print(f"swarm stress interval {iv or 'normal'}: blast {share:.1%} "
+              f"(peak {max(r['blast'] / r['dmg'] for r in rs):.1%})", flush=True)
+    for on in (False, True):
+        rs = [real_wave(2, w, p, 4, on, hybrids=6) for w in (40, 50) + waves[:2] + waves[3:]
+              for p in TRAIT_PAIRS["guard"]]
+        print(f"guard stress {'on' if on else 'off'}: "
+              + " ".join(f"{k} {sum(r[k] for r in rs)}" for k in ("sticks", "soaks", "latched", "kills", "dmg")),
+              flush=True)
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["traits"]:
+        trait_report()
+        trait_stress()
+        sys.exit()
     g = new_game()
     for line, ids in tp.LINES.items():
         if sys.argv[1:] and not any(a.lower() in line.lower() for a in sys.argv[1:]):
@@ -216,6 +350,6 @@ if __name__ == "__main__":
                 r = row(g, line, tier, spec)
                 extra = f" real {real_thermal(tier, spec):.0f}" if line == T else ""
                 if line == P:
-                    extra = f" bend {bend(g, tier, spec):.0f}"
+                    extra = f" bend {bend(g, tier, spec):.0f} slow {bend_slow(g, tier, spec):.1f}%"
                 print(name, " ".join(f"{k} {v:.1f}" if k == "guard" else f"{k} {v:.0f}" for k, v in r.items()) + extra,
                       flush=True)

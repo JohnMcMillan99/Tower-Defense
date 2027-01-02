@@ -181,7 +181,7 @@ def test_scatter_and_lance(game):
     t = arena(game, "lance")
     e = foe(game)
     fire(game, t)
-    assert lost(e) == 2 * round(base * 1.2)
+    assert lost(e) == 2 * base
 
 
 def test_arc(game):
@@ -198,6 +198,23 @@ def test_arc(game):
     far = foe(game, 4 + t.range)
     fire(game, t)
     assert lost(far) == int(t.dmg * 0.75) and "stun" in far.debuffs
+
+
+def test_arc_on_bends(game):
+    t = arena(game, "arc")
+    x = 2 + t.range
+    game.path = [(i, 5) for i in range(3, x + 1)] + [(x, y) for y in range(6, game.height)]
+    near = [foe(game, x) for _ in range(3)]
+    far = foe(game, 7)
+    far.position_index = x - 3 + 4
+    game.enemy_grid[5][7].remove(far)
+    game.enemy_grid[9][x].append(far)
+    assert tp.on_bend(near[0])
+    fire(game, t)
+    assert near[0].debuffs["slow"]["amount"] == 40
+    assert lost(far) == int(t.dmg * 0.5) and far.debuffs["slow"]["amount"] == 40
+    arena(game, "arc")
+    assert not tp.on_bend(foe(game))
 
 
 def test_neural_paths(game):
@@ -230,7 +247,7 @@ def test_thermal_and_router_paths(game):
     t = arena(game, "blowtorch")
     a, b = foe(game, 3), foe(game, 4)
     fire(game, t)
-    assert lost(a) == t.dmg * 5 and lost(b) == t.dmg
+    assert lost(a) == t.dmg * 4 and lost(b) == t.dmg
     t = arena(game, "fan")
     side = foe(game, 4, 6)
     fire(game, t)
@@ -243,7 +260,13 @@ def test_thermal_and_router_paths(game):
     assert t.chain_reach() == pure(R, 5).chain_reach() - 3
     a = foe(game, 5)
     fire(game, t)
-    assert lost(a) == t.dmg * 7
+    assert lost(a) == t.dmg * 5
+    t = arena(game, "overclock")
+    a = foe(game, 5)
+    fire(game, t)
+    assert lost(a) == t.dmg * 4
+    assert pure(R, 5, "broadcast").dmg == round(pure(R, 5).dmg * 0.9)
+    assert pure(R, 5, "broadcast").chain_reach() == pure(R, 5).chain_reach() + 8
     assert pure(R, 4, "broadcast").chain_reach() == pure(R).chain_reach() + 5
     t = arena(game, "choke")
     a = foe(game, 5)
@@ -253,11 +276,18 @@ def test_thermal_and_router_paths(game):
 
 def test_quantum_paths(game):
     t = arena(game, "executioner", 5)
-    assert t.dmg == int(26000 * 2.5) and t.fire_rate == 240
-    foe(game, 4, hp=1000)
-    b = foe(game, 5, hp=500)
+    assert t.dmg == int(26000 * 2.8) and t.fire_rate == 240
+    t.target_mode = "first"
+    weak, tough = foe(game, 6, hp=BIG // 2), foe(game, 4)
     fire(game, t)
-    assert not b.alive
+    assert lost(weak) == t.dmg and not lost(tough)
+    weak.alive = False
+    fire(game, t)
+    assert lost(tough) == int(t.dmg * 1.4)
+    t = arena(game, "executioner")
+    e = foe(game)
+    fire(game, t)
+    assert lost(e) == t.dmg
     assert sniper.tower_profile(pure(Q, 4, "volley"))["shots"] == 4
     t = arena(game, "sentinel")
     foe(game, 4)
@@ -275,9 +305,9 @@ def test_quantum_paths(game):
 
 def test_scanner_paths(game):
     p = scanner.tower_profile(pure(S, 5, "lock_on"))
-    assert (p["targets"], p["pct"], p["strip"]) == (1, 100, 1.0)
+    assert (p["targets"], p["pct"], p["strip"]) == (1, 85, 1.0)
     p = scanner.tower_profile(pure(S, 4, "sweep"))
-    assert (p["targets"], p["pct"], p["slow"]) == (14, 25, 0)
+    assert (p["targets"], p["pct"], p["slow"]) == (12, 20, 0)
     t = arena(game, "warden", 5)
     a = latch(game, foe(game, assim=True))
     fire(game, t)
@@ -314,6 +344,10 @@ def test_each_path_wins_its_niche(line, tier):
     siege, swarm, guard = by["siege"], by["swarm"], by["guard"]
     heavy = {s: b.static(g, line, tier, s, 1) for s in (None, siege, swarm, guard)}
     assert max(heavy, key=heavy.get) == siege
+    if line in (P, T, R):
+        assert heavy[siege] / heavy[None] == pytest.approx(2.0 if tier == 4 else 2.5, abs=0.05)
+    if line == Q and tier == 4:
+        assert heavy[siege] / heavy[None] == pytest.approx(1.4, abs=0.02)
     if line == T:
         crowd = {s: b.real_thermal(tier, s, seeds=(1, 2)) for s in (None, siege, swarm)}
     else:
@@ -324,6 +358,7 @@ def test_each_path_wins_its_niche(line, tier):
         assert b.static(g, line, tier, siege, 8) < b.static(g, line, tier, None, 8)
     if line == P:
         assert b.bend(g, tier, guard) > b.bend(g, tier, None)
+        assert b.bend_slow(g, tier, guard) > 10
     else:
         assert b.guard(g, line, tier, guard) < b.guard(g, line, tier, None)
 
@@ -333,7 +368,8 @@ def test_scanner_niches(tier):
     from tools import path_balance as b
     g = b.new_game()
     assert b.scan_score(g, tier, "lock_on", 1)[0] > b.scan_score(g, tier, None, 1)[0]
-    assert b.scan_score(g, tier, "sweep", 30, 4)[0] > 1.5 * b.scan_score(g, tier, None, 30, 4)[0]
+    ratio = b.scan_score(g, tier, "sweep", 30, 4)[0] / b.scan_score(g, tier, None, 30, 4)[0]
+    assert 1.8 < ratio < (2.2 if tier == 4 else 2.5)
     assert b.scan_score(g, tier, "warden", 6, 30)[1] > b.scan_score(g, tier, None, 6, 30)[1]
 
 

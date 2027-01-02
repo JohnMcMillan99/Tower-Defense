@@ -78,6 +78,15 @@ def test_swarm_blast_from_marked_kill(game):
     assert lost(b) > 0
 
 
+def test_traits_in_real_waves():
+    from tools import path_balance as b
+    assert b.real_wave(1, 30, ("overload", "lance"), 4)["bonus"] > 0
+    assert b.real_wave(1, 30, ("overload", "lance"), 4, on=False)["bonus"] == 0
+    r = b.real_wave(1, 30, ("scatter", "hot_swap"), 4, support=(N, P))
+    assert 0 < r["blast"] < 0.3 * r["dmg"]
+    assert tr.PAIR == 2
+
+
 def test_guard(game):
     arena(game, "purge")
     a = latch(game, foe(game, 4, assim=True))
